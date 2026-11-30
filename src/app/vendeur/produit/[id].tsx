@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Info, Trash2, TriangleAlert } from 'lucide-react-native';
+import { Info, Link2, Trash2, TriangleAlert } from 'lucide-react-native';
+import { isServerMode } from '@/lib/supabase';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LOW_STOCK, parseAmount, productInfoError, productPriceError, type ProductDraft } from '@/domain/seller';
@@ -104,6 +105,9 @@ export default function EditProduct() {
       </Content>
       <BottomBar>
         <Button label="Enregistrer les modifications" haptic="medium" loading={busy} onPress={save} fill />
+ {isServerMode() && product.status === 'online' && shop?.status === 'verified' ? (
+          <Button label="Créer un lien de paiement" variant="outline" leadingIcon={Link2} onPress={() => router.push({ pathname: '/vendeur/liens/nouveau', params: { product: product.id } })} fill />
+        ) : null}
         <Button label="Supprimer le produit" variant="ghost" leadingIcon={Trash2} onPress={() => setConfirmDelete(true)} fill />
       </BottomBar>
 

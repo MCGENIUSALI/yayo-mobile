@@ -297,4 +297,68 @@ select pg_temp.ok((select email from public.profiles where id = :B) is null, 'e-
 update auth.users set email_confirmed_at = now() where id = :B;
 select pg_temp.ok((select email from public.profiles where id = :B) = 'jean@exemple.cd', 'e-mail confirmé recopié');
 
+-- ── Réglages (20261130000000) : valeurs actuelles, modifiables par un admin seulement ──
+select pg_temp.act('');
+set role anon;
+select pg_temp.ok((public.rules() ->> 'commission_rate')::numeric = 0.10, 'commission inchangée : 10 %');
+select pg_temp.ok((public.order_net(100000) ->> 'net')::int = 85000, 'net vendeur inchangé');
+select pg_temp.ok(public.mission_pay(6.2, false) = 6100, 'paie livreur inchangée');
+reset role;
+set role authenticated;
+select pg_temp.act(:X);
+update public.app_settings set value = '0.5' where key = 'commission_rate';
+select pg_temp.ok((public.rules() ->> 'commission_rate')::numeric = 0.10, 'un utilisateur ne change pas les réglages');
+select pg_temp.act(:A);
+update public.app_settings set value = 'false' where key = 'cash_enabled';
+select pg_temp.act(:B);
+select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses), 'asap', 'cash')$$,
+  (select id from public.product_variants where color = 'Bleu')), 'CASH_CLOSED');
+select pg_temp.act(:A);
+update public.app_settings set value = 'true' where key = 'cash_enabled';
+reset role;
+
+-- ── Lien de paiement : créé par la vendeuse, ouvert sans compte, payé par l'acheteur ──
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.expect(format($$select public.create_payment_link('%s')$$, (select id from public.products where name = 'JBL Flip 6')), 'NOT_YOUR_PRODUCT');
+select pg_temp.act(:S);
+select pg_temp.expect(format($$select public.create_payment_link('%s', null, 1, 'Appelle 0812345678')$$, (select id from public.products where name = 'JBL Flip 6')), 'CONTACT_IN_TEXT');
+select public.create_payment_link((select id from public.products where name = 'JBL Flip 6'), null, 1, 'Patrick') as link \gset
+select pg_temp.ok((select status from public.my_payment_links where code = :'link') = 'sent', 'lien envoyé');
+-- La vendeuse qui relit sa page ne compte pas une ouverture.
+select public.open_payment_link(:'link');
+select pg_temp.ok((select opened_count from public.payment_links where code = :'link') = 0, 'la boutique ne compte pas');
+reset role;
+select pg_temp.act('');
+set role anon;
+select pg_temp.ok((public.open_payment_link(:'link') -> 'product' ->> 'price')::int = 189000, 'prix venu de la base');
+select pg_temp.expect($$select public.pay_payment_link('ABCDEF', null, null, 'asap', 'cash')$$, '42501');
+do $$ begin assert (select count(*) from public.payment_links) = 0, 'invité : aucun lien listé'; end $$;
+reset role;
+set role authenticated;
+select pg_temp.act(:S);
+select pg_temp.ok((select status from public.my_payment_links where code = :'link') = 'opened', 'lien ouvert');
+select pg_temp.act(:X);
+do $$ begin assert (select count(*) from public.payment_links) = 0, 'liens des autres invisibles'; end $$;
+select pg_temp.act(:B);
+select pg_temp.expect(format($$select public.pay_payment_link('%s', null, (select id from public.addresses), 'asap', 'cash')$$, :'link'), 'BAD_VARIANT');
+select public.pay_payment_link(:'link', (select id from public.product_variants where color = 'Bleu'), (select id from public.addresses), 'asap', 'cash') as lck \gset
+select pg_temp.ok((select total from public.orders where checkout_id = :'lck') = 189000 + 5000, 'total = prix + livraison');
+select pg_temp.expect(format($$select public.pay_payment_link('%s', null, (select id from public.addresses), 'asap', 'cash')$$, :'link'), 'LINK_PAID');
+select pg_temp.act(:S);
+select pg_temp.ok((select status from public.my_payment_links where code = :'link') = 'paid', 'lien payé');
+select pg_temp.ok((select paid_total from public.my_payment_links where code = :'link') = 194000, 'montant encaissé visible');
+-- Lien expiré, puis prolongé.
+select public.create_payment_link((select id from public.products where name = 'JBL Flip 6')) as link2 \gset
+reset role;
+update public.payment_links set expires_at = now() - interval '1 hour' where code = :'link2';
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.expect(format($$select public.pay_payment_link('%s', (select id from public.product_variants where color = 'Bleu'), (select id from public.addresses), 'asap', 'cash')$$, :'link2'), 'LINK_EXPIRED');
+select pg_temp.act(:S);
+select pg_temp.ok((select status from public.my_payment_links where code = :'link2') = 'expired', 'lien expiré');
+select public.extend_payment_link(:'link2');
+select pg_temp.ok((select status from public.my_payment_links where code = :'link2') = 'sent', 'lien prolongé');
+reset role;
+
 select 'tous les tests passent' as resultat;

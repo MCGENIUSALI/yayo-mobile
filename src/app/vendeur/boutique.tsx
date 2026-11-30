@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { CircleHelp, Clock, Eye, LogOut, MapPin, ReceiptText, ShieldCheck, ShoppingBag, Store, Wallet } from 'lucide-react-native';
+import { CircleHelp, Clock, Eye, Link2, LogOut, MapPin, ReceiptText, ShieldCheck, ShoppingBag, Store, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { shops } from '@/domain/catalog';
@@ -107,6 +107,7 @@ export default function MyShop() {
         </MenuGroup>
 
         <MenuGroup title="Paiements">
+          <MenuRow icon={Link2} title="Mes liens de paiement" subtitle="Vendre sur WhatsApp avec un lien" onPress={() => router.push('/vendeur/liens')} />
           <MenuRow
             icon={Wallet}
             title="Compte de virement"
