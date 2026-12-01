@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
-/** Réglages publics de la base (app_settings, via rules()) : lus une fois par lancement. */
+/** Réglages publics de la base (app_settings, via rules()) : relus au plus toutes les 30 s. */
 export type ServerRules = Record<string, unknown>;
 
 let cache: Promise<ServerRules | null> | null = null;
+let readAt = 0;
+const TTL_MS = 30_000;
 
 export function loadRules(): Promise<ServerRules | null> {
   const db = supabase;
   if (!db) return Promise.resolve(null);
+  // Un réglage changé par YA YO (ex. Mobile Money ouvert) arrive sans relancer l'app.
+  if (cache && Date.now() - readAt > TTL_MS) cache = null;
+  if (!cache) readAt = Date.now();
   cache ??= Promise.resolve(db.rpc('rules'))
     .then(({ data, error }) => (error ? null : ((data ?? null) as ServerRules | null)))
     .catch(() => null)
