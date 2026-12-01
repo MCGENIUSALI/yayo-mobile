@@ -91,6 +91,7 @@ describe('placeCheckout', () => {
       p_msisdn: null,
       p_promo: null,
       p_note: null,
+      p_quotes: null,
     });
   });
 

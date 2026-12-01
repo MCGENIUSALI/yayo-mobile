@@ -10,6 +10,7 @@ import type { PaymentMethod } from '@/domain/types';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { PAYMENT_CLOSED, placeCheckout } from '@/store/serverOrders';
+import { distanceOpen, keptQuotes } from '@/store/serverDelivery';
 import { momoOpen, requestDeposit } from '@/store/serverPayments';
 import { useServerRules } from '@/store/serverRules';
 import { color, space } from '@/theme/tokens';
@@ -42,6 +43,11 @@ export default function PaymentStep() {
   // Mobile Money passe par pawaPay ; YA YO l'ouvre avec le réglage momo_enabled.
   const momoAllowed = !isServerMode() || momoOpen(rules);
   const methods = METHODS;
+  // C2b : livraison au prix des devis de C2 (relus par la base au paiement).
+  const byDistance = isServerMode() && distanceOpen(rules);
+  const quotes = byDistance ? keptQuotes(draft.addressId, summary.groups.map((g) => g.shop.id)) : undefined;
+  const deliveryTotal = quotes ? quotes.reduce((t, q) => t + q.fee, 0) : summary.deliveryTotal;
+  const total = summary.total - summary.deliveryTotal + deliveryTotal;
   // Un ancien brouillon « cash » (version précédente de l'app) repasse sur Mobile Money.
   useEffect(() => {
     if (draft.method === 'cash') dispatch({ type: 'draft/update', patch: { method: 'mobile_money' } });
@@ -118,6 +124,12 @@ export default function PaymentStep() {
   const payOnServer = async () => {
     if (serverBusy) return;
     const allowed = draft.method === 'mobile_money' && momoAllowed;
+    if (byDistance && !quotes) {
+      haptic('warning');
+      toast('Le prix de la livraison a expiré. Recalcule-le avant de payer.', 'danger');
+      router.back();
+      return;
+    }
     if (!allowed) {
       haptic('warning');
       toast(draft.method === 'mobile_money' ? 'Le paiement Mobile Money arrive bientôt sur YA YO.' : PAYMENT_CLOSED.message, 'danger');
@@ -133,12 +145,14 @@ export default function PaymentStep() {
       note: draft.note,
       msisdn: digits,
       momoOpen: momoAllowed,
+      quoteIds: quotes?.map((q) => q.id),
     });
     if (!r.ok) {
       setServerBusy(false);
       haptic('warning');
       toast(r.message, 'danger');
       if (r.code === 'EMPTY_CART' || r.code === 'UNAVAILABLE' || r.code === 'OUT_OF_STOCK') router.dismissTo('/panier');
+      else if (r.code === 'QUOTE_EXPIRED') router.back();
       return;
     }
     if (draft.method === 'mobile_money') {
@@ -203,21 +217,21 @@ export default function PaymentStep() {
 
         <Card gap={space.sm}>
           <SummaryRow label={`Articles (${summary.itemsCount})`} value={formatFC(summary.itemsTotal)} />
-          <SummaryRow label={`Livraison (${plural(summary.groups.length, 'vendeur', 'vendeurs')})`} value={formatFC(summary.deliveryTotal)} />
+          <SummaryRow label={`Livraison (${plural(summary.groups.length, 'vendeur', 'vendeurs')})`} value={formatFC(deliveryTotal)} />
           {summary.promo && summary.discount > 0 ? (
             <SummaryRow label={`Code promo ${summary.promo.code}`} value={formatFC(-summary.discount)} type="discount" />
           ) : null}
           <Divider />
-          <SummaryRow label="Total" value={formatFC(summary.total)} type="total" />
+          <SummaryRow label="Total" value={formatFC(total)} type="total" />
           <Text variant="caption" color={color.text.secondary} align="right">
-            {formatUSD(summary.total)} · taux indicatif
+            {formatUSD(total)} · taux indicatif
           </Text>
         </Card>
         <EscrowBanner variant="detailed" />
       </Content>
       <BottomBar>
         <Button
-          label={`Payer ${formatFC(summary.total)}`}
+          label={`Payer ${formatFC(total)}`}
           leadingIcon={Lock}
           loading={submitting}
           onPress={pay}

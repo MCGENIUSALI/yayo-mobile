@@ -131,6 +131,8 @@ export interface CheckoutRequest {
   msisdn?: string;
   /** Mobile Money ouvert par le réglage momo_enabled ; la base le revérifie. */
   momoOpen?: boolean;
+  /** C2b : devis de livraison à la distance, un par vendeur ; la base les relit. */
+  quoteIds?: string[];
 }
 
 export type CheckoutWrite = { ok: true; checkoutId: string } | OrdersFailure;
@@ -159,6 +161,7 @@ export async function placeCheckout(req: CheckoutRequest, c?: SupabaseClient | n
       p_msisdn: req.method === 'mobile_money' ? (req.msisdn ?? null) : null,
       p_promo: req.promoCode ?? null,
       p_note: req.note.trim() || null,
+      p_quotes: req.quoteIds?.length ? req.quoteIds : null,
     });
     if (error) return rpcFailure(error);
     return { ok: true, checkoutId: data as string };

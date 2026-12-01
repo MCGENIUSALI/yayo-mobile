@@ -373,4 +373,41 @@ select public.extend_payment_link(:'link2');
 select pg_temp.ok((select status from public.my_payment_links where code = :'link2') = 'sent', 'lien prolongé');
 reset role;
 
+-- ── Livraison au prix de la distance (20261202000000) ──
+update public.products set stock = 20;
+-- 1 500 + 4,2 km × 300 + 18 min × 50 = 3 660 → 4 000 FC (arrondi au 500 supérieur).
+select pg_temp.ok((public.delivery_price(4.2, 18) ->> 'fee')::int = 4000, 'devis simple');
+update public.app_settings set value = '["00:00-23:59"]' where key = 'delivery_peak_windows';
+-- 1 500 + 2 940 + 1 750 = 6 190 × 1,2 = 7 428 → 7 500 FC.
+select pg_temp.ok((public.delivery_price(9.8, 35) ->> 'fee')::int = 7500, 'heure de pointe');
+update public.app_settings set value = '[]' where key = 'delivery_peak_windows';
+update public.app_settings set value = '6000' where key = 'delivery_max_fee';
+select pg_temp.ok((public.delivery_price(30, 90) ->> 'fee')::int = 6000, 'plafond');
+update public.app_settings set value = 'null' where key = 'delivery_max_fee';
+update public.app_settings set value = 'true' where key = 'distance_pricing_enabled';
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.expect($$select public.save_delivery_quote(auth.uid(), (select id from public.addresses), (select id from public.shops), 4.2, 18)$$, '42501');
+select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses), 'asap', 'mobile_money', '0812345678')$$,
+  (select id from public.product_variants where color = 'Bleu')), 'QUOTE_EXPIRED');
+reset role;
+select (public.save_delivery_quote(:B, (select id from public.addresses where user_id = :B), (select id from public.shops), 4.2, 18)).id as quote \gset
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.ok((select fee from public.delivery_quotes where id = :'quote') = 4000, 'l’acheteur lit son devis');
+select public.place_checkout(jsonb_build_array(jsonb_build_object('variant_id', (select id from public.product_variants where color = 'Bleu'), 'qty', 1)),
+  (select id from public.addresses), 'asap', 'mobile_money', '0812345678', null, null, array[:'quote']::uuid[]) as ckd \gset
+select pg_temp.ok((select delivery_fee from public.orders where checkout_id = :'ckd') = 4000, 'livraison figée au devis');
+select pg_temp.ok((select distance_km from public.orders where checkout_id = :'ckd') = 4.2, 'distance gardée pour le livreur');
+select pg_temp.act(:X);
+do $$ begin assert (select count(*) from public.delivery_quotes) = 0, 'devis des autres invisibles'; end $$;
+reset role;
+update public.delivery_quotes set expires_at = now() - interval '1 minute' where id = :'quote';
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses), 'asap', 'mobile_money', '0812345678', null, null, array['%s']::uuid[])$$,
+  (select id from public.product_variants where color = 'Bleu'), :'quote'), 'QUOTE_EXPIRED');
+reset role;
+update public.app_settings set value = 'false' where key = 'distance_pricing_enabled';
+
 select 'tous les tests passent' as resultat;
