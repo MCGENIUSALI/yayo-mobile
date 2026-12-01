@@ -1,0 +1,90 @@
+// Appels à pawaPay (API v2) partagés par les fonctions Edge.
+// Le jeton vit dans le secret PAWAPAY_API_TOKEN, jamais dans l'app ni dans le dépôt.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+export const PAWAPAY_BASE = Deno.env.get('PAWAPAY_BASE_URL') ?? 'https://api.sandbox.pawapay.io';
+
+/** Opérateur YA YO → code fournisseur pawaPay en RD Congo. */
+export const PROVIDER: Record<string, string> = {
+  'M-Pesa': 'VODACOM_MPESA_COD',
+  'Orange Money': 'ORANGE_COD',
+  'Airtel Money': 'AIRTEL_COD',
+};
+
+export type PawaDeposit = {
+  depositId: string;
+  status: 'ACCEPTED' | 'PROCESSING' | 'IN_RECONCILIATION' | 'COMPLETED' | 'FAILED';
+  amount: string;
+  currency: string;
+  providerTransactionId?: string;
+  failureReason?: { failureCode?: string; failureMessage?: string };
+};
+
+export function admin() {
+  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false },
+  });
+}
+
+export async function pawa(path: string, init: RequestInit = {}): Promise<Response> {
+  const token = Deno.env.get('PAWAPAY_API_TOKEN');
+  if (!token) throw new Error('PAWAPAY_API_TOKEN manquant');
+  return fetch(`${PAWAPAY_BASE}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+  });
+}
+
+/** Statut lu chez pawaPay : la seule source crue pour valider un paiement. */
+export async function fetchDeposit(depositId: string): Promise<PawaDeposit | null> {
+  const r = await pawa(`/v2/deposits/${depositId}`);
+  if (!r.ok) throw new Error(`pawaPay ${r.status}`);
+  const body = await r.json();
+  return body?.status === 'FOUND' ? (body.data as PawaDeposit) : null;
+}
+
+/** Échec pawaPay → payment_failure de la base. */
+export function outcomeOf(failureCode?: string): 'insufficient_funds' | 'declined' {
+  return failureCode === 'INSUFFICIENT_BALANCE' ? 'insufficient_funds' : 'declined';
+}
+
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Applique un statut final vérifié auprès de pawaPay. Un paiement réussi dont
+ * le montant ou la devise ne correspond pas n'est pas validé : la ligne passe
+ * en « review » pour l'équipe YA YO (l'argent a bougé, la commande non).
+ */
+export async function settle(
+  db: ReturnType<typeof admin>,
+  row: { deposit_id: string; checkout_id: string; attempt: number; amount: number; currency: string },
+  d: PawaDeposit,
+): Promise<'waiting' | 'completed' | 'failed' | 'review'> {
+  if (d.status !== 'COMPLETED' && d.status !== 'FAILED') return 'waiting';
+  const amountOk = Number(d.amount) === row.amount && d.currency === row.currency;
+  const status = d.status === 'FAILED' ? 'failed' : amountOk ? 'completed' : 'review';
+  const failureCode = status === 'failed' ? (d.failureReason?.failureCode ?? 'UNKNOWN') : status === 'review' ? 'AMOUNT_MISMATCH' : null;
+  await db
+    .from('pawapay_deposits')
+    .update({ status, failure_code: failureCode, provider_tx: d.providerTransactionId ?? null, updated_at: new Date().toISOString() })
+    .eq('deposit_id', row.deposit_id);
+  if (status === 'review') return status;
+  const { error } = await db.rpc('payment_result', {
+    p_checkout: row.checkout_id,
+    p_attempt: row.attempt,
+    p_outcome: status === 'completed' ? 'approved' : outcomeOf(failureCode ?? undefined),
+    p_provider_ref: row.deposit_id,
+  });
+  if (error) throw error;
+  return status;
+}
+
+export const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+export function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+}

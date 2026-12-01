@@ -128,12 +128,15 @@ export interface CheckoutRequest {
   method: PaymentMethod;
   promoCode?: string;
   note: string;
+  msisdn?: string;
+  /** Mobile Money ouvert par le réglage momo_enabled ; la base le revérifie. */
+  momoOpen?: boolean;
 }
 
 export type CheckoutWrite = { ok: true; checkoutId: string } | OrdersFailure;
 
 export async function placeCheckout(req: CheckoutRequest, c?: SupabaseClient | null): Promise<CheckoutWrite> {
-  if (req.method !== 'cash') return PAYMENT_CLOSED;
+  if (req.method !== 'cash' && !(req.method === 'mobile_money' && req.momoOpen)) return PAYMENT_CLOSED;
   if (req.cart.length === 0) return fail('EMPTY_CART', 'Ton panier est vide.');
   const db = client(c);
   try {
@@ -153,6 +156,7 @@ export async function placeCheckout(req: CheckoutRequest, c?: SupabaseClient | n
       p_address: req.addressId,
       p_slot: req.slotId,
       p_method: req.method,
+      p_msisdn: req.method === 'mobile_money' ? (req.msisdn ?? null) : null,
       p_promo: req.promoCode ?? null,
       p_note: req.note.trim() || null,
     });

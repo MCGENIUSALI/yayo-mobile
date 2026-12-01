@@ -1,0 +1,94 @@
+// Envoie la demande Mobile Money à pawaPay pour l'essai en cours d'un paiement.
+// Appelée par l'app (acheteur connecté) juste après place_checkout ou retry_payment.
+// Le montant, le numéro et l'opérateur sont relus dans la base, jamais pris de l'app.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { admin, cors, fetchDeposit, json, pawa, PROVIDER, settle, UUID } from '../_shared/pawapay.ts';
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json({ code: 'METHOD', message: 'POST attendu.' }, 405);
+
+  const auth = req.headers.get('Authorization') ?? '';
+  const asUser = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: auth } },
+    auth: { persistSession: false },
+  });
+  const { data: who } = await asUser.auth.getUser();
+  if (!who?.user) return json({ code: 'NOT_SIGNED_IN', message: 'Connecte-toi pour payer.' }, 401);
+
+  const { checkoutId } = await req.json().catch(() => ({}));
+  if (typeof checkoutId !== 'string' || !UUID.test(checkoutId)) return json({ code: 'BAD_REQUEST', message: 'Paiement introuvable.' }, 400);
+
+  const db = admin();
+  const { data: ck } = await db.from('checkouts').select('id, buyer_id, amount, method, operator, msisdn, status, attempt, expires_at').eq('id', checkoutId).maybeSingle();
+  if (!ck || ck.buyer_id !== who.user.id) return json({ code: 'NOT_FOUND', message: 'Paiement introuvable.' }, 404);
+  if (ck.method !== 'mobile_money' || ck.status !== 'pending') return json({ code: 'NOT_PENDING', message: 'Ce paiement n’attend pas de demande Mobile Money.' }, 409);
+  if (ck.expires_at && new Date(ck.expires_at) < new Date()) return json({ code: 'EXPIRED', message: 'La demande a expiré. Réessaie.' }, 409);
+  const provider = PROVIDER[ck.operator as string];
+  const phone = String(ck.msisdn ?? '').replace(/\D/g, '');
+  if (!provider || !/^243\d{9}$/.test(phone)) return json({ code: 'UNKNOWN_OPERATOR', message: 'Ce numéro n’est ni M-Pesa, ni Orange Money, ni Airtel Money.' }, 422);
+
+  // Un essai = une demande : un deuxième appel renvoie la même (pawaPay ignore les doublons).
+  const { data: existing } = await db.from('pawapay_deposits').select('*').eq('checkout_id', ck.id).eq('attempt', ck.attempt).maybeSingle();
+  let row = existing;
+  if (!row) {
+    const ins = await db
+      .from('pawapay_deposits')
+      .insert({ deposit_id: crypto.randomUUID(), checkout_id: ck.id, attempt: ck.attempt, provider, phone, amount: ck.amount, currency: 'CDF' })
+      .select('*')
+      .single();
+    if (ins.error) {
+      // Course entre deux appels : on reprend la ligne gagnante.
+      const again = await db.from('pawapay_deposits').select('*').eq('checkout_id', ck.id).eq('attempt', ck.attempt).maybeSingle();
+      if (!again.data) return json({ code: 'SERVER', message: 'Le serveur YA YO n’a pas pu lancer le paiement.' }, 500);
+      row = again.data;
+    } else row = ins.data;
+  }
+  if (row.status !== 'initiating') return json({ ok: true, depositId: row.deposit_id, status: row.status });
+
+  let res: Response;
+  try {
+    res = await pawa('/v2/deposits', {
+      method: 'POST',
+      body: JSON.stringify({
+        depositId: row.deposit_id,
+        payer: { type: 'MMO', accountDetails: { phoneNumber: phone, provider } },
+        amount: String(row.amount),
+        currency: 'CDF',
+        customerMessage: 'YA YO commande',
+        clientReferenceId: ck.id,
+      }),
+    });
+  } catch {
+    // Réseau coupé : on ne conclut rien, le rappel ou la vérification tranchera.
+    return json({ ok: true, depositId: row.deposit_id, status: 'initiating' });
+  }
+  const body = await res.json().catch(() => ({}));
+
+  if (body?.status === 'ACCEPTED' || body?.status === 'DUPLICATE_IGNORED') {
+    await db.from('pawapay_deposits').update({ status: 'accepted', updated_at: new Date().toISOString() }).eq('deposit_id', row.deposit_id);
+    await db.from('checkouts').update({ provider_ref: row.deposit_id }).eq('id', ck.id);
+    return json({ ok: true, depositId: row.deposit_id, status: 'accepted' });
+  }
+  if (body?.status === 'REJECTED') {
+    const code = body.failureReason?.failureCode ?? 'REJECTED';
+    await db.from('pawapay_deposits').update({ status: 'rejected', failure_code: code, updated_at: new Date().toISOString() }).eq('deposit_id', row.deposit_id);
+    await db.rpc('payment_result', { p_checkout: ck.id, p_attempt: ck.attempt, p_outcome: 'declined', p_provider_ref: row.deposit_id });
+    const message =
+      code === 'INVALID_PHONE_NUMBER' ? 'Ce numéro n’est pas reconnu par l’opérateur.'
+      : code === 'PROVIDER_TEMPORARILY_UNAVAILABLE' ? 'L’opérateur ne répond pas pour le moment. Réessaie dans quelques minutes.'
+      : code === 'AMOUNT_OUT_OF_BOUNDS' ? 'Ce montant dépasse ce que l’opérateur accepte.'
+      : 'L’opérateur a refusé la demande. Réessaie ou change de numéro.';
+    return json({ ok: false, code, message }, 200);
+  }
+  // Erreur inconnue (500) : ne pas supposer l'échec, vérifier le statut chez pawaPay.
+  try {
+    const d = await fetchDeposit(row.deposit_id);
+    if (d) {
+      await db.from('pawapay_deposits').update({ status: 'accepted', updated_at: new Date().toISOString() }).eq('deposit_id', row.deposit_id);
+      const s = await settle(db, row, d);
+      return json({ ok: true, depositId: row.deposit_id, status: s === 'waiting' ? 'accepted' : s });
+    }
+  } catch { /* statut illisible : la demande reste « initiating », l'expiration la clôturera */ }
+  return json({ ok: false, code: 'PROVIDER_ERROR', message: 'Le paiement n’a pas pu être lancé. Réessaie dans un instant.' }, 502);
+});

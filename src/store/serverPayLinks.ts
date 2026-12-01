@@ -83,19 +83,19 @@ export function extendLink(code: string, c?: SupabaseClient | null): Promise<Res
   return rpc<string>(c, 'extend_payment_link', { p_code: code });
 }
 
-/** Le client paie : mêmes contrôles que le panier ; Mobile Money et carte restent fermés. */
+/** Le client paie : mêmes contrôles que le panier ; Mobile Money seulement si YA YO l'a ouvert, carte fermée. */
 export async function payLink(
-  input: { code: string; variantId?: string; addressId?: string; slotId?: string; method: PaymentMethod; note?: string },
+  input: { code: string; variantId?: string; addressId?: string; slotId?: string; method: PaymentMethod; note?: string; msisdn?: string; momoOpen?: boolean },
   c?: SupabaseClient | null,
 ): Promise<Result<string>> {
-  if (input.method !== 'cash') return PAYMENT_CLOSED;
+  if (input.method !== 'cash' && !(input.method === 'mobile_money' && input.momoOpen)) return PAYMENT_CLOSED;
   return rpc<string>(c, 'pay_payment_link', {
     p_code: input.code,
     p_variant: input.variantId ?? null,
     p_address: input.addressId ?? null,
     p_slot: input.slotId ?? null,
     p_method: input.method,
-    p_msisdn: null,
+    p_msisdn: input.method === 'mobile_money' ? (input.msisdn ?? null) : null,
     p_note: input.note?.trim() || null,
   });
 }

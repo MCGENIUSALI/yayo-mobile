@@ -6,11 +6,14 @@ import { StyleSheet, View } from 'react-native';
 import { deliverySlots } from '@/domain/catalog';
 import { formatFC } from '@/domain/money';
 import { timeLeft, type PayLinkPage } from '@/domain/payLinks';
+import { detectOperator, formatLocalMsisdn } from '@/domain/paymentProvider';
 import type { PaymentMethod } from '@/domain/types';
 import { buyerAddresses, defaultAddressId } from '@/domain/state';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { openLink, payLink } from '@/store/serverPayLinks';
+import { momoOpen, requestDeposit } from '@/store/serverPayments';
+import { useServerRules } from '@/store/serverRules';
 import { useOpenWithAccount } from '@/store/useRequireAccount';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -48,7 +51,9 @@ export default function PayLinkScreen() {
   const [variantId, setVariantId] = useState<string | undefined>();
   const [pickedAddress, setAddressId] = useState<string | undefined>();
   const [slotId, setSlotId] = useState<string>(deliverySlots[0]?.id ?? 'asap');
-  const [method, setMethod] = useState<PaymentMethod>('cash');
+  const [method, setMethod] = useState<PaymentMethod>('mobile_money');
+  const [msisdn, setMsisdn] = useState('');
+  const momoAllowed = momoOpen(useServerRules());
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -128,9 +133,16 @@ export default function PayLinkScreen() {
 
   const pay = async () => {
     if (busy) return;
-    if (method !== 'cash' || !cashOpen) {
+    const allowed = method === 'cash' ? cashOpen : method === 'mobile_money' && momoAllowed;
+    if (!allowed) {
       haptic('warning');
       toast(cashOpen ? 'Le paiement Mobile Money n’est pas encore ouvert. Choisis « Cash à la livraison ».' : 'Le paiement Mobile Money arrive bientôt sur YA YO : ce lien ne peut pas encore être payé.', 'danger');
+      return;
+    }
+    const digits = msisdn.replace(/\D/g, '');
+    if (method === 'mobile_money' && (digits.length !== 9 || !detectOperator(digits))) {
+      haptic('warning');
+      toast('Saisis un numéro M-Pesa, Orange Money ou Airtel Money.', 'danger');
       return;
     }
     if (!addressId) {
@@ -139,12 +151,20 @@ export default function PayLinkScreen() {
       return;
     }
     setBusy(true);
-    const r = await payLink({ code, variantId, addressId, slotId, method, note });
+    const r = await payLink({ code, variantId, addressId, slotId, method, note, msisdn: digits, momoOpen: momoAllowed });
     if (!r.ok) {
       setBusy(false);
       haptic('warning');
       toast(r.message, 'danger');
       void load(false);
+      return;
+    }
+    if (method === 'mobile_money') {
+      const d = await requestDeposit(r.value);
+      if (!d.ok) toast(d.message, 'danger');
+      await server.reloadOrders(r.value);
+      setBusy(false);
+      router.push('/achat/validation');
       return;
     }
     await server.reloadOrders(r.value);
@@ -190,6 +210,19 @@ export default function PayLinkScreen() {
               ))}
             </View>
           </Section>
+          {method === 'mobile_money' ? (
+            <TextField
+              label="Numéro Mobile Money"
+              prefix="phone-cd"
+              keyboardType="phone-pad"
+              textContentType="telephoneNumber"
+              autoComplete="tel"
+              placeholder="81 234 5678"
+              value={msisdn}
+              maxLength={11}
+              onChangeText={(v) => setMsisdn(formatLocalMsisdn(v))}
+            />
+          ) : null}
           <Card gap={space.sm}>
             <SummaryRow label={page.qty > 1 ? `${p.name} × ${page.qty}` : p.name} value={formatFC(items)} />
             <SummaryRow label="Livraison" value={formatFC(page.deliveryFee)} />

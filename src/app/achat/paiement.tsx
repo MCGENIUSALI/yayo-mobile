@@ -10,6 +10,7 @@ import type { PaymentMethod } from '@/domain/types';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { PAYMENT_CLOSED, placeCheckout } from '@/store/serverOrders';
+import { momoOpen, requestDeposit } from '@/store/serverPayments';
 import { cashOpen, useServerRules } from '@/store/serverRules';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -40,6 +41,8 @@ export default function PaymentStep() {
   // Le cash peut être fermé par YA YO (réglage cash_enabled) : il n'est alors plus proposé.
   const rules = useServerRules();
   const cashAllowed = !isServerMode() || cashOpen(rules);
+  // Mobile Money passe par pawaPay ; YA YO l'ouvre avec le réglage momo_enabled.
+  const momoAllowed = !isServerMode() || momoOpen(rules);
   const methods = METHODS.filter((m) => m.id !== 'cash' || cashAllowed);
 
   // Coming back from C4 / C6 re-enables the form.
@@ -112,9 +115,10 @@ export default function PaymentStep() {
   // Server mode: the base re-checks stock, prices, promo and fees, then creates the orders.
   const payOnServer = async () => {
     if (serverBusy) return;
-    if (draft.method !== 'cash' || !cashAllowed) {
+    const allowed = draft.method === 'cash' ? cashAllowed : draft.method === 'mobile_money' && momoAllowed;
+    if (!allowed) {
       haptic('warning');
-      toast(PAYMENT_CLOSED.message, 'danger');
+      toast(draft.method === 'mobile_money' ? 'Le paiement Mobile Money arrive bientôt sur YA YO.' : PAYMENT_CLOSED.message, 'danger');
       return;
     }
     setServerBusy(true);
@@ -125,12 +129,23 @@ export default function PaymentStep() {
       method: draft.method,
       promoCode: state.promoCode,
       note: draft.note,
+      msisdn: digits,
+      momoOpen: momoAllowed,
     });
     if (!r.ok) {
       setServerBusy(false);
       haptic('warning');
       toast(r.message, 'danger');
       if (r.code === 'EMPTY_CART' || r.code === 'UNAVAILABLE' || r.code === 'OUT_OF_STOCK') router.dismissTo('/panier');
+      return;
+    }
+    if (draft.method === 'mobile_money') {
+      // La commande est créée et gardée ; la demande part vers le téléphone (C4).
+      const d = await requestDeposit(r.checkoutId);
+      if (!d.ok) toast(d.message, 'danger');
+      await server.reloadOrders(r.checkoutId);
+      setServerBusy(false);
+      router.push('/achat/validation');
       return;
     }
     await server.reloadOrders(r.checkoutId);
@@ -164,7 +179,7 @@ export default function PaymentStep() {
           </View>
         </Section>
 
-        {isServerMode() && !cashAllowed ? (
+        {isServerMode() && !cashAllowed && !momoAllowed ? (
           <Alert tone="info" title="Paiement en ligne bientôt ouvert" body="YA YO n’accepte plus le paiement à la livraison. Mobile Money et carte arrivent bientôt : tu pourras alors finaliser ta commande." />
         ) : null}
 

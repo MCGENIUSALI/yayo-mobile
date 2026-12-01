@@ -91,6 +91,16 @@ select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s"
   (select id from public.product_variants where color = 'Noir'), (select id from public.product_variants where color = 'Bleu')), 'OUT_OF_STOCK');
 select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses), 'asap', 'mobile_money', '0901234567')$$,
   (select id from public.product_variants where color = 'Noir')), 'UNKNOWN_OPERATOR');
+-- Mobile Money fermé par défaut (momo_enabled) : le serveur refuse, pas seulement l'app.
+select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses), 'asap', 'mobile_money', '0812345678')$$,
+  (select id from public.product_variants where color = 'Noir')), 'MOMO_CLOSED');
+select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses), 'asap', 'card')$$,
+  (select id from public.product_variants where color = 'Noir')), 'CARD_CLOSED');
+select pg_temp.expect('select count(*) from public.pawapay_deposits', '42501');
+reset role;
+update public.app_settings set value = 'true' where key = 'momo_enabled';
+set role authenticated;
+select pg_temp.act(:B);
 select public.place_checkout(
   jsonb_build_array(jsonb_build_object('variant_id', (select id from public.product_variants where color = 'Noir'), 'qty', 2)),
   (select id from public.addresses), 'asap', 'mobile_money', '81 234 5678', 'yayo10', 'Sonner deux fois') as ck \gset

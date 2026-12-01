@@ -88,9 +88,26 @@ describe('placeCheckout', () => {
       p_address: 'a1',
       p_slot: 'asap',
       p_method: 'cash',
+      p_msisdn: null,
       p_promo: null,
       p_note: null,
     });
+  });
+
+  it('mobile money, once opened, sends the number; the base re-checks everything', async () => {
+    const rpc = jest.fn(async (_fn: string, _args: unknown) => ({ data: 'ck2', error: null }));
+    const db = {
+      from: () => ({ select: () => ({ in: async () => ({ data: [{ id: 'v1', product_id: 'p1', color: 'Rouge' }], error: null }) }) }),
+      rpc,
+    } as never;
+    expect(await placeCheckout({ ...req, method: 'mobile_money', msisdn: '812345678', momoOpen: true }, db)).toEqual({ ok: true, checkoutId: 'ck2' });
+    expect(rpc).toHaveBeenCalledWith('place_checkout', expect.objectContaining({ p_method: 'mobile_money', p_msisdn: '812345678' }));
+  });
+
+  it('card stays closed even when mobile money is open', async () => {
+    const from = jest.fn();
+    expect(await placeCheckout({ ...req, method: 'card', momoOpen: true }, { from } as never)).toMatchObject({ ok: false, code: 'PAYMENT_CLOSED' });
+    expect(from).not.toHaveBeenCalled();
   });
 
   it('a colour no longer sold makes the line unavailable', async () => {
