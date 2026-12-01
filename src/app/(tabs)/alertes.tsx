@@ -47,7 +47,7 @@ function notices(state: AppState): Notice[] {
           id: e.id,
           at: e.at,
           title: `Commande ${ref} annulée`,
-          body: order?.method === 'cash' ? 'Rien n’a été payé : aucun remboursement n’est nécessaire.' : 'YA YO a lancé ton remboursement.',
+          body: 'YA YO a lancé ton remboursement.',
           icon: Ban,
           tint: color.icon.secondary,
           orderId: e.orderId,

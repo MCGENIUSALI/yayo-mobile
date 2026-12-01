@@ -80,7 +80,6 @@ export function NewBadge() {
 
 export function EscrowBadge({ order }: { order: Order }) {
   if (order.cancellation) return <Badge label="Annulée par l’acheteur" tone="neutral" />;
-  if (order.method === 'cash') return <Badge label="Paiement à la livraison" tone="neutral" />;
   if (order.payment === 'released') return <Badge label="Paiement libéré" icon={ShieldCheck} tone="success" />;
   return <Badge label="Fonds sécurisés" icon={ShieldCheck} tone="escrow" />;
 }

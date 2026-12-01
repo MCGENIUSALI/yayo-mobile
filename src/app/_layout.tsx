@@ -119,7 +119,6 @@ function RootStack() {
         <Stack.Screen name="livreur/remise/[id]" />
         <Stack.Screen name="livreur/livree/[id]" options={{ gestureEnabled: false, animation: 'fade_from_bottom' }} />
         <Stack.Screen name="livreur/incident/[id]" />
-        <Stack.Screen name="livreur/cash" />
         <Stack.Screen name="panier" />
         <Stack.Screen name="achat/livraison" />
         <Stack.Screen name="achat/paiement" />

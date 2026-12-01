@@ -10,7 +10,6 @@ import type { Checkout, Courier, Order, OrderLine } from './types';
  * Grâce's V7 shows the pick-up code that Patrick types on L5.
  */
 
-export const COURIER_CASH_CHECKOUT_ID = 'CK-L';
 export const COURIER_MOMO_CHECKOUT_ID = 'CK-L2';
 
 export const PATRICK: Courier = { id: DEMO_COURIER_ID, name: 'Patrick K.', initials: 'PK', vehicle: 'Moto', rating: 4.9 };
@@ -55,7 +54,7 @@ function order(o: {
   seq: number;
   shopId: string;
   lines: OrderLine[];
-  method: 'cash' | 'mobile_money';
+  method: 'mobile_money';
   buyer: { name: string; commune: string };
   dropoff: string;
   note?: string;
@@ -67,7 +66,7 @@ function order(o: {
   const itemsTotal = o.lines.reduce((t, l) => t + l.unitPrice * l.qty, 0);
   return {
     id: `YY-${o.seq}`,
-    checkoutId: o.method === 'cash' ? COURIER_CASH_CHECKOUT_ID : COURIER_MOMO_CHECKOUT_ID,
+    checkoutId: COURIER_MOMO_CHECKOUT_ID,
     shopId: o.shopId,
     lines: o.lines,
     itemsTotal,
@@ -90,21 +89,21 @@ function order(o: {
   };
 }
 
-/** L4 proposed mission, L13 mission in progress, L10 cash to pay back, L11 history (one failure). */
+/** L4 proposed mission, L13 mission in progress, two deliveries today, L11 history (one failure). */
 export function seedCourierOrders(now: string): { orders: Record<string, Order>; checkouts: Checkout[] } {
   const list: Order[] = [
-    // L4 · Nouvelle mission: JBL Store Kin → Kalamu, cash on delivery (Figma: 290 000 FC).
+    // L4 · Nouvelle mission: JBL Store Kin → Kalamu, paid by Mobile Money (Figma: 290 000 FC).
     order({
       seq: 24860,
       shopId: 'jbl-store-kin',
       lines: [line('jbl-go-3', 'Noir', 3)],
-      method: 'cash',
+      method: 'mobile_money',
       buyer: { name: 'Christelle B.', commune: 'Kalamu' },
       dropoff: '8, av. Lukandu, Q. Matonge, Kalamu',
       note: 'Portail bleu, face à la pharmacie',
-      status: { payment: 'pending', seller: 'ready', delivery: 'assigned' },
+      status: { payment: 'held_in_escrow', seller: 'ready', delivery: 'assigned' },
       mission: { id: 'M-5521', km: 11, proposedAt: ago(now, 2) },
-      milestones: { createdAt: ago(now, 95), preparedAt: ago(now, 3) },
+      milestones: { createdAt: ago(now, 95), paidAt: ago(now, 94), preparedAt: ago(now, 3) },
     }),
     // L13 · En cours: accepted, on the way to Tech Lingwala.
     order({
@@ -118,18 +117,19 @@ export function seedCourierOrders(now: string): { orders: Record<string, Order>;
       mission: { id: 'M-5530', km: 6, proposedAt: ago(now, 42) },
       milestones: { createdAt: ago(now, 130), paidAt: ago(now, 129), preparedAt: ago(now, 45), acceptedAt: ago(now, 40) },
     }),
-    // L10 · Cash collected today, still to pay back.
+    // Delivered today (paid online, no cash anywhere since 2026-12-01).
     order({
       seq: 24857,
       shopId: 'bilokos2kin',
       lines: [line('jbl-pulse-5', 'Noir', 1)],
-      method: 'cash',
+      method: 'mobile_money',
       buyer: { name: 'Grâce M.', commune: 'Kalamu' },
       dropoff: '14, av. Victoire, Kalamu',
       status: { payment: 'released', seller: 'handed_over', delivery: 'delivered' },
       mission: { id: 'M-5512', km: 4.2, proposedAt: today(now, 230) },
       milestones: {
         createdAt: today(now, 300),
+        paidAt: today(now, 299),
         preparedAt: today(now, 232),
         acceptedAt: today(now, 228),
         pickedUpAt: today(now, 200),
@@ -137,19 +137,19 @@ export function seedCourierOrders(now: string): { orders: Record<string, Order>;
         deliveredAt: today(now, 170),
         releasedAt: today(now, 170),
       },
-      extra: { cashCollected: true },
     }),
     order({
       seq: 24855,
       shopId: 'mama-luka-mode',
       lines: [line('veste-jean-brut', 'Bleu brut', 1), line('chaussures-sport', 'Blanc', 1)],
-      method: 'cash',
+      method: 'mobile_money',
       buyer: { name: 'Ruth N.', commune: 'Bandalungwa' },
       dropoff: '3, av. Kasa-Vubu, Bandalungwa',
       status: { payment: 'released', seller: 'handed_over', delivery: 'delivered' },
       mission: { id: 'M-5517', km: 8, proposedAt: today(now, 150) },
       milestones: {
         createdAt: today(now, 200),
+        paidAt: today(now, 199),
         preparedAt: today(now, 152),
         acceptedAt: today(now, 148),
         pickedUpAt: today(now, 120),
@@ -157,7 +157,6 @@ export function seedCourierOrders(now: string): { orders: Record<string, Order>;
         deliveredAt: today(now, 90),
         releasedAt: today(now, 90),
       },
-      extra: { cashCollected: true },
     }),
     // L11 · Échec, client absent (yesterday): base pay only.
     order({
@@ -186,7 +185,6 @@ export function seedCourierOrders(now: string): { orders: Record<string, Order>;
   return {
     orders,
     checkouts: [
-      { id: COURIER_CASH_CHECKOUT_ID, orderIds: ids('cash'), amount: sum('cash'), method: 'cash', status: 'succeeded', attempt: 1 },
       { id: COURIER_MOMO_CHECKOUT_ID, orderIds: ids('mobile_money'), amount: sum('mobile_money'), method: 'mobile_money', operator: 'M-Pesa', status: 'succeeded', attempt: 1 },
     ],
   };

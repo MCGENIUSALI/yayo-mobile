@@ -2,11 +2,9 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { CircleCheck, FlaskConical } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { cashToCollect, missionStage } from '@/domain/courier';
-import { formatFC } from '@/domain/money';
+import { missionStage } from '@/domain/courier';
 import { useCourier } from '@/store/useCourier';
-import { color, radius, space } from '@/theme/tokens';
-import { Checkbox } from '@/ui/Auth';
+import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { CodeInput } from '@/ui/Courier';
 import { Alert } from '@/ui/Feedback';
@@ -15,12 +13,11 @@ import { haptic } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
-/** L7 · Confirmer la livraison: buyer's receipt code (+ cash collected) closes the mission and releases the seller's payment. */
+/** L7 · Confirmer la livraison: the buyer's receipt code closes the mission and releases the seller's payment. */
 export default function ConfirmDelivery() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { missions, dispatch, state } = useCourier();
   const [code, setCode] = useState('');
-  const [cashOk, setCashOk] = useState(false);
   const [tried, setTried] = useState<string | null>(null);
   const order = missions.find((o) => o.id === id);
 
@@ -42,14 +39,13 @@ export default function ConfirmDelivery() {
   if (stage === 'delivered') return <Redirect href={{ pathname: '/livreur/livree/[id]', params: { id: order.id } }} />;
   if (stage !== 'handover' && stage !== 'delivery') return <Redirect href={{ pathname: '/livreur/mission/[id]', params: { id: order.id } }} />;
 
-  const cash = cashToCollect(order);
   const error = tried !== null && state.lastError?.at === tried ? state.lastError : undefined;
-  const ready = code.length === 4 && (!cash || cashOk);
+  const ready = code.length === 4;
 
   const confirm = () => {
     const at = new Date().toISOString();
     setTried(at);
-    dispatch({ type: 'courier/orderEvent', orderId: order.id, event: { type: 'courier.confirm_delivery', code, cashCollected: cash ? cashOk : undefined }, at });
+    dispatch({ type: 'courier/orderEvent', orderId: order.id, event: { type: 'courier.confirm_delivery', code }, at });
     if (code === order.receiptCode) {
       haptic('success');
       router.replace({ pathname: '/livreur/livree/[id]', params: { id: order.id } });
@@ -80,12 +76,6 @@ export default function ConfirmDelivery() {
           ) : null}
         </View>
 
-        {cash ? (
-          <View style={styles.cash}>
-            <Checkbox checked={cashOk} onChange={setCashOk} label={`J’ai encaissé ${formatFC(cash)} en espèces. Montant ajouté à ton cash à reverser.`} />
-          </View>
-        ) : null}
-
         <Alert tone="escrow" icon={CircleCheck} title="Ce que déclenche ta confirmation" body="La commande passe en « Livrée » et le paiement du vendeur est programmé par YA YO." />
 
         <View style={styles.demo}>
@@ -104,6 +94,5 @@ export default function ConfirmDelivery() {
 }
 
 const styles = StyleSheet.create({
-  cash: { backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg },
   demo: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

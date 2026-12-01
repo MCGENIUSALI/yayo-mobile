@@ -134,7 +134,7 @@ describe('missions (US-16, US-17)', () => {
     const space = activeCourierSpace(s)!;
     const due = cashDue(mine(s), space.remittances);
     expect(due.orders.map((o) => o.id)).toContain(id);
-    expect(due.amount).toBe(185_000 + 115_000 + total);
+    expect(due.amount).toBe(total); // the seed has no cash order any more (2026-12-01)
     s = reducer(s, { type: 'courier/remitCash', channel: 'mobile_money', at: at(90) });
     expect(cashDue(mine(s), activeCourierSpace(s)!.remittances).amount).toBe(0);
     s = reducer(s, { type: 'courier/remitCash', channel: 'mobile_money', at: at(91) });

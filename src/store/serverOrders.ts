@@ -14,10 +14,10 @@ export type OrdersFailure = { ok: false; code: string; message: string };
 const fail = (code: string, message: string): OrdersFailure => ({ ok: false, code, message });
 const NETWORK = fail('NETWORK', 'Pas de connexion au serveur YA YO. Vérifie ton réseau puis réessaie.');
 const SERVER = fail('SERVER', 'Le serveur YA YO n’a pas pu enregistrer. Réessaie dans un instant.');
-/** Mobile Money and card need the aggregator (FlexPay / pawaPay), not connected yet. */
+/** Card is not open; Mobile Money only once YA YO opens it (momo_enabled). */
 export const PAYMENT_CLOSED = fail(
   'PAYMENT_CLOSED',
-  'Le paiement Mobile Money et carte n’est pas encore ouvert. Choisis « Cash à la livraison » pour commander.',
+  'Le paiement par carte n’est pas encore ouvert. Choisis Mobile Money pour commander.',
 );
 
 function client(c?: SupabaseClient | null): SupabaseClient {

@@ -18,7 +18,7 @@ function reasonCopy(reason: PaymentFailureReason | undefined, operator: string) 
     case 'insufficient_funds':
       return {
         title: 'Solde Mobile Money insuffisant',
-        body: `Recharge ton compte ${operator} ou choisis le paiement à la livraison.`,
+        body: `Recharge ton compte ${operator} ou utilise un autre numéro Mobile Money.`,
       };
     case 'expired':
       return {

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Banknote, BadgeCheck, Clock, Link2Off, MapPin, Plus, Smartphone } from 'lucide-react-native';
+import { BadgeCheck, Clock, Link2Off, MapPin, Plus, Smartphone } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { deliverySlots } from '@/domain/catalog';
@@ -29,7 +29,6 @@ import { TopAppBar } from '@/ui/TopAppBar';
 
 const METHODS: { id: PaymentMethod; title: string; subtitle: string; icon: typeof Smartphone }[] = [
   { id: 'mobile_money', title: 'Mobile Money', subtitle: 'M-Pesa, Orange Money, Airtel Money', icon: Smartphone },
-  { id: 'cash', title: 'Cash à la livraison', subtitle: 'Tu paies le livreur à la réception', icon: Banknote },
 ];
 
 /**
@@ -116,7 +115,6 @@ export default function PayLinkScreen() {
   const total = items + page.deliveryFee;
   const closed = page.status === 'paid' || page.status === 'expired' || !page.available;
   const fixedColor = page.variantId ? p.variants.find((v) => v.id === page.variantId)?.color : undefined;
-  const cashOpen = page.cashEnabled && page.shop.acceptsCash;
 
   const goCheckout = () => {
     if (!variantId) {
@@ -133,10 +131,9 @@ export default function PayLinkScreen() {
 
   const pay = async () => {
     if (busy) return;
-    const allowed = method === 'cash' ? cashOpen : method === 'mobile_money' && momoAllowed;
-    if (!allowed) {
+    if (method !== 'mobile_money' || !momoAllowed) {
       haptic('warning');
-      toast(cashOpen ? 'Le paiement Mobile Money n’est pas encore ouvert. Choisis « Cash à la livraison ».' : 'Le paiement Mobile Money arrive bientôt sur YA YO : ce lien ne peut pas encore être payé.', 'danger');
+      toast(method === 'card' ? 'Le paiement par carte n’est pas encore ouvert. Choisis Mobile Money.' : 'Le paiement Mobile Money arrive bientôt sur YA YO : ce lien ne peut pas encore être payé.', 'danger');
       return;
     }
     const digits = msisdn.replace(/\D/g, '');
@@ -205,7 +202,7 @@ export default function PayLinkScreen() {
           <TextField label="Indication pour le livreur (facultatif)" placeholder="Portail bleu, face à la pharmacie" value={note} muted maxLength={140} onChangeText={setNote} />
           <Section title="Comment veux-tu payer ?">
             <View style={{ gap: space.md }} accessibilityRole="radiogroup">
-              {METHODS.filter((m) => m.id !== 'cash' || cashOpen).map((m) => (
+              {METHODS.map((m) => (
                 <SelectCard key={m.id} icon={m.icon} title={m.title} lines={[{ text: m.subtitle }]} selected={method === m.id} onPress={() => setMethod(m.id)} />
               ))}
             </View>
@@ -232,7 +229,7 @@ export default function PayLinkScreen() {
           <EscrowBanner variant="detailed" />
         </Content>
         <BottomBar>
-          <Button label={method === 'cash' ? 'Confirmer la commande' : `Payer ${formatFC(total)}`} loading={busy} haptic="medium" onPress={pay} fill />
+          <Button label={`Payer ${formatFC(total)}`} loading={busy} haptic="medium" onPress={pay} fill />
         </BottomBar>
       </Screen>
     );

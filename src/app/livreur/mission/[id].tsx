@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Banknote, CircleX, FlaskConical, Headset, Navigation, Phone, Share2, Store, TriangleAlert, Bike } from 'lucide-react-native';
+import { CircleX, FlaskConical, Headset, Navigation, Phone, Share2, Store, TriangleAlert, Bike } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { getShop } from '@/domain/catalog';
-import { cashToCollect, dropoffLine, etaMinutes, incidentLabel, missionPay, missionStage, parcelCount, COURIER_BASE_PAY } from '@/domain/courier';
+import { dropoffLine, etaMinutes, incidentLabel, missionPay, missionStage, parcelCount, COURIER_BASE_PAY } from '@/domain/courier';
 import { formatDayTime, plural } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { pickupCodeFor } from '@/domain/seller';
@@ -51,7 +51,6 @@ export default function MissionScreen() {
   const stage = missionStage(order);
   const shop = getShop(order.shopId);
   const m = order.mission!;
-  const cash = cashToCollect(order);
   const wrongCode = tried !== null && state.lastError?.at === tried && state.lastError.code === 'WRONG_PICKUP_CODE';
 
   const header = (
@@ -101,7 +100,6 @@ export default function MissionScreen() {
         <RouteStops order={order} pickup={pickup(order)} />
         <View style={styles.chips}>
           <Chip icon={Navigation} label={`${m.distanceKm.toLocaleString('fr-FR')} km · ${etaMinutes(m.distanceKm)} min`} />
-          {cash ? <Chip icon={Banknote} label={`Cash à encaisser : ${formatFC(cash)}`} tone="warning" /> : null}
         </View>
         <View style={styles.card}>
           <SummaryRow label="Ta rémunération" value={formatFC(missionPay(order))} />
@@ -186,11 +184,7 @@ export default function MissionScreen() {
             style={styles.soft}
           />
         </View>
-        {cash ? (
-          <Alert tone="warning" icon={Banknote} title={`Cash à encaisser : ${formatFC(cash)}`} body="Paiement à la livraison. Encaisse le montant exact avant de remettre le colis." />
-        ) : (
-          <Alert tone="info" title="Déjà payé" body="Le client a payé par Mobile Money : ne demande pas d’argent." />
-        )}
+        <Alert tone="info" title="Déjà payé" body="Le client a payé en ligne : ne demande jamais d’argent." />
       </>
     );
     footer = (
@@ -222,7 +216,6 @@ export default function MissionScreen() {
         ) : null}
         <View style={styles.card}>
           <SummaryRow label={failed ? 'Ta rémunération (tarif de base)' : 'Ta rémunération'} value={formatFC(missionPay(order))} />
-          {order.cashCollected ? <SummaryRow label="Cash encaissé" value={formatFC(order.total)} /> : null}
         </View>
       </>
     );

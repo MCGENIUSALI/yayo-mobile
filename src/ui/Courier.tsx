@@ -1,8 +1,8 @@
-import { ArrowRight, Banknote, Check, ChevronDown, CircleCheck, CircleX, MapPin, Navigation, Package, Store, type LucideIcon } from 'lucide-react-native';
+import { ArrowRight, Check, ChevronDown, CircleCheck, CircleX, MapPin, Navigation, Package, Store, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type TextStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { cashToCollect, dropoffLine, etaMinutes, finishedAt, incidentLabel, missionPay, parcelCount, routeLabel } from '@/domain/courier';
+import { dropoffLine, etaMinutes, finishedAt, incidentLabel, missionPay, parcelCount, routeLabel } from '@/domain/courier';
 import { getShop } from '@/domain/catalog';
 import { formatDay, formatTime, plural } from '@/domain/format';
 import { formatFC } from '@/domain/money';
@@ -44,7 +44,7 @@ export function AvailabilityCard({ available, onChange, disabled = false }: { av
   );
 }
 
-/* ---------- Chips (distance, cash, stage) ---------- */
+/* ---------- Chips (distance, stage) ---------- */
 
 export function Chip({ icon: Icon, label, tone = 'neutral' }: { icon?: LucideIcon; label: string; tone?: 'neutral' | 'warning' | 'accent' | 'info' | 'success' }) {
   const t = {
@@ -64,11 +64,6 @@ export function Chip({ icon: Icon, label, tone = 'neutral' }: { icon?: LucideIco
   );
 }
 
-export function CashChip({ order }: { order: Order }) {
-  const cash = cashToCollect(order);
-  if (!cash) return null;
-  return <Chip icon={Banknote} label={`Cash à encaisser : ${formatFC(cash)}`} tone="warning" />;
-}
 
 /* ---------- Route stops (collecte → livraison) ---------- */
 
@@ -150,7 +145,6 @@ export function ProposalCard({
         <RouteStops order={order} pickup={pickup} />
         <View style={styles.chips}>
           <Chip icon={Navigation} label={`${km.toLocaleString('fr-FR')} km · ${etaMinutes(km)} min`} />
-          <CashChip order={order} />
         </View>
       </PressableScale>
       <View style={styles.actions}>
@@ -176,7 +170,6 @@ export function ActiveMissionCard({ order, pickup, stage, onOpen }: { order: Ord
       <RouteStops order={order} pickup={pickup} />
       <View style={styles.chips}>
         <Chip icon={stage === 'pickup' ? Store : Package} label={chip.label} tone={chip.tone} />
-        <CashChip order={order} />
       </View>
       <Button label="Ouvrir la mission" trailingIcon={ArrowRight} size="M" haptic="medium" onPress={onOpen} fill />
     </Animated.View>

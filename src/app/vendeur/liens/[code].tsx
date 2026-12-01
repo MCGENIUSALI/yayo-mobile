@@ -24,7 +24,7 @@ const EVENT_LABEL: Record<LinkEvent['type'], string> = {
   paid: 'Payé',
   extended: 'Prolongé',
 };
-const METHOD: Record<string, string> = { cash: 'cash à la livraison', mobile_money: 'Mobile Money', card: 'carte' };
+const METHOD: Record<string, string> = { mobile_money: 'Mobile Money', card: 'carte' };
 
 /** Détail d'un lien (maquette p. 47) : son historique, le partager à nouveau, le prolonger. */
 export default function PayLinkDetail() {

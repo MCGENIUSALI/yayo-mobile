@@ -245,7 +245,7 @@ function CancelledOrder({ order }: { order: Order }) {
             title={!prepaid ? 'Commande annulée' : c.refund === 'received' ? 'Tu as été remboursé' : 'Remboursement en cours'}
             body={
               !prepaid
-                ? 'Tu devais payer à la livraison : rien n’a été débité. Le vendeur a été prévenu.'
+                ? 'Rien n’a été débité. Le vendeur a été prévenu.'
                 : c.refund === 'received'
                   ? `${formatFC(order.total)} sont revenus sur ${destination}.`
                   : `YA YO te rembourse ${formatFC(order.total)} sur ${destination}. Le vendeur a été prévenu.`

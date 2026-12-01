@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Banknote, Bike, ChevronRight, Clock, Power, Wallet } from 'lucide-react-native';
+import { Bike, ChevronRight, Clock, PackageCheck, Power, Wallet } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { earnings, missionStage, missionTab } from '@/domain/courier';
 import { formatFC } from '@/domain/money';
@@ -17,7 +17,7 @@ import { LargeTitleBar } from '@/ui/TopAppBar';
 
 /** L4 · Accueil · Disponible, L12 · Accueil · Indisponible. */
 export default function CourierHome() {
-  const { account, space, missions, due, pickup, dispatch } = useCourier();
+  const { account, space, missions, pickup, dispatch } = useCourier();
   const toast = useToast();
   const now = new Date().toISOString();
   const firstName = account?.name.split(' ')[0] ?? '';
@@ -97,8 +97,7 @@ export default function CourierHome() {
           <EmptyState
             icon={Power}
             title="Tu ne reçois pas de missions"
-            body={`Gains de la semaine : ${formatFC(week.gains)}.${due.amount ? ' Pense à reverser ton cash avant ce soir.' : ''}`}
-            action={due.amount ? <Button label={`Reverser ${formatFC(due.amount)}`} variant="outline" leadingIcon={Banknote} onPress={() => router.push('/livreur/cash')} /> : undefined}
+            body={`Gains de la semaine : ${formatFC(week.gains)}.`}
           />
         </ScrollView>
         <BottomBar>
@@ -116,9 +115,9 @@ export default function CourierHome() {
         <AvailabilityCard available onChange={setAvailable} />
         <View style={styles.tiles}>
           <StatTile icon={Wallet} label="Gains du jour" value={formatFC(today.gains)} />
-          <PressableScale accessibilityRole="link" accessibilityLabel={`Cash à reverser : ${formatFC(due.amount)}`} onPress={() => router.push('/livreur/cash')} scaleTo={pressScale.card} style={styles.flex}>
-            <StatTile icon={Banknote} label="Cash à reverser" value={formatFC(due.amount)} />
-          </PressableScale>
+          <View style={styles.flex}>
+            <StatTile icon={PackageCheck} label="Livrées aujourd’hui" value={String(today.delivered)} />
+          </View>
         </View>
 
         {activeCards}

@@ -105,7 +105,7 @@ export default function CancelOrderScreen() {
           body={
             prepaid
               ? `Le montant revient en entier sur ${destination}. Le vendeur est prévenu et ne reçoit rien.`
-              : 'Tu devais payer à la livraison : rien n’a été débité. Le vendeur est prévenu.'
+              : 'Rien n’a été débité. Le vendeur est prévenu.'
           }
         />
       </Content>

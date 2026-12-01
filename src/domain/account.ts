@@ -165,8 +165,8 @@ export function blockerText(b: DeletionBlocker): { title: string; body: string; 
       };
     case 'courier':
       return {
-        title: 'Tu as des missions ou du cash à reverser',
-        body: 'Termine tes missions en cours et reverse le cash encaissé avant de supprimer ton compte.',
+        title: 'Tu as des missions en cours',
+        body: 'Termine tes missions en cours avant de supprimer ton compte.',
         action: 'Contacter le support',
       };
   }

@@ -9,14 +9,14 @@ import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { SummaryRow } from '@/ui/Commerce';
 import { HeroIcon } from '@/ui/Feedback';
-import { BottomBar, Content, Divider, Screen } from '@/ui/Layout';
+import { BottomBar, Content, Screen } from '@/ui/Layout';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
 
 /** L8 · Livraison confirmée. */
 export default function Delivered() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { missions, due } = useCourier();
+  const { missions } = useCourier();
   const order = missions.find((o) => o.id === id);
   const home = () => router.navigate('/livreur/accueil');
 
@@ -48,14 +48,10 @@ export default function Delivered() {
         </View>
         <View style={styles.card}>
           <SummaryRow label="Ta rémunération" value={`+ ${formatFC(missionPay(order))}`} />
-          {order.cashCollected ? <SummaryRow label="Cash encaissé" value={formatFC(order.total)} /> : null}
-          <Divider />
-          <SummaryRow label="Cash à reverser" value={formatFC(due.amount)} type="total" />
         </View>
       </Content>
       <BottomBar>
         <Button label="Voir les missions disponibles" haptic="light" onPress={home} fill />
-        {due.amount ? <Button label="Reverser mon cash" variant="outline" onPress={() => router.push('/livreur/cash')} fill /> : null}
       </BottomBar>
     </Screen>
   );

@@ -49,7 +49,7 @@ export default function SellerOrderDetail() {
   const current = CURRENT[order.seller];
   const stateOf = (i: number): TimelineState => (i < current ? 'done' : i === current ? 'current' : 'upcoming');
   const timeline = [
-    { title: 'Payée', description: order.method === 'cash' ? 'Paiement à la livraison' : 'Fonds bloqués par YA YO', icon: ShieldCheck },
+    { title: 'Payée', description: 'Fonds bloqués par YA YO', icon: ShieldCheck },
     { title: 'À préparer', description: 'Emballe les articles', icon: PackageOpen },
     { title: 'Prête pour collecte', description: order.courier ? `${order.courier.name} est assigné` : 'Un livreur est assigné', icon: Bike },
     { title: 'Remise au livreur', description: 'Avec le code de remise', icon: PackageCheck },

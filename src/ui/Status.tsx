@@ -1,6 +1,5 @@
 import {
   Ban,
-  Banknote,
   Bike,
   CircleX,
   Clock,
@@ -65,7 +64,6 @@ const paymentBadges: Record<PaymentStatus, { label: string; icon: LucideIcon; to
 export function PaymentStatusBadge({ status, method, cancellation }: { status: PaymentStatus; method?: Order['method']; cancellation?: Order['cancellation'] }) {
   // D19: a cancelled order says so first; the refund state is detailed on the order.
   if (cancellation) return <Badge label={cancellation.refund === 'sent' ? 'Annulée · remboursement en cours' : 'Annulée'} icon={Ban} tone="neutral" />;
-  if (status === 'pending' && method === 'cash') return <Badge label="Paiement à la livraison" icon={Banknote} tone="neutral" />;
   const b = paymentBadges[status];
   return <Badge label={b.label} icon={b.icon} tone={b.tone} />;
 }

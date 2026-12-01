@@ -1,5 +1,5 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
-import { Banknote, CreditCard, Lock, Smartphone } from 'lucide-react-native';
+import { CreditCard, Lock, Smartphone } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { formatFC, formatUSD } from '@/domain/money';
@@ -11,7 +11,7 @@ import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { PAYMENT_CLOSED, placeCheckout } from '@/store/serverOrders';
 import { momoOpen, requestDeposit } from '@/store/serverPayments';
-import { cashOpen, useServerRules } from '@/store/serverRules';
+import { useServerRules } from '@/store/serverRules';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { EscrowBanner, SummaryRow } from '@/ui/Commerce';
@@ -24,7 +24,6 @@ import { TopAppBar } from '@/ui/TopAppBar';
 
 const METHODS: { id: PaymentMethod; title: string; subtitle: string; icon: typeof Smartphone }[] = [
   { id: 'mobile_money', title: 'Mobile Money', subtitle: 'M-Pesa, Orange Money, Airtel Money', icon: Smartphone },
-  { id: 'cash', title: 'Cash à la livraison', subtitle: 'Tu paies le livreur à la réception', icon: Banknote },
   { id: 'card', title: 'Carte bancaire', subtitle: 'Visa, Mastercard', icon: CreditCard },
 ];
 
@@ -38,12 +37,15 @@ export default function PaymentStep() {
   const [touched, setTouched] = useState(false);
   const [serverBusy, setServerBusy] = useState(false);
   const handled = useRef<string | null>(null);
-  // Le cash peut être fermé par YA YO (réglage cash_enabled) : il n'est alors plus proposé.
+  // Pas de paiement à la livraison (décision du 2026-12-01) : tout est payé en ligne.
   const rules = useServerRules();
-  const cashAllowed = !isServerMode() || cashOpen(rules);
   // Mobile Money passe par pawaPay ; YA YO l'ouvre avec le réglage momo_enabled.
   const momoAllowed = !isServerMode() || momoOpen(rules);
-  const methods = METHODS.filter((m) => m.id !== 'cash' || cashAllowed);
+  const methods = METHODS;
+  // Un ancien brouillon « cash » (version précédente de l'app) repasse sur Mobile Money.
+  useEffect(() => {
+    if (draft.method === 'cash') dispatch({ type: 'draft/update', patch: { method: 'mobile_money' } });
+  }, [draft.method, dispatch]);
 
   // Coming back from C4 / C6 re-enables the form.
   useFocusEffect(
@@ -115,7 +117,7 @@ export default function PaymentStep() {
   // Server mode: the base re-checks stock, prices, promo and fees, then creates the orders.
   const payOnServer = async () => {
     if (serverBusy) return;
-    const allowed = draft.method === 'cash' ? cashAllowed : draft.method === 'mobile_money' && momoAllowed;
+    const allowed = draft.method === 'mobile_money' && momoAllowed;
     if (!allowed) {
       haptic('warning');
       toast(draft.method === 'mobile_money' ? 'Le paiement Mobile Money arrive bientôt sur YA YO.' : PAYMENT_CLOSED.message, 'danger');
@@ -179,8 +181,8 @@ export default function PaymentStep() {
           </View>
         </Section>
 
-        {isServerMode() && !cashAllowed && !momoAllowed ? (
-          <Alert tone="info" title="Paiement en ligne bientôt ouvert" body="YA YO n’accepte plus le paiement à la livraison. Mobile Money et carte arrivent bientôt : tu pourras alors finaliser ta commande." />
+        {isServerMode() && !momoAllowed ? (
+          <Alert tone="info" title="Paiement en ligne bientôt ouvert" body="Mobile Money et carte arrivent bientôt : tu pourras alors finaliser ta commande." />
         ) : null}
 
         {draft.method === 'mobile_money' ? (
@@ -215,8 +217,8 @@ export default function PaymentStep() {
       </Content>
       <BottomBar>
         <Button
-          label={draft.method === 'cash' ? 'Confirmer la commande' : `Payer ${formatFC(summary.total)}`}
-          leadingIcon={draft.method === 'cash' ? undefined : Lock}
+          label={`Payer ${formatFC(summary.total)}`}
+          leadingIcon={Lock}
           loading={submitting}
           onPress={pay}
           haptic="medium"
