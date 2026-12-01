@@ -2,14 +2,14 @@
 // Appelée par l'app (acheteur connecté) juste après place_checkout ou retry_payment.
 // Le montant, le numéro et l'opérateur sont relus dans la base, jamais pris de l'app.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { admin, cors, fetchDeposit, json, pawa, PROVIDER, settle, UUID } from '../_shared/pawapay.ts';
+import { admin, cors, projectKey, fetchDeposit, json, pawa, PROVIDER, settle, UUID } from '../_shared/pawapay.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ code: 'METHOD', message: 'POST attendu.' }, 405);
 
   const auth = req.headers.get('Authorization') ?? '';
-  const asUser = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+  const asUser = createClient(Deno.env.get('SUPABASE_URL')!, projectKey('publishable'), {
     global: { headers: { Authorization: auth } },
     auth: { persistSession: false },
   });

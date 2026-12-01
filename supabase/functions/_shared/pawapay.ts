@@ -20,8 +20,21 @@ export type PawaDeposit = {
   failureReason?: { failureCode?: string; failureMessage?: string };
 };
 
+/** Clé d'API du projet : nouvelles clés (SUPABASE_*_KEYS, JSON) d'abord, anciennes ensuite. */
+export function projectKey(kind: 'secret' | 'publishable'): string {
+  const keys = Deno.env.get(kind === 'secret' ? 'SUPABASE_SECRET_KEYS' : 'SUPABASE_PUBLISHABLE_KEYS');
+  if (keys) {
+    try {
+      const k = JSON.parse(keys) as Record<string, string>;
+      const v = k.default ?? Object.values(k)[0];
+      if (v) return v;
+    } catch { /* format inattendu : clé historique ci-dessous */ }
+  }
+  return Deno.env.get(kind === 'secret' ? 'SUPABASE_SERVICE_ROLE_KEY' : 'SUPABASE_ANON_KEY')!;
+}
+
 export function admin() {
-  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+  return createClient(Deno.env.get('SUPABASE_URL')!, projectKey('secret'), {
     auth: { persistSession: false },
   });
 }
