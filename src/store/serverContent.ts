@@ -117,9 +117,8 @@ export function toContentItem(r: PostRow, counts: CountRow | undefined, mine: { 
   };
 }
 
-/** Comments of one post. A buyer comment the shop has not answered yet waits in SV8 « À modérer ». */
+/** Comments of one post. A comment masked by the base waits in SV8 « À modérer ». */
 export function toComments(rows: CommentRow[], accountId: string | undefined): Comment[] {
-  const answered = new Set(rows.filter((r) => r.seller && r.reply_to).map((r) => r.reply_to!));
   return rows.map((r) => ({
     id: r.id,
     postId: r.post_id,
@@ -131,7 +130,7 @@ export function toComments(rows: CommentRow[], accountId: string | undefined): C
     likes: 0,
     status: r.status,
     autoMasked: r.auto_masked || undefined,
-    review: (!r.seller && (r.auto_masked || !answered.has(r.id))) || undefined,
+    review: (!r.seller && r.auto_masked && r.status === 'masked') || undefined,
     pinned: r.pinned || undefined,
     replyTo: r.reply_to ?? undefined,
   }));
@@ -383,7 +382,7 @@ export function setFollow(accountId: string, shopId: string, on: boolean, c?: Su
   return run(on ? t.insert({ user_id: accountId, shop_id: shopId }) : t.delete().eq('user_id', accountId).eq('shop_id', shopId));
 }
 
-/** SC4: written by the buyer or by the shop (reply). The base masks numbers and links. */
+/** SC4: written by a buyer (never by the shop, refused by the base). The base masks numbers and links. */
 export const addComment = (accountId: string, postId: string, text: string, replyTo?: string, c?: SupabaseClient | null) =>
   run(client(c).from('comments').insert({ post_id: postId, author_id: accountId, text: text.trim(), reply_to: replyTo ?? null }));
 

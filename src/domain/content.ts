@@ -318,8 +318,8 @@ export function visibleComments(content: ContentState, postId: string): Comment[
 /* ---------- Seed (JBL Store Kin, after SV1, SV4, SV8, SV9, SV12) ---------- */
 
 const SEED_COMMENT_IDS = new Map<string, number>([
-  ['P-pulse', 4],
-  ['P-go3', 4],
+  ['P-pulse', 3],
+  ['P-go3', 3],
 ]);
 
 export function seedContent(now: string): ContentState {
@@ -445,13 +445,11 @@ export function seedContent(now: string): ContentState {
   const comments: Record<string, Comment[]> = {
     'P-pulse': [
       c('CM-1', 'P-pulse', 'Grâce M.', 'Elle existe en bleu ? Livraison possible à Lemba ?', 2, { likes: 12 }),
-      c('CM-2', 'P-pulse', 'Bilokos2Kin', 'Oui en bleu et noir 👍 Livraison partout à Kinshasa, commande directement depuis la vidéo.', 1, { likes: 30, seller: true }),
       c('CM-3', 'P-pulse', 'Junior K.', 'Reçue hier, le son est top. Paiement protégé, aucun souci.', 0.75, { likes: 8 }),
       c('CM-4', 'P-pulse', 'Utilisateur', `${MASKED_NUMBER} — contactez-moi`, 0.1, { status: 'masked', autoMasked: true }),
     ],
     'P-go3': [
       c('CM-5', 'P-go3', 'Patrick K.', 'Livré en 24 h à Ngaliema, conforme à la vidéo. Merci !', 24, { likes: 34, pinned: true }),
-      c('CM-6', 'P-go3', 'JBL Store Kin', 'Merci Patrick ! Le Go 3 bleu revient en stock vendredi.', 23, { likes: 8, seller: true, replyTo: 'CM-5' }),
       c('CM-7', 'P-go3', 'Grâce M.', 'Elle existe en bleu ? Livraison possible à Lemba ?', 2, { review: true }),
       c('CM-8', 'P-go3', 'Utilisateur', `${MASKED_NUMBER} — contactez-moi`, 0.1, { status: 'masked', autoMasked: true, review: true }),
     ],
@@ -551,25 +549,24 @@ export function contentReduce(c: ContentState, a: ContentAction, ctx: ContentCtx
       if (it && !it.allowComments) return failC('COMMENTS_OFF', 'Les commentaires sont fermés sur cette publication.');
       const list = c.comments[a.postId] ?? [];
       if (list.some((x) => x.authorId === ctx.account!.id && x.status === 'blocked')) return failC('BLOCKED', 'Tu ne peux plus commenter les publications de cette boutique.');
+      // La boutique ne répond pas dans les commentaires (décision du 2026-12-01) : elle modère seulement.
+      if (ctx.ownerShopName) return failC('SELLER_NO_COMMENT', 'Ta boutique ne commente pas ses publications : tu peux masquer ou épingler les commentaires.');
       const m = moderateText(text);
-      const seller = !!ctx.ownerShopName;
       const comment: Comment = {
         id: `CM-${c.seq + 100}`,
         postId: a.postId,
-        author: seller ? ctx.ownerShopName! : shortName(ctx.account.name),
+        author: shortName(ctx.account.name),
         authorId: ctx.account.id,
-        seller,
         text: m.text,
         at: a.at,
         likes: 0,
         status: m.violations.length ? 'masked' : 'visible',
         autoMasked: m.violations.length > 0 || undefined,
-        review: !seller || undefined,
+        // Seuls les commentaires masqués par YA YO attendent la boutique (SV8 « À modérer »).
+        review: m.violations.length > 0 || undefined,
         replyTo: a.replyTo,
       };
-      // A seller's reply settles the comment it answers.
-      const updated = seller && a.replyTo ? list.map((x) => (x.id === a.replyTo ? { ...x, review: undefined } : x)) : list;
-      return okC({ ...c, seq: c.seq + 1, comments: { ...c.comments, [a.postId]: [...updated, comment] } }, m.violations.length ? 'comment.masked' : 'comment.added', comment.id);
+      return okC({ ...c, seq: c.seq + 1, comments: { ...c.comments, [a.postId]: [...list, comment] } }, m.violations.length ? 'comment.masked' : 'comment.added', comment.id);
     }
 
     case 'comment/report': {

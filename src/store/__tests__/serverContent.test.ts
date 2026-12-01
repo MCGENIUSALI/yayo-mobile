@@ -46,14 +46,14 @@ describe('serverContent mapping', () => {
     expect(toContentItem({ ...row, status: 'scheduled', publish_at: '2026-11-22T08:00:00.000Z' }, undefined, { liked: false, saved: false }, url).scheduledAt).toBe('2026-11-22T08:00:00.000Z');
   });
 
-  it('comments: shop replies carry the badge, unanswered buyer comments wait for moderation', () => {
+  it('comments: only those masked by the base wait for the shop (the shop never replies)', () => {
     const base: CommentRow = { id: 'c1', post_id: 'p1', reply_to: null, text: 'Il reste du M ?', status: 'visible', auto_masked: false, pinned: false, created_at: AT, mine: false, seller: false, author: 'Jean M.' };
     const list = toComments(
-      [base, { ...base, id: 'c2', reply_to: 'c1', text: 'Oui !', seller: true, author: 'Maison Lisanga' }, { ...base, id: 'c3', mine: true, author: null }],
+      [base, { ...base, id: 'c2', reply_to: 'c1', text: 'Oui, en M.', author: 'Ruth N.' }, { ...base, id: 'c3', mine: true, author: null, status: 'masked', auto_masked: true }],
       'me',
     );
     expect(list[0]).toMatchObject({ author: 'Jean M.', review: undefined });
-    expect(list[1]).toMatchObject({ seller: true, author: 'Maison Lisanga', replyTo: 'c1' });
+    expect(list[1]).toMatchObject({ author: 'Ruth N.', replyTo: 'c1', review: undefined });
     expect(list[2]).toMatchObject({ authorId: 'me', author: 'Client YA YO', review: true });
   });
 });

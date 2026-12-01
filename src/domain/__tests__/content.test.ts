@@ -105,17 +105,17 @@ describe('comments (SC4, SV4, SV8)', () => {
     const before = commentCount(s.content, 'P-go3');
     s = run(s, { type: 'comment/add', postId: 'P-go3', text: 'Elle tient combien d’heures ?', at: at(10) }, { type: 'comment/add', postId: 'P-go3', text: 'Écris-moi au 0812345678', at: at(11) });
     const list = s.content.comments['P-go3']!;
-    expect(list.at(-2)).toMatchObject({ author: 'Jean M.', status: 'visible', review: true });
+    expect(list.at(-2)).toMatchObject({ author: 'Jean M.', status: 'visible', review: undefined });
+    expect(list.at(-1)).toMatchObject({ review: true });
     expect(list.at(-1)).toMatchObject({ status: 'masked', autoMasked: true, text: `Écris-moi au ${MASKED_NUMBER}` });
     expect(commentCount(s.content, 'P-go3')).toBe(before + 2);
 
     const question = list.at(-2)!.id;
     let g = signIn(run(s, { type: 'auth/signOut' } as Action), DEMO_PHONE_SELLER, 100);
     g = reducer(g, { type: 'app/setMode', mode: 'seller', at: at(110) });
-    g = reducer(g, { type: 'comment/add', postId: 'P-go3', text: 'Jusqu’à 5 h.', replyTo: question, at: at(120) });
-    const reply = g.content.comments['P-go3']!.at(-1)!;
-    expect(reply).toMatchObject({ seller: true, author: 'JBL Store Kin' });
-    expect(g.content.comments['P-go3']!.find((c) => c.id === question)!.review).toBeUndefined();
+    // The shop never replies in the comments, in seller or buyer mode.
+    expect(reducer(g, { type: 'comment/add', postId: 'P-go3', text: 'Jusqu’à 5 h.', replyTo: question, at: at(120) }).lastError?.code).toBe('SELLER_NO_COMMENT');
+    expect(reducer(reducer(g, { type: 'app/setMode', mode: 'buyer', at: at(119) }), { type: 'comment/add', postId: 'P-go3', text: 'Jusqu’à 5 h.', at: at(120) }).lastError?.code).toBe('SELLER_NO_COMMENT');
     const masked = list.at(-1)!.id;
     expect(reducer(g, { type: 'comment/moderate', postId: 'P-go3', commentId: masked, action: 'show', at: at(121) }).lastError?.code).toBe('AUTO_MASKED');
     g = reducer(g, { type: 'comment/moderate', postId: 'P-go3', commentId: masked, action: 'block', at: at(122) });

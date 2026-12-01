@@ -1,9 +1,8 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Bookmark, ChevronRight, Eye, Heart, MousePointerClick, Share2, ShieldCheck, ShoppingBag } from 'lucide-react-native';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { statusAt, type Comment } from '@/domain/content';
+import { statusAt } from '@/domain/content';
 import { formatDay } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { useSeller } from '@/store/useSeller';
@@ -11,7 +10,7 @@ import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
 import { Card, Content, Screen } from '@/ui/Layout';
 import { useSellerCatalog } from '@/ui/Content';
-import { ReplySheet, SellerCommentCard } from '@/ui/ContentComments';
+import { SellerCommentCard } from '@/ui/ContentComments';
 import { Alert } from '@/ui/Feedback';
 import { PressableScale } from '@/ui/Pressable';
 import { EmptyState, StatTile } from '@/ui/Seller';
@@ -32,7 +31,6 @@ export default function ContentStats() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, shop } = useSeller();
   const { byId } = useSellerCatalog();
-  const [replying, setReplying] = useState<Comment | null>(null);
   const item = id ? state.content.items[id] : undefined;
   if (!item || item.shopId !== shop?.shopId) {
     return (
@@ -109,7 +107,7 @@ export default function ContentStats() {
           </PressableScale>
         </View>
         {toModerate.length ? (
-          toModerate.slice(0, 3).map((c) => <SellerCommentCard key={c.id} comment={c} onReply={setReplying} />)
+          toModerate.slice(0, 3).map((c) => <SellerCommentCard key={c.id} comment={c} />)
         ) : (
           <Text variant="bodyS" color={color.text.secondary}>
             Rien à modérer pour l’instant.
@@ -117,7 +115,6 @@ export default function ContentStats() {
         )}
         <Alert tone="info" icon={ShieldCheck} title="Modération YA YO" body="Les commentaires avec numéro, lien ou demande de paiement hors application sont masqués automatiquement." />
       </Content>
-      <ReplySheet target={replying} onClose={() => setReplying(null)} />
     </Screen>
   );
 }

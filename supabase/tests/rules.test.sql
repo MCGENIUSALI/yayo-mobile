@@ -290,6 +290,8 @@ select pg_temp.act(:X);
 do $$ begin assert (select count(*) from public.comment_feed) = 1, 'les autres voient seulement le commentaire visible'; end $$;
 select pg_temp.act(:S);
 do $$ begin assert (select count(*) from public.comment_feed where post_id in (select id from public.posts where caption like 'Appelle%')) = 2, 'la boutique voit tout pour modérer'; end $$;
+-- La boutique ne commente pas ses publications (décision du 2026-12-01).
+select pg_temp.expect(format($$insert into public.comments (post_id, author_id, text) values ('%s', '%s', 'Oui, il reste du rouge')$$, :'post2_id', :S), 'SELLER_NO_COMMENT');
 reset role;
 
 -- ── Fichiers : chacun dans son dossier ──

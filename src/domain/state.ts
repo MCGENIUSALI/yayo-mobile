@@ -1064,8 +1064,8 @@ function reduceContent(state: AppState, action: ContentAction): AppState {
     verified: space?.status === 'verified',
     linkable: space ? space.products.filter((p) => p.status === 'online' && p.stock > 0).map((p) => p.id) : [],
     account: acc ? { id: acc.id, name: acc.name } : undefined,
-    // A comment written from the shop's own account is the shop speaking (badge "Vendeur").
-    ownerShopName: space && postShop === space.shopId && state.mode === 'seller' ? space.profile.name : undefined,
+    // The shop's own account never comments on its posts, in either mode (the server refuses it too).
+    ownerShopName: space && postShop === space.shopId ? space.profile.name : undefined,
   };
   const r = contentReduce(state.content, action, ctx);
   if (!r.ok) return reject(state, r.code, r.message, action.at);

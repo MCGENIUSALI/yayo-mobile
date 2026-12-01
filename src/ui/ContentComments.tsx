@@ -1,22 +1,22 @@
 import { EyeOff, Heart, Pin } from 'lucide-react-native';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { initialsOf } from '@/domain/auth';
-import { MAX_COMMENT, type Comment } from '@/domain/content';
+import type { Comment } from '@/domain/content';
 import { formatAgo } from '@/domain/format';
 import { useStore } from '@/store/AppStore';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from './Button';
 import { useToast } from './Feedback';
-import { TextField } from './Form';
-import { Sheet } from './Sheet';
 import { useRefusal } from './SocialSheets';
 import { Text } from './Text';
 
 type Moderation = 'hide' | 'show' | 'pin' | 'unpin' | 'block' | 'keep';
 
-/** SV4 « Commentaires à modérer » and SV8 · Tous les commentaires: one comment and the seller's actions. */
-export function SellerCommentCard({ comment: c, onReply }: { comment: Comment; onReply: (c: Comment) => void }) {
+/**
+ * SV4 « Commentaires à modérer » and SV8 · Tous les commentaires: one comment and the seller's actions.
+ * The shop never answers in the comments (decision of 2026-12-01): it moderates only.
+ */
+export function SellerCommentCard({ comment: c }: { comment: Comment }) {
   const { dispatch } = useStore();
   const toast = useToast();
   const stamp = useRefusal();
@@ -34,14 +34,17 @@ export function SellerCommentCard({ comment: c, onReply }: { comment: Comment; o
         ]
       : masked
         ? [{ label: 'Réafficher', primary: true, onPress: () => act('show', 'Commentaire réaffiché.') }]
-        : [
-            { label: 'Répondre', primary: true, onPress: () => onReply(c) },
-            c.review
-              ? { label: 'Masquer', onPress: () => act('hide', 'Commentaire masqué.') }
-              : c.pinned
-                ? { label: 'Désépingler', onPress: () => act('unpin', 'Commentaire désépinglé.') }
-                : { label: 'Épingler', onPress: () => act('pin', 'Commentaire épinglé.') },
-          ];
+        : c.review
+          ? [
+              { label: 'Masquer', primary: true, onPress: () => act('hide', 'Commentaire masqué.') },
+              { label: 'Laisser visible', onPress: () => act('keep', 'Le commentaire reste visible.') },
+            ]
+          : [
+              c.pinned
+                ? { label: 'Désépingler', primary: true, onPress: () => act('unpin', 'Commentaire désépinglé.') }
+                : { label: 'Épingler', primary: true, onPress: () => act('pin', 'Commentaire épinglé.') },
+              { label: 'Masquer', onPress: () => act('hide', 'Commentaire masqué.') },
+            ];
 
   return (
     <View style={styles.card}>
@@ -96,31 +99,6 @@ export function SellerCommentCard({ comment: c, onReply }: { comment: Comment; o
         </View>
       ) : null}
     </View>
-  );
-}
-
-/** Reply as the shop (badge « Vendeur »). */
-export function ReplySheet({ target, onClose }: { target: Comment | null; onClose: () => void }) {
-  const { dispatch } = useStore();
-  const toast = useToast();
-  const stamp = useRefusal();
-  const [text, setText] = useState('');
-  const send = () => {
-    if (!target || !text.trim()) return;
-    dispatch({ type: 'comment/add', postId: target.postId, text, replyTo: target.id, at: stamp() });
-    setText('');
-    onClose();
-    toast('Réponse publiée.', 'success');
-  };
-  return (
-    <Sheet visible={!!target} onClose={onClose} title={target ? `Répondre à ${target.author}` : 'Répondre'} footer={<Button label="Publier la réponse" disabled={!text.trim()} onPress={send} fill />}>
-      {target ? (
-        <Text variant="bodyS" color={color.text.secondary} numberOfLines={3}>
-          {`« ${target.text} »`}
-        </Text>
-      ) : null}
-      <TextField label="Ta réponse" placeholder="Oui, livraison partout à Kinshasa." value={text} multiline maxLength={MAX_COMMENT} onChangeText={setText} />
-    </Sheet>
   );
 }
 
