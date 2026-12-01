@@ -130,7 +130,7 @@ export default function PayLinkScreen() {
     if (busy) return;
     if (method !== 'cash' || !cashOpen) {
       haptic('warning');
-      toast(cashOpen ? 'Le paiement Mobile Money n’est pas encore ouvert. Choisis « Cash à la livraison ».' : 'Ce vendeur n’accepte pas le paiement à la livraison, et Mobile Money n’est pas encore ouvert.', 'danger');
+      toast(cashOpen ? 'Le paiement Mobile Money n’est pas encore ouvert. Choisis « Cash à la livraison ».' : 'Le paiement Mobile Money arrive bientôt sur YA YO : ce lien ne peut pas encore être payé.', 'danger');
       return;
     }
     if (!addressId) {

@@ -10,10 +10,11 @@ import type { PaymentMethod } from '@/domain/types';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { PAYMENT_CLOSED, placeCheckout } from '@/store/serverOrders';
+import { cashOpen, useServerRules } from '@/store/serverRules';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { EscrowBanner, SummaryRow } from '@/ui/Commerce';
-import { useToast } from '@/ui/Feedback';
+import { Alert, useToast } from '@/ui/Feedback';
 import { CheckoutSteps, Section, SelectCard, TextField } from '@/ui/Form';
 import { BottomBar, Card, Content, Divider, Screen } from '@/ui/Layout';
 import { haptic } from '@/ui/Pressable';
@@ -36,6 +37,10 @@ export default function PaymentStep() {
   const [touched, setTouched] = useState(false);
   const [serverBusy, setServerBusy] = useState(false);
   const handled = useRef<string | null>(null);
+  // Le cash peut être fermé par YA YO (réglage cash_enabled) : il n'est alors plus proposé.
+  const rules = useServerRules();
+  const cashAllowed = !isServerMode() || cashOpen(rules);
+  const methods = METHODS.filter((m) => m.id !== 'cash' || cashAllowed);
 
   // Coming back from C4 / C6 re-enables the form.
   useFocusEffect(
@@ -107,7 +112,7 @@ export default function PaymentStep() {
   // Server mode: the base re-checks stock, prices, promo and fees, then creates the orders.
   const payOnServer = async () => {
     if (serverBusy) return;
-    if (draft.method !== 'cash') {
+    if (draft.method !== 'cash' || !cashAllowed) {
       haptic('warning');
       toast(PAYMENT_CLOSED.message, 'danger');
       return;
@@ -146,7 +151,7 @@ export default function PaymentStep() {
         <CheckoutSteps step={2} label="Moyen de paiement" />
         <Section title="Comment veux-tu payer ?">
           <View style={{ gap: space.md }} accessibilityRole="radiogroup">
-            {METHODS.map((m) => (
+            {methods.map((m) => (
               <SelectCard
                 key={m.id}
                 icon={m.icon}
@@ -158,6 +163,10 @@ export default function PaymentStep() {
             ))}
           </View>
         </Section>
+
+        {isServerMode() && !cashAllowed ? (
+          <Alert tone="info" title="Paiement en ligne bientôt ouvert" body="YA YO n’accepte plus le paiement à la livraison. Mobile Money et carte arrivent bientôt : tu pourras alors finaliser ta commande." />
+        ) : null}
 
         {draft.method === 'mobile_money' ? (
           <TextField
