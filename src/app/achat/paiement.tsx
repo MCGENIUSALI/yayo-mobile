@@ -10,6 +10,7 @@ import type { PaymentMethod } from '@/domain/types';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { PAYMENT_CLOSED, placeCheckout } from '@/store/serverOrders';
+import { affiliationOpen, attachReferral, lastClick, parseRefCode, refCodeValid } from '@/store/serverAffiliate';
 import { distanceOpen, keptQuotes } from '@/store/serverDelivery';
 import { momoOpen, requestDeposit } from '@/store/serverPayments';
 import { useServerRules } from '@/store/serverRules';
@@ -48,6 +49,10 @@ export default function PaymentStep() {
   const quotes = byDistance ? keptQuotes(draft.addressId, summary.groups.map((g) => g.shop.id)) : undefined;
   const deliveryTotal = quotes ? quotes.reduce((t, q) => t + q.fee, 0) : summary.deliveryTotal;
   const total = summary.total - summary.deliveryTotal + deliveryTotal;
+  // US-34 : code de parrainage facultatif (l'emporte sur le dernier lien cliqué).
+  const referral = isServerMode() && affiliationOpen(rules);
+  const [refCode, setRefCode] = useState('');
+  const [refError, setRefError] = useState<string | undefined>();
   // Un ancien brouillon « cash » (version précédente de l'app) repasse sur Mobile Money.
   useEffect(() => {
     if (draft.method === 'cash') dispatch({ type: 'draft/update', patch: { method: 'mobile_money' } });
@@ -135,6 +140,16 @@ export default function PaymentStep() {
       toast(draft.method === 'mobile_money' ? 'Le paiement Mobile Money arrive bientôt sur YA YO.' : PAYMENT_CLOSED.message, 'danger');
       return;
     }
+    const typed = refCode.trim();
+    const code = typed ? parseRefCode(typed) : null;
+    if (referral && typed) {
+      const v = code ? await refCodeValid(code) : null;
+      if (!code || (v && v.ok && !v.value)) {
+        haptic('warning');
+        setRefError('Ce code de parrainage n’existe pas. Vérifie-le ou laisse le champ vide.');
+        return;
+      }
+    }
     setServerBusy(true);
     const r = await placeCheckout({
       cart: state.cart,
@@ -154,6 +169,11 @@ export default function PaymentStep() {
       if (r.code === 'EMPTY_CART' || r.code === 'UNAVAILABLE' || r.code === 'OUT_OF_STOCK') router.dismissTo('/panier');
       else if (r.code === 'QUOTE_EXPIRED') router.back();
       return;
+    }
+    if (referral) {
+      // Avant le paiement : l'affilié est figé sur les commandes (sans bloquer l'achat).
+      const click = code ? null : await lastClick();
+      await attachReferral(r.checkoutId, { code: code ?? undefined, clickId: click?.id }).catch(() => undefined);
     }
     if (draft.method === 'mobile_money') {
       // La commande est créée et gardée ; la demande part vers le téléphone (C4).
@@ -212,6 +232,22 @@ export default function PaymentStep() {
             error={localError ?? serverError}
             onBlur={() => setTouched(true)}
             onChangeText={(v) => dispatch({ type: 'draft/update', patch: { msisdn: formatLocalMsisdn(v) } })}
+          />
+        ) : null}
+
+        {referral ? (
+          <TextField
+            label="Code de parrainage (facultatif)"
+            placeholder="Ex. K7F2Q9"
+            value={refCode}
+            autoCapitalize="characters"
+            maxLength={40}
+            muted
+            error={refError}
+            onChangeText={(v) => {
+              setRefCode(v);
+              setRefError(undefined);
+            }}
           />
         ) : null}
 

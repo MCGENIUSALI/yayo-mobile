@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
-import { CircleHelp, Clock, Eye, Link2, LogOut, MapPin, ReceiptText, ShieldCheck, ShoppingBag, Store, Wallet } from 'lucide-react-native';
+import { CircleHelp, Clock, Eye, Gift, Link2, LogOut, MapPin, ReceiptText, ShieldCheck, ShoppingBag, Store, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { shops } from '@/domain/catalog';
 import { formatDay } from '@/domain/format';
 import { detectOperator } from '@/domain/paymentProvider';
 import { maskPhone } from '@/domain/seller';
+import { isServerMode } from '@/lib/supabase';
+import { affiliationOpen } from '@/store/serverAffiliate';
+import { useServerRules } from '@/store/serverRules';
 import { useSeller } from '@/store/useSeller';
 import { useSwitchMode } from '@/store/useSwitchMode';
 import { color, radius, space } from '@/theme/tokens';
@@ -33,6 +36,8 @@ export default function MyShop() {
   const switchTo = useSwitchMode();
   const [payout, setPayout] = useState<string | null>(null);
   const [hours, setHours] = useState(false);
+  const rules = useServerRules();
+  const affiliation = isServerMode() && affiliationOpen(rules);
   const publicShop = shop && shop.status === 'verified' ? shops[shop.shopId] : undefined;
 
   const header = <TopAppBar title="Ma boutique" />;
@@ -108,6 +113,7 @@ export default function MyShop() {
 
         <MenuGroup title="Paiements">
           <MenuRow icon={Link2} title="Mes liens de paiement" subtitle="Vendre sur WhatsApp avec un lien" onPress={() => router.push('/vendeur/liens')} />
+          {affiliation ? <MenuRow icon={Gift} title="Affiliation" subtitle="Les clients qui partagent tes produits" onPress={() => router.push('/vendeur/affiliation')} /> : null}
           <MenuRow
             icon={Wallet}
             title="Compte de virement"

@@ -410,4 +410,62 @@ select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s"
 reset role;
 update public.app_settings set value = 'false' where key = 'distance_pricing_enabled';
 
+-- ── Affiliation (20261203000000) ──
+set role authenticated;
+select pg_temp.act(:X);
+select public.my_ref_code() as xcode \gset
+select pg_temp.ok(public.my_ref_code() = :'xcode' and :'xcode' ~ '^[A-Z0-9]{6}$', 'code personnel stable');
+select pg_temp.ok(public.track_ref(:'xcode') is null, 'fermé : aucun clic gardé');
+select pg_temp.act(:B);
+select pg_temp.ok((public.attach_referral(:'ckd', :'xcode') ->> 'reason') = 'closed', 'fermé : pas d’attribution');
+reset role;
+update public.app_settings set value = 'true' where key = 'affiliation_enabled';
+set role authenticated;
+select pg_temp.act(:S);
+select pg_temp.expect($$update public.shops set affiliate_rate = 20 where owner_id = auth.uid()$$, 'AFFILIATE_RATE');
+update public.shops set affiliate_rate = 8 where owner_id = auth.uid();
+select pg_temp.act(:B);
+select pg_temp.expect(format($$select public.attach_referral('%s', 'ZZZZZZ')$$, :'ckd'), 'REF_UNKNOWN');
+select pg_temp.ok(public.ref_code_valid(lower(:'xcode')) and not public.ref_code_valid('ZZZZZZ'), 'code vérifié avant la commande');
+select public.track_ref(:'xcode') as click \gset
+select pg_temp.ok(:'click' <> '', 'clic gardé sans rien révéler');
+do $$ begin assert (select count(*) from public.affiliate_clicks) = 0, 'clics invisibles'; exception when insufficient_privilege then null; end $$;
+-- Clic : 8 % du prix des articles, pas de la livraison.
+select pg_temp.ok((public.attach_referral(:'ckd', null, :'click') ->> 'reason') = 'link', 'attribué par le lien');
+reset role;
+select pg_temp.ok((select affiliate_fee from public.orders where checkout_id = :'ckd') = floor((select items_total - discount from public.orders where checkout_id = :'ckd') * 0.08), '8 % hors livraison');
+select pg_temp.ok((select affiliate_id::text from public.orders where checkout_id = :'ckd') = :X, 'affilié X');
+set role authenticated;
+select pg_temp.act(:B);
+-- Son propre code ne rapporte rien.
+select public.my_ref_code() as bcode \gset
+select pg_temp.ok((public.attach_referral(:'ckd', :'bcode') ->> 'reason') = 'self', 'jamais pour soi-même');
+reset role;
+select pg_temp.ok((select affiliate_id from public.orders where checkout_id = :'ckd') is null, 'attribution retirée');
+update public.affiliate_clicks set created_at = now() - interval '8 days';
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.ok((public.attach_referral(:'ckd', null, :'click') ->> 'reason') = 'none', 'clic de plus de 7 jours ignoré');
+select pg_temp.ok((public.attach_referral(:'ckd', lower(:'xcode'), :'click') ->> 'reason') = 'code', 'le code saisi compte');
+select pg_temp.act(:X);
+select pg_temp.ok((public.my_affiliate_summary() ->> 'pending')::int = 0, 'pas payé : rien en attente');
+reset role;
+update public.orders set payment = 'delivered' where checkout_id = :'ckd';
+set role authenticated;
+select pg_temp.act(:X);
+select pg_temp.ok((public.my_affiliate_summary() ->> 'pending')::int > 0, 'gain en attente jusqu’à la libération');
+select pg_temp.act(:B);
+select pg_temp.expect(format($$select public.attach_referral('%s', null)$$, :'ckd'), 'ALREADY_PAID');
+reset role;
+select public.release_escrow(o.id) from public.orders o where checkout_id = :'ckd';
+select affiliate_fee as afee from public.orders where checkout_id = :'ckd' \gset
+set role authenticated;
+select pg_temp.act(:X);
+select pg_temp.ok((public.my_affiliate_summary() ->> 'available')::int = :afee, 'gain disponible après la libération');
+select pg_temp.ok((public.my_affiliate_summary() -> 'recent' -> 0 ->> 'state') = 'available', 'dernier gain listé');
+select pg_temp.act(:S);
+update public.shops set affiliate_rate = null where owner_id = auth.uid();
+reset role;
+update public.app_settings set value = 'false' where key = 'affiliation_enabled';
+
 select 'tous les tests passent' as resultat;

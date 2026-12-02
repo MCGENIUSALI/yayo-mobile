@@ -12,6 +12,7 @@ import { buyerAddresses, defaultAddressId } from '@/domain/state';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { openLink, payLink } from '@/store/serverPayLinks';
+import { affiliationOpen, attachReferral, lastClick } from '@/store/serverAffiliate';
 import { distanceOpen, useDeliveryQuotes } from '@/store/serverDelivery';
 import { momoOpen, requestDeposit } from '@/store/serverPayments';
 import { useServerRules } from '@/store/serverRules';
@@ -170,6 +171,11 @@ export default function PayLinkScreen() {
       if (r.code === 'QUOTE_EXPIRED') retry();
       void load(false);
       return;
+    }
+    if (affiliationOpen(rules)) {
+      // Lien d'affilié cliqué avant (7 jours) : figé sur la commande avant le paiement.
+      const click = await lastClick();
+      if (click) await attachReferral(r.value, { clickId: click.id }).catch(() => undefined);
     }
     if (method === 'mobile_money') {
       const d = await requestDeposit(r.value);

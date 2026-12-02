@@ -1,8 +1,11 @@
 import { router } from 'expo-router';
-import { Bike, Bookmark, Heart, Languages, LifeBuoy, LogOut, MapPin, RotateCcw, Store, Trash2, UserRound, Wallet } from 'lucide-react-native';
+import { Bike, Bookmark, Gift, Heart, Languages, LifeBuoy, LogOut, MapPin, RotateCcw, Store, Trash2, UserRound, Wallet } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { currentAccount, displayTarget, initialsOf } from '@/domain/auth';
 import { activeCourierSpace, activeSellerSpace, buyerAddresses, canUseCourierMode, canUseSellerMode, confirmedOrders, type AppState } from '@/domain/state';
+import { isServerMode } from '@/lib/supabase';
+import { affiliationOpen } from '@/store/serverAffiliate';
+import { useServerRules } from '@/store/serverRules';
 import { useSwitchMode } from '@/store/useSwitchMode';
 import { useStore } from '@/store/AppStore';
 import { color, radius, space } from '@/theme/tokens';
@@ -71,6 +74,9 @@ function ProfileScreen() {
   const courierSpace = activeCourierSpace(state);
   const courierReady = canUseCourierMode(state);
   const addresses = buyerAddresses(state).length;
+  // D20 : visible quand YA YO a ouvert l'affiliation.
+  const rules = useServerRules();
+  const gainsOpen = isServerMode() && affiliationOpen(rules);
   const favorites = state.social.wishlist.length;
   const lastOperator = lastPaymentOperator(state);
   const contact = account?.phone ? displayTarget('phone', account.phone) : account?.email ? displayTarget('email', account.email) : '';
@@ -120,6 +126,7 @@ function ProfileScreen() {
         </MenuGroup>
 
         <MenuGroup title="Gagner avec YA YO">
+          {gainsOpen ? <MenuRow icon={Gift} title="Mes gains" subtitle="Partage ton lien, gagne sur les achats livrés" onPress={() => router.push('/compte/gains')} /> : null}
           <MenuRow
             icon={Store}
             title={sellerReady ? 'Passer en mode vendeur' : sellerSpace ? sellerSpace.profile.name : 'Vendre sur YA YO'}

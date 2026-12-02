@@ -6,7 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getShop, products } from '@/domain/catalog';
 import { formatFC } from '@/domain/money';
 import { addToCartError } from '@/domain/state';
+import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
+import { affiliationOpen, myRefCode, refUrl } from '@/store/serverAffiliate';
+import { useServerRules } from '@/store/serverRules';
 import { useRequireAccount } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
 import { color, space } from '@/theme/tokens';
@@ -29,6 +32,9 @@ export default function ProductScreen() {
   const { state } = useStore();
   const toast = useToast();
   const requireAccount = useRequireAccount();
+  // US-34 : connecté, le partage porte ton lien d'affilié (gain sur les achats livrés).
+  const rules = useServerRules();
+  const earns = isServerMode() && affiliationOpen(rules) && !!state.auth.session;
   // Back from A9 sign-in: the product was just added (A9 « tu reprends exactement où tu en étais »).
   useEffect(() => {
     if (added) toast('Ajouté au panier', 'success');
@@ -80,7 +86,11 @@ export default function ProductScreen() {
                 <IconButton
                   icon={Share2}
                   label="Partager"
-                  onPress={() => Share.share({ message: `${product.name} · ${formatFC(product.price)} sur YA YO` }).catch(() => undefined)}
+                  onPress={async () => {
+                    const code = earns ? await myRefCode().then((r) => (r.ok ? r.value : null)) : null;
+                    const text = `${product.name} · ${formatFC(product.price)} sur YA YO`;
+                    await Share.share({ message: code ? `${text} : ${refUrl(code, product.id)}` : text }).catch(() => undefined);
+                  }}
                 />
                 <WishlistButton productId={product.id} name={product.shortName} size={44} tone="bar" />
               </View>
