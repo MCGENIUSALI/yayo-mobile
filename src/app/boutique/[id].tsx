@@ -1,13 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Plus, Share2, ShieldCheck, Store, Truck } from 'lucide-react-native';
 import { Image } from 'expo-image';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { products, shops } from '@/domain/catalog';
 import { statusAt } from '@/domain/content';
+import { formatDay } from '@/domain/format';
+import { isServerMode } from '@/lib/supabase';
 import { filterShopTab, shopProducts, shopRating, shopTabs } from '@/domain/search';
 import type { Shop } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
+import { accentHex, loadShopLook, type ShopLook } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -15,12 +18,13 @@ import { ProductGrid, StarsS } from '@/ui/Catalog';
 import { HeroIcon } from '@/ui/Feedback';
 import { Screen } from '@/ui/Layout';
 import { PressableScale } from '@/ui/Pressable';
+import { ShopBanner } from '@/ui/ShopLook';
 import { useFollow, ShopAvatar } from '@/ui/Social';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
-/** B5 · Boutique vendeur: identity, trust signals, follow, catalogue by family. */
+/** B5 · Boutique vendeur: identity, trust signals, follow, catalogue by family. B5b when the shop is Premium (US-33). */
 export default function ShopScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Re-renders when the server catalogue arrives (opened from a link before it was loaded).
@@ -45,12 +49,49 @@ function ShopPage({ shop }: { shop: Shop }) {
     [state.content.collections, shop.id],
   );
   const story = Object.values(state.content.items).find((i) => i.shopId === shop.id && i.kind === 'story' && statusAt(i, new Date().toISOString()) === 'published');
-  const tabs = [...shopTabs(items), ...collections.map((c) => ({ id: `col:${c.id}`, label: c.name, count: c.productIds.length }))];
-  const [tab, setTab] = useState('all');
+  // B5b : apparence Premium publiée (bannière, accent, slogan, vedettes, ordre des sections). null = page standard.
+  const [look, setLook] = useState<ShopLook | null>(null);
+  useEffect(() => {
+    if (!isServerMode()) return;
+    let live = true;
+    void loadShopLook(shop.id).then((l) => {
+      if (live) setLook(l);
+    });
+    return () => {
+      live = false;
+    };
+  }, [shop.id]);
+  const featured = look ? look.featured.filter((pid) => products[pid]) : [];
+  const collectionTabs = collections.map((c) => ({ id: `col:${c.id}`, label: c.name, count: c.productIds.length }));
+  const tabs = look
+    ? [
+        ...look.sections.flatMap((k) =>
+          k === 'featured'
+            ? featured.length
+              ? [{ id: 'featured', label: 'Vedettes', count: featured.length }]
+              : []
+            : k === 'collections'
+              ? collectionTabs
+              : look.reviews.length
+                ? [{ id: 'reviews', label: 'Avis', count: look.reviews.length }]
+                : [],
+        ),
+        { id: 'all', label: 'Tous', count: items.length },
+      ]
+    : [...shopTabs(items), ...collectionTabs];
+  const [picked, setPicked] = useState<string | null>(null);
+  const tab = picked && tabs.some((t) => t.id === picked) ? picked : (tabs[0]?.id ?? 'all');
+  const setTab = setPicked;
+  const accent = look ? accentHex(look.accent) : undefined;
   const { following, toggle } = useFollow(shop.id);
   const rating = shopRating(shop);
   const collection = tab.startsWith('col:') ? collections.find((c) => `col:${c.id}` === tab) : undefined;
-  const visible = collection ? items.filter((p) => collection.productIds.includes(p.id)) : filterShopTab(items, tab);
+  const visible =
+    tab === 'featured'
+      ? featured.map((pid) => products[pid]!)
+      : collection
+        ? items.filter((p) => collection.productIds.includes(p.id))
+        : filterShopTab(items, tab);
 
   return (
     <Screen>
@@ -64,7 +105,12 @@ function ShopPage({ shop }: { shop: Shop }) {
         background={color.bg.canvas}
       />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
+        {look?.banner ? (
+          <View style={styles.banner}>
+            <ShopBanner uri={look.banner} />
+          </View>
+        ) : null}
+        <View style={[styles.card, look?.banner ? { marginTop: space.lg } : null]}>
           <View style={styles.identity}>
             <ShopAvatar shop={shop} size={64} />
             <View style={styles.flex}>
@@ -82,6 +128,11 @@ function ShopPage({ shop }: { shop: Shop }) {
               <Text variant="bodyS" color={color.text.secondary} numberOfLines={1}>
                 {shop.tagline ?? shop.category ?? 'Boutique'} · {shop.area}
               </Text>
+              {look?.slogan ? (
+                <Text variant="bodyS" color={color.text.secondary} numberOfLines={1}>
+                  {look.slogan}
+                </Text>
+              ) : null}
             </View>
           </View>
           <View style={styles.badges}>
@@ -96,6 +147,7 @@ function ShopPage({ shop }: { shop: Shop }) {
             fill
             haptic={following ? 'selection' : 'success'}
             onPress={toggle}
+            style={accent && !following ? { backgroundColor: accent } : undefined}
             accessibilityHint={following ? `Ne plus suivre ${shop.name}` : 'Ses vidéos apparaîtront dans l’onglet Abonnements'}
           />
         </View>
@@ -136,7 +188,7 @@ function ShopPage({ shop }: { shop: Shop }) {
                     onPress={() => setTab(t.id)}
                     haptic="selection"
                     scaleTo={pressScale.icon}
-                    style={[styles.chip, selected ? styles.chipOn : styles.chipOff]}
+                    style={[styles.chip, selected ? [styles.chipOn, accent ? { backgroundColor: accent } : null] : styles.chipOff]}
                   >
                     <Text variant="labelM" color={selected ? color.text.inverse : color.text.primary}>
                       {t.id === 'all' ? `${t.label} (${t.count})` : t.label}
@@ -146,7 +198,23 @@ function ShopPage({ shop }: { shop: Shop }) {
               })}
             </ScrollView>
             <View style={styles.gridWrap}>
-              <ProductGrid key={tab} items={visible} width={width} />
+              {tab === 'reviews' && look ? (
+                <View style={{ gap: space.md }}>
+                  {look.reviews.map((r, i) => (
+                    <View key={i} style={styles.review}>
+                      <View style={styles.ratingRow}>
+                        <StarsS value={r.rating} />
+                        <Text variant="bodyS" color={color.text.tertiary}>
+                          {formatDay(r.at)}
+                        </Text>
+                      </View>
+                      {r.comment ? <Text variant="bodyM">{r.comment}</Text> : null}
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <ProductGrid key={tab} items={visible} width={width} />
+              )}
             </View>
           </>
         ) : (
@@ -187,6 +255,8 @@ const styles = StyleSheet.create({
   storyRing: { width: 56, height: 56, borderRadius: 28, overflow: 'hidden', borderWidth: 2, borderColor: color.bg.accent, backgroundColor: color.bg.surfaceSunken },
   flex: { flex: 1, minWidth: 0, gap: space.xs },
   content: { paddingBottom: space.screen },
+  banner: { marginHorizontal: space.screen, marginTop: space.xs },
+  review: { backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   card: {
     marginHorizontal: space.screen,
     marginTop: space.xs,

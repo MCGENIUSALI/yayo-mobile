@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { CircleHelp, Clock, Eye, Gift, Link2, LogOut, MapPin, ReceiptText, ShieldCheck, ShoppingBag, Store, Wallet } from 'lucide-react-native';
+import { CircleHelp, Palette, Sparkles, Clock, Eye, Gift, Link2, LogOut, MapPin, ReceiptText, ShieldCheck, ShoppingBag, Store, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { shops } from '@/domain/catalog';
@@ -8,6 +8,7 @@ import { detectOperator } from '@/domain/paymentProvider';
 import { maskPhone } from '@/domain/seller';
 import { isServerMode } from '@/lib/supabase';
 import { affiliationOpen } from '@/store/serverAffiliate';
+import { hideLook, premiumOpen, useLookDraft } from '@/store/serverLook';
 import { useServerRules } from '@/store/serverRules';
 import { useSeller } from '@/store/useSeller';
 import { useSwitchMode } from '@/store/useSwitchMode';
@@ -39,6 +40,10 @@ export default function MyShop() {
   const rules = useServerRules();
   const affiliation = isServerMode() && affiliationOpen(rules);
   const publicShop = shop && shop.status === 'verified' ? shops[shop.shopId] : undefined;
+  // US-33 : ligne « Apparence · Premium » pour les boutiques validées, quand YA YO ouvre l'offre ou si la boutique est déjà Premium.
+  const [look] = useLookDraft();
+  const premium = look.status === 'ready' && look.mine.active;
+  const showPremium = isServerMode() && shop?.status === 'verified' && (premium || premiumOpen(rules));
 
   const header = <TopAppBar title="Ma boutique" />;
 
@@ -110,6 +115,28 @@ export default function MyShop() {
           <MenuRow icon={MapPin} title="Adresse de collecte" subtitle={p.pickupAddress} onPress={() => router.push({ pathname: '/vendeur/creer', params: { edition: '1' } })} />
           <MenuRow icon={Clock} title="Horaires de préparation" subtitle={p.hours} onPress={() => setHours(true)} />
         </MenuGroup>
+
+        {showPremium ? (
+          <MenuGroup title="Premium">
+            <MenuRow
+              icon={Sparkles}
+              title="Apparence · Premium"
+              subtitle={premium ? 'Bannière, logo, couleur, slogan' : 'Fais de ta boutique une vitrine'}
+              onPress={() => router.push(premium ? '/vendeur/premium/apparence' : '/vendeur/premium')}
+            />
+            {premium ? <MenuRow icon={Palette} title="Vedettes et sections" subtitle="3 produits en avant, ordre des sections" onPress={() => router.push('/vendeur/premium/vedettes')} /> : null}
+            {premium && look.status === 'ready' && look.mine.look?.visible ? (
+              <MenuRow
+                icon={Store}
+                title="Revenir à l’apparence standard"
+                subtitle="Tes réglages restent gardés"
+                onPress={() =>
+                  void hideLook().then((r) => toast(r.ok ? 'Ta boutique a repris l’apparence standard.' : r.message, r.ok ? 'success' : 'danger'))
+                }
+              />
+            ) : null}
+          </MenuGroup>
+        ) : null}
 
         <MenuGroup title="Paiements">
           <MenuRow icon={Link2} title="Mes liens de paiement" subtitle="Vendre sur WhatsApp avec un lien" onPress={() => router.push('/vendeur/liens')} />

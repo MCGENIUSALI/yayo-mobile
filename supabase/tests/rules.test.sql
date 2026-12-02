@@ -468,4 +468,43 @@ update public.shops set affiliate_rate = null where owner_id = auth.uid();
 reset role;
 update public.app_settings set value = 'false' where key = 'affiliation_enabled';
 
+-- ── Apparence Premium (20261204000000) ──
+set role authenticated;
+select pg_temp.act(:S);
+select pg_temp.ok((public.my_look() ->> 'active')::boolean = false, 'pas Premium par défaut');
+select pg_temp.expect($$select public.publish_look('{"accent":"blue"}')$$, 'NOT_PREMIUM');
+select pg_temp.expect(format($$select public.admin_set_premium('%s', now() + interval '30 days')$$, public.my_shop_id()), 'FORBIDDEN');
+select pg_temp.expect($$update public.shops set premium_until = now() + interval '1 year' where owner_id = auth.uid()$$, '42501');
+reset role;
+update public.shops set premium_until = now() + interval '30 days';
+set role authenticated;
+select pg_temp.act(:S);
+select pg_temp.expect($$select public.publish_look('{"accent":"pink"}')$$, 'BAD_ACCENT');
+select pg_temp.expect($$select public.publish_look('{"slogan":"Appelle le 0812345678"}')$$, 'SLOGAN_CONTACT');
+select pg_temp.expect($$select public.publish_look('{"slogan":"0123456789012345678901234567890123456789012345678901234567890"}')$$, 'SLOGAN_TOO_LONG');
+select pg_temp.expect(format($$select public.publish_look('{"featured":["%s"]}')$$, gen_random_uuid()), 'FEATURED_NOT_ONLINE');
+select pg_temp.expect($$select public.publish_look('{"sections":["featured","reviews"]}')$$, 'BAD_SECTIONS');
+select pg_temp.expect($$select public.publish_look('{"banner_path":"someone-else/banner.jpg"}')$$, 'BAD_FILE');
+select pg_temp.ok((public.publish_look(jsonb_build_object('accent', 'green', 'slogan', 'Le wax de Kinshasa', 'sections', '["reviews","featured","collections"]'::jsonb,
+  'hidden', '["collections"]'::jsonb, 'featured', jsonb_build_array((select id from public.products where name = 'JBL Flip 6')), 'banner_path', :S || '/banner-1.jpg'))
+  -> 'look' ->> 'accent') = 'green', 'apparence publiée');
+select pg_temp.act(:B);
+select pg_temp.ok((public.shop_look((select id from public.shops)) ->> 'slogan') = 'Le wax de Kinshasa', 'vue par l’acheteur');
+select pg_temp.ok(jsonb_array_length(public.shop_look((select id from public.shops)) -> 'featured') = 1, 'vedette en ligne');
+select pg_temp.ok((public.shop_look((select id from public.shops)) -> 'sections' ->> 0) = 'reviews', 'ordre des sections');
+select pg_temp.act(:S);
+select pg_temp.ok((public.hide_look() -> 'look' ->> 'visible')::boolean = false, 'retour à l’apparence standard');
+select pg_temp.act(:B);
+select pg_temp.ok(public.shop_look((select id from public.shops)) is null, 'standard : rien pour l’acheteur');
+select pg_temp.act(:S);
+select public.publish_look('{"accent":"green","slogan":"Le wax de Kinshasa"}');
+reset role;
+update public.shops set premium_until = now() - interval '1 day';
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.ok(public.shop_look((select id from public.shops)) is null, 'fin de Premium : page standard');
+reset role;
+select pg_temp.ok((select slogan from public.shop_looks) = 'Le wax de Kinshasa', 'réglages gardés pour une réactivation');
+update public.shops set premium_until = null;
+
 select 'tous les tests passent' as resultat;
