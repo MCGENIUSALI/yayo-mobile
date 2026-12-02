@@ -275,3 +275,37 @@ export function useLookDraft(): [MyLookState, LookDraft, (patch: Partial<LookDra
   }, []);
   return [state, d, (patch) => setD(setDraft(patch))];
 }
+
+/* ---------- SV20 · Payer l'abonnement ---------- */
+
+export type PremiumPlan = 'month' | 'year';
+export type PremiumPayState = 'pending' | 'succeeded' | 'failed';
+
+/** Crée le paiement (prix relu par la base) puis envoie la demande Mobile Money. */
+export async function payPremium(plan: PremiumPlan, msisdn: string, c?: SupabaseClient | null): Promise<Result<string>> {
+  const db = c ?? supabase;
+  const r = await rpc<string>(db, 'start_premium_payment', { p_plan: plan, p_msisdn: msisdn });
+  if (!r.ok || !db) return r.ok ? OFFLINE : r;
+  try {
+    const { data, error } = await db.functions.invoke('pawapay-deposit', { body: { premiumPaymentId: r.value } });
+    const body = (data ?? (await (error as { context?: Response } | null)?.context?.json?.().catch(() => null))) as
+      | { ok?: boolean; code?: string; message?: string }
+      | null;
+    if (body?.ok) return { ok: true, value: r.value };
+    if (body?.code && body.message) return { ok: false, code: body.code, message: body.message };
+    return { ok: false, code: 'PROVIDER_ERROR', message: 'Le paiement n’a pas pu être lancé. Réessaie dans un instant.' };
+  } catch {
+    return NETWORK;
+  }
+}
+
+export async function premiumPayment(id: string, c?: SupabaseClient | null): Promise<Result<{ status: PremiumPayState; failure: string | null; until: string | null } | null>> {
+  return rpc(c ?? supabase, 'my_premium_payment', { p_payment: id });
+}
+
+/** Échec pawaPay → message pour le vendeur. */
+export function premiumFailure(code: string | null): string {
+  if (code === 'INSUFFICIENT_BALANCE' || code === 'insufficient_funds') return 'Solde insuffisant sur ce compte Mobile Money.';
+  if (code === 'PAYMENT_NOT_APPROVED') return 'Le paiement n’a pas été validé sur ton téléphone.';
+  return 'Le paiement n’a pas abouti. Réessaie ou change de numéro.';
+}

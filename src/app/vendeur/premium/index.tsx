@@ -31,7 +31,7 @@ export default function PremiumOffer() {
   const [busy, setBusy] = useState(false);
   const tryIt = async () => {
     if (active) return router.push('/vendeur/premium/apparence');
-    if (trialUsed) return toast('Le renouvellement par Mobile Money arrive bientôt sur YA YO.');
+    if (trialUsed) return router.push('/vendeur/premium/payer');
     setBusy(true);
     const r = await startPremiumTrial();
     setBusy(false);
@@ -88,7 +88,7 @@ export default function PremiumOffer() {
       </Content>
       <BottomBar>
         <Button
-          label={active ? 'Personnaliser ma boutique' : 'Essayer Premium'}
+          label={active ? 'Personnaliser ma boutique' : trialUsed ? 'S’abonner à Premium' : 'Essayer Premium'}
           fill
           loading={busy}
           disabled={mine.status !== 'ready'}

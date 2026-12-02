@@ -70,7 +70,7 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
  */
 export async function settle(
   db: ReturnType<typeof admin>,
-  row: { deposit_id: string; checkout_id: string; attempt: number; amount: number; currency: string },
+  row: { deposit_id: string; checkout_id: string | null; premium_payment_id?: string | null; attempt: number; amount: number; currency: string },
   d: PawaDeposit,
 ): Promise<'waiting' | 'completed' | 'failed' | 'review'> {
   if (d.status !== 'COMPLETED' && d.status !== 'FAILED') return 'waiting';
@@ -82,6 +82,16 @@ export async function settle(
     .update({ status, failure_code: failureCode, provider_tx: d.providerTransactionId ?? null, updated_at: new Date().toISOString() })
     .eq('deposit_id', row.deposit_id);
   if (status === 'review') return status;
+  if (row.premium_payment_id) {
+    // Abonnement Premium (SV20) : un succès prolonge Premium.
+    const { error } = await db.rpc('premium_payment_result', {
+      p_payment: row.premium_payment_id,
+      p_outcome: status === 'completed' ? 'approved' : outcomeOf(failureCode ?? undefined),
+      p_reason: failureCode,
+    });
+    if (error) throw error;
+    return status;
+  }
   const { error } = await db.rpc('payment_result', {
     p_checkout: row.checkout_id,
     p_attempt: row.attempt,

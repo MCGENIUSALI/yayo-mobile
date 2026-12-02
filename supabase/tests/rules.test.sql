@@ -522,4 +522,32 @@ reset role;
 select pg_temp.ok((select slogan from public.shop_looks) = 'Le wax de Kinshasa', 'réglages gardés pour une réactivation');
 update public.shops set premium_until = null;
 
+-- ── Abonnement Premium payé (20261205000000) ──
+update public.app_settings set value = 'true' where key = 'premium_enabled';
+update public.app_settings set value = 'false' where key = 'momo_enabled';
+set role authenticated;
+select pg_temp.act(:S);
+select pg_temp.expect($$select public.start_premium_payment('month', '0812345678')$$, 'MOMO_CLOSED');
+reset role;
+update public.app_settings set value = 'true' where key = 'momo_enabled';
+set role authenticated;
+select pg_temp.act(:S);
+select pg_temp.expect($$select public.start_premium_payment('week', '0812345678')$$, 'BAD_PLAN');
+select pg_temp.expect($$select public.start_premium_payment('month', '0712345678')$$, 'UNKNOWN_OPERATOR');
+select public.start_premium_payment('month', '0812345678') as pp \gset
+select pg_temp.expect($$select public.start_premium_payment('year', '0812345678')$$, 'PAYMENT_PENDING');
+select pg_temp.ok((public.my_premium_payment(:'pp') ->> 'status') = 'pending', 'paiement en attente');
+select pg_temp.expect(format($$select public.premium_payment_result('%s', 'approved')$$, :'pp'), '42501');
+select pg_temp.act(:B);
+select pg_temp.ok(public.my_premium_payment(:'pp') is null, 'invisible des autres');
+reset role;
+select pg_temp.ok((select amount from public.premium_payments) = 5 and (select currency from public.premium_payments) = 'USD', '5 $ relus dans la base');
+update public.shops set premium_until = now() + interval '10 days';
+select public.premium_payment_result(:'pp', 'approved');
+select pg_temp.ok((select premium_until::date from public.shops) = (now() + interval '10 days' + interval '1 month')::date, 'le mois payé s’ajoute');
+select public.premium_payment_result(:'pp', 'approved');
+select pg_temp.ok((select premium_until::date from public.shops) = (now() + interval '10 days' + interval '1 month')::date, 'pas compté deux fois');
+update public.shops set premium_until = null;
+update public.app_settings set value = 'false' where key = 'premium_enabled';
+
 select 'tous les tests passent' as resultat;

@@ -124,6 +124,9 @@ export default function MyShop() {
               subtitle={premium ? 'Bannière, logo, couleur, slogan' : 'Fais de ta boutique une vitrine'}
               onPress={() => router.push(premium ? '/vendeur/premium/apparence' : '/vendeur/premium')}
             />
+            {premium && look.status === 'ready' && look.mine.premiumUntil ? (
+              <MenuRow icon={Wallet} title="Renouveler Premium" subtitle={`Actif jusqu’au ${formatDay(look.mine.premiumUntil)}`} onPress={() => router.push('/vendeur/premium/payer')} />
+            ) : null}
             {premium ? <MenuRow icon={Palette} title="Vedettes et sections" subtitle="3 produits en avant, ordre des sections" onPress={() => router.push('/vendeur/premium/vedettes')} /> : null}
             {premium && look.status === 'ready' && look.mine.look?.visible ? (
               <MenuRow
