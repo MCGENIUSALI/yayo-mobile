@@ -3,19 +3,18 @@ import { Clock, MapPin, Package, Plus } from 'lucide-react-native';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { deliverySlots } from '@/domain/catalog';
-import { formatFC } from '@/domain/money';
 import { summarizeCart } from '@/domain/pricing';
 import { isServerMode } from '@/lib/supabase';
 import { buyerAddresses, defaultAddressId } from '@/domain/state';
 import { useStore } from '@/store/AppStore';
-import { distanceOpen, useDeliveryQuotes, type DeliveryQuote } from '@/store/serverDelivery';
+import { distanceOpen, useDeliveryQuotes } from '@/store/serverDelivery';
 import { useServerRules } from '@/store/serverRules';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
-import { SummaryRow } from '@/ui/Commerce';
 import { Alert } from '@/ui/Feedback';
+import { guaranteedUntil, QuoteCard } from '@/ui/DeliveryQuote';
 import { CheckoutSteps, Chip, Section, SelectCard, TextField } from '@/ui/Form';
-import { BottomBar, Card, Content, Divider, Screen } from '@/ui/Layout';
+import { BottomBar, Content, Screen } from '@/ui/Layout';
 import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
@@ -143,29 +142,6 @@ export default function DeliveryStep() {
       </BottomBar>
     </Screen>
   );
-}
-
-/** One seller's price: flat fee, distance, duration with traffic, rush hour, rounding (C2b). */
-function QuoteCard({ shop, quote: q }: { shop: string; quote: DeliveryQuote }) {
-  const d = q.detail;
-  const km = d.km.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-  return (
-    <Card gap={space.sm}>
-      <Text variant="labelM">{shop}</Text>
-      <SummaryRow label="Forfait" value={formatFC(d.base)} />
-      <SummaryRow label={`Distance · ${km} km`} value={formatFC(d.by_km)} />
-      <SummaryRow label={`Durée du trajet · ${d.minutes} min`} value={formatFC(d.by_minute)} />
-      {d.peak ? <SummaryRow label={`Heure de pointe (×${String(d.multiplier).replace('.', ',')})`} value={`+ ${formatFC(d.peak_extra)}`} /> : null}
-      <Divider />
-      <SummaryRow label="Livraison (arrondie au 500 FC)" value={formatFC(q.fee)} type="total" />
-    </Card>
-  );
-}
-
-function guaranteedUntil(quotes: DeliveryQuote[]): string {
-  const first = Math.min(...quotes.map((q) => new Date(q.expiresAt).getTime()));
-  const t = new Date(first);
-  return `${t.getHours()} h ${String(t.getMinutes()).padStart(2, '0')}`;
 }
 
 const styles = StyleSheet.create({

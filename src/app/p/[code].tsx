@@ -12,6 +12,7 @@ import { buyerAddresses, defaultAddressId } from '@/domain/state';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { openLink, payLink } from '@/store/serverPayLinks';
+import { distanceOpen, useDeliveryQuotes } from '@/store/serverDelivery';
 import { momoOpen, requestDeposit } from '@/store/serverPayments';
 import { useServerRules } from '@/store/serverRules';
 import { useOpenWithAccount } from '@/store/useRequireAccount';
@@ -19,6 +20,7 @@ import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { EscrowBanner, SummaryRow } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
+import { guaranteedUntil, QuoteCard } from '@/ui/DeliveryQuote';
 import { Chip, Section, SelectCard, TextField } from '@/ui/Form';
 import { BottomBar, Card, Content, Divider, Screen } from '@/ui/Layout';
 import { haptic } from '@/ui/Pressable';
@@ -52,7 +54,10 @@ export default function PayLinkScreen() {
   const [slotId, setSlotId] = useState<string>(deliverySlots[0]?.id ?? 'asap');
   const [method, setMethod] = useState<PaymentMethod>('mobile_money');
   const [msisdn, setMsisdn] = useState('');
-  const momoAllowed = momoOpen(useServerRules());
+  const rules = useServerRules();
+  const momoAllowed = momoOpen(rules);
+  // C2b : même prix à la distance que le panier quand YA YO l'ouvre (sinon forfait du lien).
+  const byDistance = distanceOpen(rules);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -82,6 +87,9 @@ export default function PayLinkScreen() {
   const fallback = defaultAddressId(state);
   // D13 : l'adresse par défaut est proposée d'abord.
   const addressId = addresses.some((a) => a.id === pickedAddress) ? pickedAddress : fallback;
+  const shopIds = useMemo(() => (page ? [page.shop.id] : []), [page]);
+  const [quotes, retry] = useDeliveryQuotes(byDistance && step === 'checkout', addressId, shopIds);
+  const quote = quotes.status === 'ready' ? quotes.quotes[0] : undefined;
 
   if (!isServerMode()) {
     return (
@@ -112,7 +120,8 @@ export default function PayLinkScreen() {
 
   const p = page.product;
   const items = p.price * page.qty;
-  const total = items + page.deliveryFee;
+  const deliveryFee = byDistance ? quote?.fee : page.deliveryFee;
+  const total = items + (deliveryFee ?? 0);
   const closed = page.status === 'paid' || page.status === 'expired' || !page.available;
   const fixedColor = page.variantId ? p.variants.find((v) => v.id === page.variantId)?.color : undefined;
 
@@ -147,12 +156,18 @@ export default function PayLinkScreen() {
       toast('Choisis une adresse de livraison.', 'danger');
       return;
     }
+    if (byDistance && !quote) {
+      haptic('warning');
+      toast('Attends le calcul du prix de la livraison.', 'danger');
+      return;
+    }
     setBusy(true);
-    const r = await payLink({ code, variantId, addressId, slotId, method, note, msisdn: digits, momoOpen: momoAllowed });
+    const r = await payLink({ code, variantId, addressId, slotId, method, note, msisdn: digits, momoOpen: momoAllowed, quoteIds: quote ? [quote.id] : undefined });
     if (!r.ok) {
       setBusy(false);
       haptic('warning');
       toast(r.message, 'danger');
+      if (r.code === 'QUOTE_EXPIRED') retry();
       void load(false);
       return;
     }
@@ -199,6 +214,27 @@ export default function PayLinkScreen() {
               ))}
             </View>
           </Section>
+          {byDistance && addressId ? (
+            <Section title="Prix de la livraison">
+              {quotes.status === 'loading' ? (
+                <Text variant="bodyS" color={color.text.secondary}>
+                  Calcul de la distance…
+                </Text>
+              ) : null}
+              {quotes.status === 'error' ? (
+                <View style={{ gap: space.sm }}>
+                  <Alert tone="danger" title="Livraison non calculée" body={quotes.message} />
+                  <Button label="Recalculer" variant="ghost" size="M" style={styles.addBtn} onPress={retry} />
+                </View>
+              ) : null}
+              {quotes.status === 'ready' && quote ? (
+                <>
+                  <QuoteCard shop={page.shop.name} quote={quote} />
+                  <Alert tone="info" icon={Clock} title="Prix garanti 15 min" body={`Ce prix est bloqué jusqu’à ${guaranteedUntil(quotes.quotes)}. Passé ce délai, il est recalculé.`} />
+                </>
+              ) : null}
+            </Section>
+          ) : null}
           <TextField label="Indication pour le livreur (facultatif)" placeholder="Portail bleu, face à la pharmacie" value={note} muted maxLength={140} onChangeText={setNote} />
           <Section title="Comment veux-tu payer ?">
             <View style={{ gap: space.md }} accessibilityRole="radiogroup">
@@ -222,14 +258,14 @@ export default function PayLinkScreen() {
           ) : null}
           <Card gap={space.sm}>
             <SummaryRow label={page.qty > 1 ? `${p.name} × ${page.qty}` : p.name} value={formatFC(items)} />
-            <SummaryRow label="Livraison" value={formatFC(page.deliveryFee)} />
+            <SummaryRow label="Livraison" value={deliveryFee == null ? '…' : formatFC(deliveryFee)} />
             <Divider />
             <SummaryRow label="Total" value={formatFC(total)} type="total" />
           </Card>
           <EscrowBanner variant="detailed" />
         </Content>
         <BottomBar>
-          <Button label={`Payer ${formatFC(total)}`} loading={busy} haptic="medium" onPress={pay} fill />
+          <Button label={`Payer ${formatFC(total)}`} loading={busy} disabled={byDistance && !quote} haptic="medium" onPress={pay} fill />
         </BottomBar>
       </Screen>
     );
@@ -278,7 +314,7 @@ export default function PayLinkScreen() {
         {!page.available && page.status !== 'paid' ? <Alert tone="warning" title="Produit indisponible" body="Ce produit n’est plus en vente pour le moment." /> : null}
         {!closed ? (
           <Text variant="caption" color={color.text.secondary}>
-            Lien valable encore {timeLeft(page.expiresAt, new Date().toISOString())} · livraison {formatFC(page.deliveryFee)}
+            Lien valable encore {timeLeft(page.expiresAt, new Date().toISOString())} · {byDistance ? 'livraison calculée selon ton adresse' : `livraison ${formatFC(page.deliveryFee)}`}
           </Text>
         ) : null}
         <EscrowBanner variant="detailed" />

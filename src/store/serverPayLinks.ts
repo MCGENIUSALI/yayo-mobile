@@ -85,10 +85,11 @@ export function extendLink(code: string, c?: SupabaseClient | null): Promise<Res
 
 /** Le client paie : mêmes contrôles que le panier ; Mobile Money seulement si YA YO l'a ouvert, carte fermée. */
 export async function payLink(
-  input: { code: string; variantId?: string; addressId?: string; slotId?: string; method: PaymentMethod; note?: string; msisdn?: string; momoOpen?: boolean },
+  input: { code: string; variantId?: string; addressId?: string; slotId?: string; method: PaymentMethod; note?: string; msisdn?: string; momoOpen?: boolean; quoteIds?: string[] },
   c?: SupabaseClient | null,
 ): Promise<Result<string>> {
-  if (input.method !== 'cash' && !(input.method === 'mobile_money' && input.momoOpen)) return PAYMENT_CLOSED;
+  // Plus de cash (décision du 2026-12-01) : Mobile Money seulement, quand YA YO l'a ouvert.
+  if (!(input.method === 'mobile_money' && input.momoOpen)) return PAYMENT_CLOSED;
   return rpc<string>(c, 'pay_payment_link', {
     p_code: input.code,
     p_variant: input.variantId ?? null,
@@ -97,6 +98,7 @@ export async function payLink(
     p_method: input.method,
     p_msisdn: input.method === 'mobile_money' ? (input.msisdn ?? null) : null,
     p_note: input.note?.trim() || null,
+    p_quotes: input.quoteIds?.length ? input.quoteIds : null,
   });
 }
 

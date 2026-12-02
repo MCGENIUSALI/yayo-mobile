@@ -60,5 +60,16 @@ describe('liens de paiement', () => {
   it('Mobile Money reste fermé tant que l’agrégateur n’est pas branché', async () => {
     const r = await payLink({ code: 'K7F2Q9', method: 'mobile_money' });
     expect(r).toMatchObject({ ok: false, code: 'PAYMENT_CLOSED' });
+    // Plus de cash : refusé avant tout appel.
+    expect(await payLink({ code: 'K7F2Q9', method: 'cash', momoOpen: true })).toMatchObject({ ok: false, code: 'PAYMENT_CLOSED' });
+  });
+
+  it('le devis de livraison à la distance est envoyé avec le paiement', async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const db = { rpc: async (fn: string, args: Record<string, unknown>) => (calls.push([fn, args]), { data: 'ck1', error: null }) } as never;
+    expect(await payLink({ code: 'K7F2Q9', method: 'mobile_money', momoOpen: true, msisdn: '813456789', quoteIds: ['q1'] }, db)).toEqual({ ok: true, value: 'ck1' });
+    expect(calls[0]).toEqual(['pay_payment_link', expect.objectContaining({ p_code: 'K7F2Q9', p_quotes: ['q1'], p_msisdn: '813456789' })]);
+    await payLink({ code: 'K7F2Q9', method: 'mobile_money', momoOpen: true, msisdn: '813456789' }, db);
+    expect(calls[1]?.[1]).toMatchObject({ p_quotes: null });
   });
 });
