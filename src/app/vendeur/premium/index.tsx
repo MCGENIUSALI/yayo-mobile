@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { ImageIcon, LayoutList, Palette, Sparkles, Star, type LucideIcon } from 'lucide-react-native';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { premiumPrice, useLookDraft } from '@/store/serverLook';
+import { premiumPrice, startPremiumTrial, useLookDraft } from '@/store/serverLook';
 import { useServerRules } from '@/store/serverRules';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { Section } from '@/ui/Form';
 import { BottomBar, Card, Content, Screen } from '@/ui/Layout';
+import { haptic } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
@@ -25,6 +27,22 @@ export default function PremiumOffer() {
   const [mine] = useLookDraft();
   const price = premiumPrice(rules);
   const active = mine.status === 'ready' && mine.mine.active;
+  const trialUsed = mine.status === 'ready' && mine.mine.trialUsed === true;
+  const [busy, setBusy] = useState(false);
+  const tryIt = async () => {
+    if (active) return router.push('/vendeur/premium/apparence');
+    if (trialUsed) return toast('Le renouvellement par Mobile Money arrive bientôt sur YA YO.');
+    setBusy(true);
+    const r = await startPremiumTrial();
+    setBusy(false);
+    if (!r.ok) {
+      haptic('warning');
+      return toast(r.message, 'danger');
+    }
+    haptic('success');
+    toast('Ton mois Premium offert commence.', 'success');
+    router.push('/vendeur/premium/apparence');
+  };
   return (
     <Screen>
       <TopAppBar title="Boutique Premium" />
@@ -58,6 +76,11 @@ export default function PremiumOffer() {
             Premium · mensuel
           </Text>
           <Text variant="priceL">{price.month ? `${price.month} $ / mois` : 'Prix à fixer'}</Text>
+          {price.month && !trialUsed ? (
+            <Text variant="labelM" color={color.text.accent}>
+              Premier mois offert{price.year ? ` · ou ${price.year} $ par an` : ''}
+            </Text>
+          ) : null}
           <Text variant="bodyS" color={color.text.secondary}>
             Sans engagement, résiliable depuis Ma boutique. La commission de 10 % sur les ventes ne change pas.
           </Text>
@@ -67,11 +90,9 @@ export default function PremiumOffer() {
         <Button
           label={active ? 'Personnaliser ma boutique' : 'Essayer Premium'}
           fill
-          onPress={() =>
-            active
-              ? router.push('/vendeur/premium/apparence')
-              : toast('L’abonnement Premium ouvre bientôt : son prix n’est pas encore fixé par YA YO.')
-          }
+          loading={busy}
+          disabled={mine.status !== 'ready'}
+          onPress={() => void tryIt()}
         />
       </BottomBar>
     </Screen>

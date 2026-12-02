@@ -6,16 +6,20 @@
 -- boutique. Pas de badge « Premium » côté acheteur.
 -- Premium actif = shops.premium_until dans le futur. Fin ou échec du
 -- renouvellement : la page redevient standard, les réglages sont gardés.
--- L'abonnement payant (SV20) n'est pas encore branché : son prix n'est pas
--- fixé (premium_price_usd_month / _year à null). En attendant, seul un admin
--- peut donner Premium à une boutique (pour un test).
+-- Prix décidé par Rich-man le 2026-12-02 : 5 $ par mois, 48 $ par an, premier
+-- mois offert (une fois par boutique). Le paiement du renouvellement par
+-- Mobile Money (SV20) vient ensuite ; en attendant, l'essai et un admin
+-- donnent Premium.
 
 insert into public.app_settings (key, value, label) values
   ('premium_enabled', 'false', 'Premium : offre ouverte aux boutiques'),
-  ('premium_categories', '["Mode et habillement"]', 'Premium : catégories de lancement')
+  ('premium_categories', '["Mode"]', 'Premium : catégories de lancement ([] = toutes)'),
+  ('premium_trial_days', '30', 'Premium : essai offert (jours)')
 on conflict (key) do nothing;
+update public.app_settings set value = '5' where key = 'premium_price_usd_month' and value = 'null'::jsonb;
+update public.app_settings set value = '48' where key = 'premium_price_usd_year' and value = 'null'::jsonb;
 
-alter table public.shops add column premium_until timestamptz;
+alter table public.shops add column premium_until timestamptz, add column premium_trial_at timestamptz;
 
 create table public.shop_looks (
   shop_id uuid primary key references public.shops (id) on delete cascade,
@@ -43,6 +47,9 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'premium_until', s.premium_until,
     'active', coalesce(s.premium_until > now(), false),
+    'trial_used', s.premium_trial_at is not null,
+    'eligible', s.status = 'approved' and (jsonb_array_length(coalesce(public.rules() -> 'premium_categories', '[]')) = 0
+                 or exists (select 1 from jsonb_array_elements_text(public.rules() -> 'premium_categories') c where s.category = c)),
     'look', (select to_jsonb(l) - 'shop_id' from public.shop_looks l where l.shop_id = s.id)
   )
   from public.shops s where s.owner_id = auth.uid()
@@ -112,6 +119,22 @@ begin
   return public.my_look();
 end $$;
 
+/** SV19 · Essayer Premium : premier mois offert, une seule fois par boutique. */
+create or replace function public.start_premium_trial() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare s public.shops;
+begin
+  select * into s from public.shops where owner_id = auth.uid();
+  if s.id is null or s.status <> 'approved' then perform public.fail('NOT_APPROVED', 'L’apparence Premium est réservée aux boutiques validées.'); end if;
+  if not coalesce((public.rules() ->> 'premium_enabled')::boolean, false) then perform public.fail('PREMIUM_CLOSED', 'Premium ouvre bientôt sur YA YO.'); end if;
+  if not ((public.my_look() ->> 'eligible')::boolean) then perform public.fail('PREMIUM_CATEGORY', 'Premium est d’abord proposé aux boutiques Mode.'); end if;
+  if s.premium_trial_at is not null then perform public.fail('TRIAL_USED', 'Ton mois offert a déjà été utilisé.'); end if;
+  update public.shops set premium_trial_at = now(),
+    premium_until = greatest(coalesce(premium_until, now()), now()) + make_interval(days => public.setting_int('premium_trial_days'))
+  where id = s.id;
+  return public.my_look();
+end $$;
+
 /** Admin (test, en attendant l'abonnement payant) : donner ou retirer Premium. */
 create or replace function public.admin_set_premium(p_shop uuid, p_until timestamptz) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -120,7 +143,7 @@ begin
   update public.shops set premium_until = p_until where id = p_shop;
 end $$;
 
-revoke execute on function public.premium_active(uuid), public.my_look(), public.publish_look(jsonb), public.shop_look(uuid), public.hide_look(), public.admin_set_premium(uuid, timestamptz)
+revoke execute on function public.premium_active(uuid), public.my_look(), public.publish_look(jsonb), public.shop_look(uuid), public.hide_look(), public.start_premium_trial(), public.admin_set_premium(uuid, timestamptz)
   from public, anon, authenticated;
 grant execute on function public.shop_look(uuid) to anon, authenticated;
-grant execute on function public.my_look(), public.publish_look(jsonb), public.hide_look(), public.admin_set_premium(uuid, timestamptz) to authenticated;
+grant execute on function public.my_look(), public.publish_look(jsonb), public.hide_look(), public.start_premium_trial(), public.admin_set_premium(uuid, timestamptz) to authenticated;

@@ -45,6 +45,10 @@ export const EMPTY_LOOK: LookDraft = { accent: 'orange', slogan: '', featured: [
 export interface MyLook {
   premiumUntil: string | null;
   active: boolean;
+  /** Le mois offert a déjà servi. */
+  trialUsed?: boolean;
+  /** Boutique validée et dans une catégorie de lancement (Mode d'abord). */
+  eligible?: boolean;
   look: LookDraft | null;
 }
 
@@ -118,11 +122,36 @@ export function toDraft(row: LookRow | null, url: (p: string | null) => string |
   };
 }
 
+interface MyLookRow {
+  premium_until: string | null;
+  active: boolean;
+  trial_used?: boolean;
+  eligible?: boolean;
+  look: LookRow | null;
+}
+const toMine = (db: SupabaseClient, r: MyLookRow): MyLook => ({
+  premiumUntil: r.premium_until,
+  active: r.active,
+  trialUsed: r.trial_used,
+  eligible: r.eligible,
+  look: toDraft(r.look, (p) => publicUrl(db, p)),
+});
+
+/** SV19 · Essayer Premium : premier mois offert (une fois). */
+export async function startPremiumTrial(c?: SupabaseClient | null): Promise<Result<MyLook>> {
+  const db = c ?? supabase;
+  const r = await rpc<MyLookRow>(db, 'start_premium_trial');
+  if (!r.ok || !db) return r.ok ? OFFLINE : r;
+  loadedFor = toMine(db, r.value);
+  resetDraft(loadedFor.look);
+  return { ok: true, value: loadedFor };
+}
+
 export async function loadMyLook(c?: SupabaseClient | null): Promise<Result<MyLook | null>> {
   const db = c ?? supabase;
-  const r = await rpc<{ premium_until: string | null; active: boolean; look: LookRow | null } | null>(db, 'my_look');
+  const r = await rpc<MyLookRow | null>(db, 'my_look');
   if (!r.ok || !r.value || !db) return r.ok ? { ok: true, value: null } : r;
-  return { ok: true, value: { premiumUntil: r.value.premium_until, active: r.value.active, look: toDraft(r.value.look, (p) => publicUrl(db, p)) } };
+  return { ok: true, value: toMine(db, r.value) };
 }
 
 /** Une image déjà sur YA YO garde son chemin ; une image choisie sur le téléphone est envoyée dans le dossier du vendeur. */
@@ -153,11 +182,11 @@ export async function publishLook(d: LookDraft, c?: SupabaseClient | null): Prom
   if (failed(banner)) return banner;
   const logo = d.logo ? await ensureUploaded(db, d.logo, 'logo') : null;
   if (failed(logo)) return logo;
-  const r = await rpc<{ premium_until: string | null; active: boolean; look: LookRow | null }>(db, 'publish_look', {
+  const r = await rpc<MyLookRow>(db, 'publish_look', {
     p_look: { banner_path: banner, logo_path: logo, accent: d.accent, slogan: d.slogan.trim(), featured: d.featured, sections: d.sections, hidden: d.hidden },
   });
   if (!r.ok) return r;
-  return { ok: true, value: { premiumUntil: r.value.premium_until, active: r.value.active, look: toDraft(r.value.look, (p) => publicUrl(db, p)) } };
+  return { ok: true, value: toMine(db, r.value) };
 }
 
 /** Ma boutique · Revenir à l'apparence standard. */
