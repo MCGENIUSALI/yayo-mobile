@@ -90,6 +90,9 @@ function RootStack() {
         <Stack.Screen name="aide/index" />
         <Stack.Screen name="enregistrements" />
         <Stack.Screen name="compte/supprime" options={{ gestureEnabled: false, animation: 'fade' }} />
+        {/* Liens publics (produit partagé, lien de parrainage) : ouverts aussi aux invités. */}
+        <Stack.Screen name="p/[code]" />
+        <Stack.Screen name="r/[code]" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="vendeur/creer" />
@@ -97,6 +100,19 @@ function RootStack() {
         <Stack.Screen name="vendeur/statut" options={{ gestureEnabled: false }} />
         <Stack.Screen name="vendeur/notifications" />
         <Stack.Screen name="vendeur/boutique" />
+        <Stack.Screen name="vendeur/affiliation" />
+        <Stack.Screen name="vendeur/liens/index" />
+        <Stack.Screen name="vendeur/liens/nouveau" />
+        <Stack.Screen name="vendeur/liens/[code]" />
+        <Stack.Screen name="vendeur/premium/index" />
+        <Stack.Screen name="vendeur/premium/decouvrir" />
+        <Stack.Screen name="vendeur/premium/style" />
+        <Stack.Screen name="vendeur/premium/couverture" />
+        <Stack.Screen name="vendeur/premium/apparence" />
+        <Stack.Screen name="vendeur/premium/vedettes" />
+        <Stack.Screen name="vendeur/premium/apercu" />
+        <Stack.Screen name="vendeur/premium/payer" />
+        <Stack.Screen name="compte/gains" />
         <Stack.Screen name="vendeur/contenu/nouveau" />
         <Stack.Screen name="vendeur/contenu/[id]" />
         <Stack.Screen name="vendeur/contenu/commentaires/[id]" />
