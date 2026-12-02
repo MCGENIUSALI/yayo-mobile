@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
+import { resolveTheme, type ButtonKey, type FontKey, type PaletteKey, type TemplateKey } from '@/domain/shopTemplates';
 import { supabase } from '@/lib/supabase';
 import { rpcFailure, type OrdersFailure } from './serverOrders';
 import type { ServerRules } from './serverRules';
@@ -23,8 +24,21 @@ export const ACCENTS: { key: AccentKey; label: string; hex: string }[] = [
 ];
 export const accentHex = (k: string | undefined) => ACCENTS.find((a) => a.key === k)?.hex ?? ACCENTS[0]!.hex;
 
-export type SectionKey = 'featured' | 'collections' | 'reviews';
-export const SECTION_LABEL: Record<SectionKey, string> = { featured: 'Vedettes', collections: 'Collections', reviews: 'Avis clients' };
+export type SectionKey = 'featured' | 'collections' | 'reviews' | 'drop' | 'story' | 'hours';
+export const SECTION_LABEL: Record<SectionKey, string> = {
+  featured: 'Vedettes',
+  collections: 'Collections',
+  reviews: 'Avis des acheteurs',
+  drop: 'Drop à venir',
+  story: 'Notre histoire',
+  hours: 'Horaires et zones de livraison',
+};
+/** US-33b : toutes les rubriques, dans l'ordre par défaut (P4). Les 3 premières existent depuis US-33. */
+export const ALL_SECTIONS: SectionKey[] = ['featured', 'collections', 'drop', 'reviews', 'story', 'hours'];
+export const DROP_TITLE_MAX = 40;
+export const STORY_MAX = 280;
+export const HOURS_MAX = 200;
+export type CoverMode = 'photo' | 'mosaic';
 export const SLOGAN_MAX = 60;
 export const FEATURED_MAX = 3;
 
@@ -39,8 +53,41 @@ export interface LookDraft {
   hidden: SectionKey[];
   /** false : apparence standard (réglages gardés). */
   visible?: boolean;
+  /* US-33b */
+  template?: TemplateKey;
+  palette?: PaletteKey;
+  customAccent?: string;
+  font?: FontKey;
+  buttons?: ButtonKey;
+  coverMode: CoverMode;
+  /** Recadrage vertical de la couverture : 0 = haut, 1 = bas. */
+  coverFocus: number;
+  /** Taille de la couverture : 1 à 2. */
+  coverZoom: number;
+  dropTitle: string;
+  /** ISO. */
+  dropAt?: string;
+  storyText: string;
+  storyPhoto?: string;
+  hoursText: string;
+  /** Images envoyées qui attendent la vérification YA YO. */
+  pending?: { banner?: string; logo?: string; storyPhoto?: string };
+  /** YA YO a refusé les dernières images. */
+  rejectedAt?: string;
 }
-export const EMPTY_LOOK: LookDraft = { accent: 'orange', slogan: '', featured: [], sections: ['featured', 'collections', 'reviews'], hidden: [] };
+export const EMPTY_LOOK: LookDraft = {
+  accent: 'orange',
+  slogan: '',
+  featured: [],
+  sections: ALL_SECTIONS,
+  hidden: ['drop', 'story', 'hours'],
+  coverMode: 'photo',
+  coverFocus: 0.5,
+  coverZoom: 1,
+  dropTitle: '',
+  storyText: '',
+  hoursText: '',
+};
 
 export interface MyLook {
   premiumUntil: string | null;
@@ -49,6 +96,8 @@ export interface MyLook {
   trialUsed?: boolean;
   /** Boutique validée et dans une catégorie de lancement (Mode d'abord). */
   eligible?: boolean;
+  /** Logo vérifié, visible des acheteurs. */
+  logo?: string;
   look: LookDraft | null;
 }
 
@@ -65,6 +114,19 @@ export interface ShopLook {
   /** Sections visibles, dans l'ordre choisi ; « Tous les produits » vient après. */
   sections: SectionKey[];
   reviews: ShopReview[];
+  /* US-33b : sans template, c'est l'apparence US-33 (bannière + couleur). */
+  template?: TemplateKey;
+  palette?: PaletteKey;
+  customAccent?: string;
+  font?: FontKey;
+  buttons?: ButtonKey;
+  coverMode: CoverMode;
+  coverFocus: number;
+  coverZoom: number;
+  drop?: { title: string; at: string };
+  story?: { text: string; photo?: string };
+  hours?: string;
+  followers?: number;
 }
 
 /** Offre visible des vendeurs quand YA YO l'ouvre (premium_enabled) ; une boutique déjà Premium garde l'accès. */
@@ -107,29 +169,77 @@ interface LookRow {
   sections: SectionKey[];
   hidden?: SectionKey[];
   visible?: boolean;
+  template?: TemplateKey | null;
+  palette?: PaletteKey | null;
+  custom_accent?: string | null;
+  font?: FontKey | null;
+  buttons?: ButtonKey | null;
+  cover_mode?: CoverMode | null;
+  cover_focus?: number | null;
+  cover_zoom?: number | null;
+  drop_title?: string | null;
+  drop_at?: string | null;
+  story_text?: string | null;
+  story_photo_path?: string | null;
+  hours_text?: string | null;
+  pending?: { banner_path?: string; logo_path?: string; story_photo_path?: string } | null;
+  images_rejected_at?: string | null;
+  followers?: number;
+}
+
+/** Une apparence US-33 n'a que 3 rubriques : les nouvelles arrivent masquées, à la fin. */
+export function withAllSections(sections: SectionKey[] | undefined, hidden: SectionKey[] | undefined): { sections: SectionKey[]; hidden: SectionKey[] } {
+  const known = (sections ?? []).filter((k, i, a) => ALL_SECTIONS.includes(k) && a.indexOf(k) === i);
+  if (!known.length) return { sections: EMPTY_LOOK.sections, hidden: EMPTY_LOOK.hidden };
+  const missing = ALL_SECTIONS.filter((k) => !known.includes(k));
+  const h = new Set([...(hidden ?? []), ...missing]);
+  return { sections: [...known, ...missing], hidden: ALL_SECTIONS.filter((k) => h.has(k)) };
 }
 
 export function toDraft(row: LookRow | null, url: (p: string | null) => string | undefined): LookDraft | null {
   if (!row) return null;
+  const pending = row.pending ?? {};
   return {
-    banner: url(row.banner_path),
+    // Le vendeur retrouve ses dernières images, même en attente de vérification.
+    banner: url(pending.banner_path ?? row.banner_path),
+    logo: pending.logo_path ? url(pending.logo_path) : undefined,
     accent: row.accent,
     slogan: row.slogan ?? '',
     featured: row.featured ?? [],
-    sections: row.sections?.length === 3 ? row.sections : EMPTY_LOOK.sections,
-    hidden: row.hidden ?? [],
+    ...withAllSections(row.sections, row.hidden),
     visible: row.visible !== false,
+    template: row.template ?? undefined,
+    palette: row.palette ?? undefined,
+    customAccent: row.custom_accent ?? undefined,
+    font: row.font ?? undefined,
+    buttons: row.buttons ?? undefined,
+    coverMode: row.cover_mode ?? 'photo',
+    coverFocus: row.cover_focus ?? 0.5,
+    coverZoom: row.cover_zoom ?? 1,
+    dropTitle: row.drop_title ?? '',
+    dropAt: row.drop_at ?? undefined,
+    storyText: row.story_text ?? '',
+    storyPhoto: url(pending.story_photo_path ?? row.story_photo_path ?? null),
+    hoursText: row.hours_text ?? '',
+    pending: {
+      banner: pending.banner_path ? url(pending.banner_path) : undefined,
+      logo: pending.logo_path ? url(pending.logo_path) : undefined,
+      storyPhoto: pending.story_photo_path ? url(pending.story_photo_path) : undefined,
+    },
+    rejectedAt: row.images_rejected_at ?? undefined,
   };
 }
 
 interface MyLookRow {
   premium_until: string | null;
+  logo_path?: string | null;
   active: boolean;
   trial_used?: boolean;
   eligible?: boolean;
   look: LookRow | null;
 }
 const toMine = (db: SupabaseClient, r: MyLookRow): MyLook => ({
+  logo: publicUrl(db, r.logo_path ?? null),
   premiumUntil: r.premium_until,
   active: r.active,
   trialUsed: r.trial_used,
@@ -182,11 +292,38 @@ export async function publishLook(d: LookDraft, c?: SupabaseClient | null): Prom
   if (failed(banner)) return banner;
   const logo = d.logo ? await ensureUploaded(db, d.logo, 'logo') : null;
   if (failed(logo)) return logo;
-  const r = await rpc<MyLookRow>(db, 'publish_look', {
-    p_look: { banner_path: banner, logo_path: logo, accent: d.accent, slogan: d.slogan.trim(), featured: d.featured, sections: d.sections, hidden: d.hidden },
-  });
+  const storyPhoto = d.storyPhoto ? await ensureUploaded(db, d.storyPhoto, 'histoire') : null;
+  if (failed(storyPhoto)) return storyPhoto;
+  const r = await rpc<MyLookRow>(db, 'publish_look', { p_look: lookPayload(d, { banner, logo, storyPhoto }) });
   if (!r.ok) return r;
   return { ok: true, value: toMine(db, r.value) };
+}
+
+/** Ce que reçoit publish_look (les images sont déjà des chemins Storage). */
+export function lookPayload(d: LookDraft, files: { banner: string | null; logo: string | null; storyPhoto: string | null }) {
+  return {
+    banner_path: files.banner,
+    logo_path: files.logo,
+    story_photo_path: files.storyPhoto,
+    accent: d.accent,
+    slogan: d.slogan.trim(),
+    featured: d.featured,
+    sections: d.sections,
+    hidden: d.hidden,
+    template: d.template ?? null,
+    palette: d.palette ?? null,
+    // Une couleur devenue illisible avec la nouvelle palette n'est pas envoyée (la base la refuserait).
+    custom_accent: d.customAccent && resolveTheme(d).accent === d.customAccent ? d.customAccent.toLowerCase() : null,
+    font: d.font ?? null,
+    buttons: d.buttons ?? null,
+    cover_mode: d.coverMode,
+    cover_focus: Math.round(d.coverFocus * 100) / 100,
+    cover_zoom: Math.round(d.coverZoom * 100) / 100,
+    drop_title: d.dropTitle.trim() || null,
+    drop_at: d.dropAt ?? null,
+    story_text: d.storyText.trim() || null,
+    hours_text: d.hoursText.trim() || null,
+  };
 }
 
 /** Ma boutique · Revenir à l'apparence standard. */
@@ -206,14 +343,30 @@ export async function loadShopLook(shopId: string, c?: SupabaseClient | null): P
 }
 
 export function lookFromRow(row: LookRow & { reviews?: ShopReview[] }, url: (p: string | null) => string | undefined): ShopLook {
-  const hidden = new Set(row.hidden ?? []);
+  const all = withAllSections(row.sections, row.hidden);
+  const hidden = new Set(all.hidden);
+  const drop = row.drop_title && row.drop_at ? { title: row.drop_title, at: row.drop_at } : undefined;
+  const story = row.story_text ? { text: row.story_text, photo: url(row.story_photo_path ?? null) } : undefined;
+  const filled: Partial<Record<SectionKey, boolean>> = { drop: !!drop, story: !!story, hours: !!row.hours_text };
   return {
     banner: url(row.banner_path),
     accent: row.accent,
     slogan: row.slogan ?? undefined,
     featured: row.featured ?? [],
-    sections: (row.sections ?? EMPTY_LOOK.sections).filter((s) => !hidden.has(s)),
+    sections: all.sections.filter((s) => !hidden.has(s) && filled[s] !== false),
     reviews: row.reviews ?? [],
+    template: row.template ?? undefined,
+    palette: row.palette ?? undefined,
+    customAccent: row.custom_accent ?? undefined,
+    font: row.font ?? undefined,
+    buttons: row.buttons ?? undefined,
+    coverMode: row.cover_mode ?? 'photo',
+    coverFocus: row.cover_focus ?? 0.5,
+    coverZoom: row.cover_zoom ?? 1,
+    drop,
+    story,
+    hours: row.hours_text ?? undefined,
+    followers: row.followers,
   };
 }
 
@@ -235,6 +388,11 @@ export function toggleFeatured(list: string[], id: string): string[] {
   if (list.includes(id)) return list.filter((x) => x !== id);
   return list.length >= FEATURED_MAX ? list : [...list, id];
 }
+/** P1 : un nouveau template remet palette, police et boutons à ses valeurs ; « Ma couleur » est gardée si elle reste lisible. */
+export function pickTemplate(d: LookDraft, template: TemplateKey): Partial<LookDraft> {
+  return { template, palette: undefined, font: undefined, buttons: undefined, customAccent: d.customAccent };
+}
+
 /** SV22 : déplace une section d'un cran (« Tous les produits » reste en dernier, hors liste). */
 export function moveSection(list: SectionKey[], key: SectionKey, by: -1 | 1): SectionKey[] {
   const i = list.indexOf(key);

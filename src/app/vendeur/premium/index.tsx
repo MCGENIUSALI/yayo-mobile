@@ -14,10 +14,11 @@ import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
 const PERKS: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: ImageIcon, title: 'Bannière et logo', body: 'Une photo de couverture et ton logo' },
-  { icon: Palette, title: 'Couleur d’accent', body: 'Au choix parmi 6 couleurs YA YO' },
-  { icon: Star, title: 'Produits vedettes', body: 'Jusqu’à 3 produits en haut de ta boutique' },
-  { icon: LayoutList, title: 'Ordre des sections', body: 'Vedettes, collections, avis, tous les produits' },
+  { icon: Sparkles, title: '5 templates épurés', body: 'Lin, Papier, Sable, Galerie, Nuit' },
+  { icon: ImageIcon, title: 'Couverture façon Facebook', body: 'Grande photo recadrable et photo de profil' },
+  { icon: Palette, title: 'Ton style', body: 'Palette, ta couleur, police et forme des boutons' },
+  { icon: Star, title: 'Vedettes et rubriques', body: '3 vedettes, drop à venir, notre histoire, horaires' },
+  { icon: LayoutList, title: 'Ordre des rubriques', body: '« Tous les produits » reste toujours en dernier' },
 ];
 
 /** SV19 · Découvrir Premium (US-33). Le prix vient des réglages YA YO ; tant qu'il n'est pas fixé, il est affiché « à fixer ». */
@@ -30,7 +31,7 @@ export default function PremiumOffer() {
   const trialUsed = mine.status === 'ready' && mine.mine.trialUsed === true;
   const [busy, setBusy] = useState(false);
   const tryIt = async () => {
-    if (active) return router.push('/vendeur/premium/apparence');
+    if (active) return router.push('/vendeur/premium/style');
     if (trialUsed) return router.push('/vendeur/premium/payer');
     setBusy(true);
     const r = await startPremiumTrial();
@@ -41,7 +42,7 @@ export default function PremiumOffer() {
     }
     haptic('success');
     toast('Ton mois Premium offert commence.', 'success');
-    router.push('/vendeur/premium/apparence');
+    router.push('/vendeur/premium/style');
   };
   return (
     <Screen>
@@ -51,7 +52,7 @@ export default function PremiumOffer() {
           <Sparkles size={28} color={color.icon.accent} strokeWidth={2} />
           <Text variant="h4">Fais de ta boutique une vitrine à ton image</Text>
           <Text variant="bodyS" color={color.text.secondary}>
-            Ta boutique garde le design YA YO, avec ta bannière, ton logo, ta couleur et tes produits mis en avant.
+            Choisis un template, ta couverture, tes couleurs et tes rubriques. Le panier et le paiement gardent le design YA YO.
           </Text>
         </View>
         <Section title="Ce que tu débloques">

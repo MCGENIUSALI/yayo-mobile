@@ -2,7 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Plus, Share2, ShieldCheck, Store, Truck } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
 import { ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { resolveTheme } from '@/domain/shopTemplates';
 import { products, shops } from '@/domain/catalog';
 import { statusAt } from '@/domain/content';
 import { formatDay } from '@/domain/format';
@@ -19,6 +22,8 @@ import { HeroIcon } from '@/ui/Feedback';
 import { Screen } from '@/ui/Layout';
 import { PressableScale } from '@/ui/Pressable';
 import { ShopBanner } from '@/ui/ShopLook';
+import { ShopTemplateView } from '@/ui/ShopTemplate';
+import { useTemplateFonts } from '@/ui/templateFonts';
 import { useFollow, ShopAvatar } from '@/ui/Social';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
@@ -72,7 +77,7 @@ function ShopPage({ shop }: { shop: Shop }) {
               : []
             : k === 'collections'
               ? collectionTabs
-              : look.reviews.length
+              : k === 'reviews' && look.reviews.length
                 ? [{ id: 'reviews', label: 'Avis', count: look.reviews.length }]
                 : [],
         ),
@@ -92,6 +97,20 @@ function ShopPage({ shop }: { shop: Shop }) {
       : collection
         ? items.filter((p) => collection.productIds.includes(p.id))
         : filterShopTab(items, tab);
+
+  if (look?.template) {
+    return (
+      <TemplatePage
+        shop={shop}
+        look={look}
+        items={items}
+        collections={collections}
+        following={following}
+        onFollow={toggle}
+        onShare={() => Share.share({ message: `${shop.name} sur YA YO · ${shop.tagline ?? shop.category ?? 'Boutique'} à ${shop.area}` }).catch(() => undefined)}
+      />
+    );
+  }
 
   return (
     <Screen>
@@ -227,6 +246,55 @@ function ShopPage({ shop }: { shop: Shop }) {
             </Text>
           </View>
         )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+/** B5b avec un template Premium (US-33b). */
+function TemplatePage({
+  shop,
+  look,
+  items,
+  collections,
+  following,
+  onFollow,
+  onShare,
+}: {
+  shop: Shop;
+  look: ShopLook;
+  items: ReturnType<typeof shopProducts>;
+  collections: { id: string; name: string; productIds: string[] }[];
+  following: boolean;
+  onFollow: () => void;
+  onShare: () => void;
+}) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  useTemplateFonts();
+  const th = resolveTheme(look);
+  const rating = shopRating(shop);
+  return (
+    <Screen background={th.palette.bg}>
+      <StatusBar style={th.dark ? 'light' : 'dark'} />
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }} showsVerticalScrollIndicator={false}>
+        <ShopTemplateView
+          shop={{ name: shop.name, initials: shop.initials, logo: shop.avatar, rating: rating.reviews ? rating.value : undefined, followers: look.followers }}
+          look={look}
+          items={items}
+          collections={collections}
+          width={width}
+          following={following}
+          onFollow={onFollow}
+          onShare={onShare}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          topInset={insets.top}
+          footer={
+            <Text variant="bodyS" color={th.palette.mute} style={{ paddingTop: space.xl }}>
+              Une question ? Passe par le support YA YO : pas d’échange direct avec le vendeur.
+            </Text>
+          }
+        />
       </ScrollView>
     </Screen>
   );

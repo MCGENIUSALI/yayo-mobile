@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { CircleHelp, Palette, Sparkles, Clock, Eye, Gift, Link2, LogOut, MapPin, ReceiptText, ShieldCheck, ShoppingBag, Store, Wallet } from 'lucide-react-native';
-import { useState } from 'react';
+import { CircleHelp, LayoutList, Palette, Sparkles, Clock, Eye, Gift, Link2, LogOut, MapPin, ReceiptText, ShieldCheck, ShoppingBag, Store, Wallet } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { shops } from '@/domain/catalog';
 import { formatDay } from '@/domain/format';
@@ -8,7 +8,9 @@ import { detectOperator } from '@/domain/paymentProvider';
 import { maskPhone } from '@/domain/seller';
 import { isServerMode } from '@/lib/supabase';
 import { affiliationOpen } from '@/store/serverAffiliate';
-import { hideLook, premiumOpen, useLookDraft } from '@/store/serverLook';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { TEMPLATES } from '@/domain/shopTemplates';
+import { hideLook, premiumOpen, useLookDraft, type LookDraft } from '@/store/serverLook';
 import { useServerRules } from '@/store/serverRules';
 import { useSeller } from '@/store/useSeller';
 import { useSwitchMode } from '@/store/useSwitchMode';
@@ -30,6 +32,16 @@ const validatedLabel = (iso: string) => {
   return d === 'Aujourd’hui' || d === 'Hier' ? `Validée ${d.toLowerCase()}` : `Validée le ${d}`;
 };
 
+const P0_SEEN = 'yayo.premium.p0-seen';
+
+/** Ligne « Apparence · Premium » : où en est l'apparence publiée. */
+function lookStatus(l: LookDraft | null): string {
+  if (l?.pending && (l.pending.banner || l.pending.logo || l.pending.storyPhoto)) return 'Images en vérification par YA YO';
+  if (l?.rejectedAt) return 'Images refusées : choisis-en d’autres';
+  const t = l?.template ? TEMPLATES.find((x) => x.key === l.template)?.label : undefined;
+  return t ? `Template ${t} · couverture, rubriques` : 'Template, couverture, style, rubriques';
+}
+
 /** V12 · Ma boutique (opened from the Tableau since « Contenus » took its tab, US-26). */
 export default function MyShop() {
   const { shop, dispatch, state } = useSeller();
@@ -44,6 +56,18 @@ export default function MyShop() {
   const [look] = useLookDraft();
   const premium = look.status === 'ready' && look.mine.active;
   const showPremium = isServerMode() && shop?.status === 'verified' && (premium || premiumOpen(rules));
+  // US-33b · P0 : montré une fois, au premier passage, aux boutiques qui peuvent essayer Premium.
+  const canTry = showPremium && !premium && look.status === 'ready' && look.mine.eligible === true;
+  useEffect(() => {
+    if (!canTry) return;
+    void AsyncStorage.getItem(P0_SEEN)
+      .then((seen) => {
+        if (seen) return;
+        void AsyncStorage.setItem(P0_SEEN, '1');
+        router.push('/vendeur/premium/decouvrir');
+      })
+      .catch(() => undefined);
+  }, [canTry]);
 
   const header = <TopAppBar title="Ma boutique" />;
 
@@ -121,13 +145,14 @@ export default function MyShop() {
             <MenuRow
               icon={Sparkles}
               title="Apparence · Premium"
-              subtitle={premium ? 'Bannière, logo, couleur, slogan' : 'Fais de ta boutique une vitrine'}
-              onPress={() => router.push(premium ? '/vendeur/premium/apparence' : '/vendeur/premium')}
+              subtitle={premium ? lookStatus(look.status === 'ready' ? look.mine.look : null) : 'Ta boutique, ton style'}
+              onPress={() => router.push(premium ? '/vendeur/premium/style' : '/vendeur/premium/decouvrir')}
             />
             {premium && look.status === 'ready' && look.mine.premiumUntil ? (
               <MenuRow icon={Wallet} title="Renouveler Premium" subtitle={`Actif jusqu’au ${formatDay(look.mine.premiumUntil)}`} onPress={() => router.push('/vendeur/premium/payer')} />
             ) : null}
-            {premium ? <MenuRow icon={Palette} title="Vedettes et sections" subtitle="3 produits en avant, ordre des sections" onPress={() => router.push('/vendeur/premium/vedettes')} /> : null}
+            {premium ? <MenuRow icon={Palette} title="Ton style" subtitle="Palette, police, boutons, slogan" onPress={() => router.push('/vendeur/premium/apparence')} /> : null}
+            {premium ? <MenuRow icon={LayoutList} title="Rubriques et vedettes" subtitle="Ordre, drop, histoire, horaires" onPress={() => router.push('/vendeur/premium/vedettes')} /> : null}
             {premium && look.status === 'ready' && look.mine.look?.visible ? (
               <MenuRow
                 icon={Store}
