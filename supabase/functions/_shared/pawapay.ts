@@ -74,7 +74,7 @@ export async function settle(
   d: PawaDeposit,
 ): Promise<'waiting' | 'completed' | 'failed' | 'review'> {
   if (d.status !== 'COMPLETED' && d.status !== 'FAILED') return 'waiting';
-  const amountOk = Number(d.amount) === row.amount && d.currency === row.currency;
+  const amountOk = Number(d.amount) === Number(row.amount) && d.currency === row.currency;
   const status = d.status === 'FAILED' ? 'failed' : amountOk ? 'completed' : 'review';
   const failureCode = status === 'failed' ? (d.failureReason?.failureCode ?? 'UNKNOWN') : status === 'review' ? 'AMOUNT_MISMATCH' : null;
   await db
