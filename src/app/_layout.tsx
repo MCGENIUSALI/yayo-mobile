@@ -113,6 +113,7 @@ function RootStack() {
         <Stack.Screen name="vendeur/premium/apercu" />
         <Stack.Screen name="vendeur/premium/payer" />
         <Stack.Screen name="compte/gains" />
+        <Stack.Screen name="admin/index" />
         <Stack.Screen name="vendeur/contenu/nouveau" />
         <Stack.Screen name="vendeur/contenu/[id]" />
         <Stack.Screen name="vendeur/contenu/commentaires/[id]" />

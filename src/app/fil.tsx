@@ -266,15 +266,13 @@ function VideoPage({
 
       {/* Right rail */}
       <View style={[styles.rail, { bottom: insets.bottom + 168 }]}>
-        <PressableScale
-          accessibilityLabel={`Boutique ${shop.name}`}
-          onPress={() => router.push({ pathname: '/boutique/[id]', params: { id: shop.id } })}
-          scaleTo={pressScale.icon}
-          style={{ marginBottom: space.sm }}
-        >
-          <ShopAvatar shop={shop} size={48} ring />
+        {/* Le « + » Suivre est un frère du bouton Boutique : jamais un bouton dans un bouton (web). */}
+        <View style={{ marginBottom: space.sm }}>
+          <PressableScale accessibilityLabel={`Boutique ${shop.name}`} onPress={() => router.push({ pathname: '/boutique/[id]', params: { id: shop.id } })} scaleTo={pressScale.icon}>
+            <ShopAvatar shop={shop} size={48} ring />
+          </PressableScale>
           <FollowBadge shopId={shop.id} />
-        </PressableScale>
+        </View>
         <RailButton
           icon={Heart}
           label="J’aime"

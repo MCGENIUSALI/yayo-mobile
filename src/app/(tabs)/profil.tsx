@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bike, Bookmark, Gift, Heart, Languages, LifeBuoy, LogOut, MapPin, RotateCcw, Store, Trash2, UserRound, Wallet } from 'lucide-react-native';
+import { Bike, Bookmark, Gift, Heart, Languages, LifeBuoy, LogOut, MapPin, RotateCcw, ShieldCheck, Store, Trash2, UserRound, Wallet } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { currentAccount, displayTarget, initialsOf } from '@/domain/auth';
 import { activeCourierSpace, activeSellerSpace, buyerAddresses, canUseCourierMode, canUseSellerMode, confirmedOrders, type AppState } from '@/domain/state';
@@ -124,6 +124,12 @@ function ProfileScreen() {
             onPress={() => toast('La liste de tes favoris arrive dans une prochaine version.')}
           />
         </MenuGroup>
+
+        {isServerMode() && account?.roles.includes('admin') ? (
+          <MenuGroup title="YA YO">
+            <MenuRow icon={ShieldCheck} title="Console YA YO" subtitle="Valider boutiques, livreurs et images Premium" onPress={() => router.push('/admin')} />
+          </MenuGroup>
+        ) : null}
 
         <MenuGroup title="Gagner avec YA YO">
           {gainsOpen ? <MenuRow icon={Gift} title="Mes gains" subtitle="Partage ton lien, gagne sur les achats livrés" onPress={() => router.push('/compte/gains')} /> : null}

@@ -625,4 +625,30 @@ select pg_temp.ok((select premium_until::date from public.shops) = (now() + inte
 update public.shops set premium_until = null;
 update public.app_settings set value = 'false' where key = 'premium_enabled';
 
+-- ── Console YA YO (20261208000000) ──
+update public.shops set status = 'pending';
+select id as shopid from public.shops \gset
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.expect($$select public.admin_review_queue()$$, 'FORBIDDEN');
+select pg_temp.expect(format($$select public.admin_decide_shop('%s', 'approved')$$, :'shopid'), 'FORBIDDEN');
+select pg_temp.act(:A);
+select pg_temp.ok(jsonb_array_length(public.admin_review_queue() -> 'shops') = 1, 'la boutique en attente est dans la file');
+select pg_temp.ok((public.admin_review_queue() -> 'shops' -> 0 ->> 'name') = 'JBL Store Kin', 'nom de la boutique');
+select pg_temp.expect(format($$select public.admin_decide_shop('%s', 'pending')$$, :'shopid'), 'BAD_STATUS');
+select public.admin_decide_shop(:'shopid', 'rejected', 'Photo floue');
+reset role;
+select pg_temp.ok((select status from public.shops) = 'rejected', 'boutique refusée');
+set role authenticated;
+select pg_temp.act(:A);
+select pg_temp.ok(jsonb_array_length(public.admin_review_queue() -> 'shops') = 0, 'plus dans la file');
+select public.admin_decide_shop(:'shopid', 'approved');
+reset role;
+select pg_temp.ok((select status from public.shops) = 'approved', 'boutique validée');
+select pg_temp.ok((select reviewed_at from public.shop_kyc) is not null or not exists (select 1 from public.shop_kyc), 'pièces marquées relues');
+set role authenticated;
+select pg_temp.act(:A);
+select pg_temp.expect(format($$select public.admin_decide_courier('%s', 'approved')$$, '00000000-0000-0000-0000-00000000dead'), 'NOT_FOUND');
+reset role;
+
 select 'tous les tests passent' as resultat;
