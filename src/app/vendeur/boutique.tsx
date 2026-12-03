@@ -12,7 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TEMPLATES } from '@/domain/shopTemplates';
 import { hideLook, premiumOpen, useLookDraft, type LookDraft } from '@/store/serverLook';
 import { useServerRules } from '@/store/serverRules';
-import { useSeller } from '@/store/useSeller';
+import { useSeller, useSellerActions } from '@/store/useSeller';
 import { useSwitchMode } from '@/store/useSwitchMode';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -48,7 +48,8 @@ export default function MyShop() {
   const toast = useToast();
   const switchTo = useSwitchMode();
   const [payout, setPayout] = useState<string | null>(null);
-  const [hours, setHours] = useState(false);
+  const [hours, setHours] = useState<string | null>(null);
+  const actions = useSellerActions();
   const rules = useServerRules();
   const affiliation = isServerMode() && affiliationOpen(rules);
   const publicShop = shop && shop.status === 'verified' ? shops[shop.shopId] : undefined;
@@ -137,7 +138,7 @@ export default function MyShop() {
         <MenuGroup title="Boutique">
           <MenuRow icon={Store} title="Informations et logo" subtitle="Nom, catégorie, logo" onPress={() => router.push({ pathname: '/vendeur/creer', params: { edition: '1' } })} />
           <MenuRow icon={MapPin} title="Adresse de collecte" subtitle={p.pickupAddress} onPress={() => router.push({ pathname: '/vendeur/creer', params: { edition: '1' } })} />
-          <MenuRow icon={Clock} title="Horaires de préparation" subtitle={p.hours} onPress={() => setHours(true)} />
+          <MenuRow icon={Clock} title="Horaires de préparation" subtitle={p.hours} onPress={() => setHours(shop?.profile.hours ?? '')} />
         </MenuGroup>
 
         {showPremium ? (
@@ -211,10 +212,32 @@ export default function MyShop() {
         ) : null}
       </Sheet>
 
-      <Sheet visible={hours} onClose={() => setHours(false)} title="Horaires de préparation">
+      <Sheet
+        visible={hours !== null}
+        onClose={() => setHours(null)}
+        title="Horaires de préparation"
+        footer={
+          <Button
+            label="Enregistrer"
+            haptic="medium"
+            disabled={!shop || (hours ?? '').trim().length < 3}
+            onPress={async () => {
+              if (!shop) return;
+              const r = await actions.saveProfile({ ...shop.profile, hours: (hours ?? '').trim() });
+              if (r.ok) {
+                haptic('success');
+                setHours(null);
+                toast('Horaires mis à jour.', 'success');
+              } else toast(r.message, 'danger');
+            }}
+            fill
+          />
+        }
+      >
         <Text variant="bodyM" color={color.text.secondary}>
-          {p.hours}. Les livreurs passent collecter pendant ces horaires. La modification des horaires arrive avec le serveur YA YO.
+          Les livreurs passent collecter pendant ces horaires.
         </Text>
+        <TextField label="Horaires" value={hours ?? ''} onChangeText={setHours} placeholder="Lun–Sam, 8h–18h" maxLength={80} />
       </Sheet>
     </View>
   );

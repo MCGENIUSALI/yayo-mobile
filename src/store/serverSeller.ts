@@ -28,7 +28,7 @@ const NETWORK = fail('NETWORK', 'Pas de connexion au serveur YA YO. Vérifie ton
 const SERVER = fail('SERVER', 'Le serveur YA YO n’a pas pu enregistrer. Réessaie dans un instant.');
 const DEMO_PHOTO = fail('DEMO_PHOTO', 'Choisis une photo depuis ton téléphone (appareil photo ou galerie).');
 
-/** Opening hours are not stored on the server yet: the V1 default is shown. */
+/** Horaires affichés tant que le vendeur n'en a pas saisi. */
 export const DEFAULT_HOURS = 'Lun–Sam, 8h–18h';
 
 const DB_STATUS: Record<ProductStatus, 'active' | 'archived' | 'draft'> = { online: 'active', offline: 'archived', draft: 'draft' };
@@ -51,6 +51,7 @@ export interface SellerShopRow {
   avatar_path: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'suspended';
   payout_phone: string | null;
+  pickup_hours?: string | null;
 }
 
 export interface SellerKycRow {
@@ -120,7 +121,7 @@ export function toSellerSpace(
       commune: row.commune,
       pickupAddress: row.pickup_address ?? '',
       logo: row.avatar_path ? files.publicUrl(row.avatar_path) : undefined,
-      hours: DEFAULT_HOURS,
+      hours: row.pickup_hours?.trim() || DEFAULT_HOURS,
     },
     kyc: kyc
       ? {
@@ -191,7 +192,7 @@ const PRODUCT_COLUMNS = 'id, name, description, price, compare_at, stock, status
 /** The seller space of the account, or null if V1 was never saved. */
 export async function loadSellerSpace(accountId: string, c?: SupabaseClient | null): Promise<SellerSpace | null> {
   const db = client(c);
-  const shop = await db.from('shops').select('id, name, category, commune, pickup_address, avatar_path, status, payout_phone').eq('owner_id', accountId).maybeSingle();
+  const shop = await db.from('shops').select('id, name, category, commune, pickup_address, avatar_path, status, payout_phone, pickup_hours').eq('owner_id', accountId).maybeSingle();
   if (shop.error) throw shop.error;
   if (!shop.data) return null;
   const row = shop.data as SellerShopRow;
@@ -244,6 +245,7 @@ export async function saveShopProfile(accountId: string, profile: ShopProfile, c
       category: profile.category,
       commune: profile.commune,
       pickup_address: profile.pickupAddress.trim(),
+      pickup_hours: profile.hours.trim().slice(0, 80) || null,
       avatar_path,
     };
     if (existing.data) {
