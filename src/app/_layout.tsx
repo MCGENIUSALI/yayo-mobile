@@ -89,6 +89,7 @@ function RootStack() {
         <Stack.Screen name="fil" options={{ animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
         <Stack.Screen name="aide/index" />
         <Stack.Screen name="enregistrements" />
+        <Stack.Screen name="favoris" />
         <Stack.Screen name="compte/supprime" options={{ gestureEnabled: false, animation: 'fade' }} />
         {/* Liens publics (produit partagé, lien de parrainage) : ouverts aussi aux invités. */}
         <Stack.Screen name="p/[code]" />

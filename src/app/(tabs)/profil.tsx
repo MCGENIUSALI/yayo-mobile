@@ -121,7 +121,7 @@ function ProfileScreen() {
             icon={Heart}
             title="Favoris"
             value={favorites ? String(favorites) : undefined}
-            onPress={() => toast('La liste de tes favoris arrive dans une prochaine version.')}
+            onPress={() => router.push('/favoris')}
           />
         </MenuGroup>
 
