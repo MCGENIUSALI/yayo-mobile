@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { BadgeCheck, CalendarDays, Copy, MessageCircle, ShieldCheck, Undo2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
@@ -82,12 +82,15 @@ export default function MyGains() {
             Gains disponibles
           </Text>
           <Text variant="h2" color={color.text.inverse}>
-            {formatFC(sum?.available ?? 0)}
+            {formatFC(sum?.balance ?? 0)}
           </Text>
           <Text variant="bodyS" color={color.text.inverse}>
-            Versés quand les commandes sont livrées
+            Versés quand les commandes sont livrées. Utilise-les pour acheter sur YA YO, ou retire-les.
           </Text>
-          <Button label="Retirer vers Mobile Money" variant="accent" size="M" style={styles.heroBtn} onPress={() => toast('Le retrait des gains arrive bientôt, avec celui des vendeurs.')} />
+          <View style={styles.two}>
+            <Button label="Acheter avec mes gains" variant="accent" size="M" style={styles.heroBtn} disabled={(sum?.balance ?? 0) <= 0} onPress={() => router.push('/')} />
+            <Button label="Retirer" variant="outline" size="M" style={styles.heroBtn} onPress={() => toast('Le retrait des gains arrive bientôt, avec celui des vendeurs.')} />
+          </View>
         </Card>
         <View style={styles.two}>
           <View style={{ flex: 1 }}>
@@ -125,6 +128,7 @@ export default function MyGains() {
           <SummaryRow label="Ta commission" value={`${rate} % des articles en général`} />
           <SummaryRow label="Durée du lien" value={`${days} jours après le clic`} />
           <SummaryRow label="Versement" value="Après la livraison" />
+          {sum && sum.available > sum.balance ? <SummaryRow label="Déjà utilisés pour acheter" value={formatFC(sum.available - sum.balance)} /> : null}
           <Divider />
           <SummaryRow label="Commandes via ton lien" value={String(sum?.orders ?? 0)} type="total" />
         </Card>

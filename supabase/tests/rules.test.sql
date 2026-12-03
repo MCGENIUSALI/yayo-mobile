@@ -466,7 +466,49 @@ select pg_temp.ok((public.my_affiliate_summary() -> 'recent' -> 0 ->> 'state') =
 select pg_temp.act(:S);
 update public.shops set affiliate_rate = null where owner_id = auth.uid();
 reset role;
+-- ── Payer avec ses gains d'affiliation (20261207010000) ──
+reset role;
+update public.products set stock = 50;
+insert into public.addresses (user_id, label, street, commune, phone, is_default) values (:X, 'Maison', '3 av. Lumumba', 'Gombe', '+243810000002', true);
+select pg_temp.ok((select affiliate_balance(:X)) = :afee, 'solde = gains disponibles');
+-- Solde plus petit que le panier : une partie en gains, le reste en Mobile Money.
+set role authenticated;
+select pg_temp.act(:X);
+select pg_temp.ok(public.my_credit_balance() = :afee, 'solde visible');
+select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses where user_id = auth.uid()), 'asap', 'cash', null, null, null, null, true)$$, (select id from public.product_variants where color = 'Bleu')), 'CREDIT_CASH');
+select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses where user_id = auth.uid()), 'asap', 'credit')$$, (select id from public.product_variants where color = 'Bleu')), 'CREDIT_SHORT');
+select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses where user_id = auth.uid()), 'asap', 'mobile_money', null, null, null, null, true)$$, (select id from public.product_variants where color = 'Bleu')), 'UNKNOWN_OPERATOR');
+select public.place_checkout(format('[{"variant_id":"%s","qty":1}]', (select id from public.product_variants where color = 'Bleu'))::jsonb, (select id from public.addresses where user_id = auth.uid()), 'asap', 'mobile_money', '0812345678', null, null, null, true) as ckp \gset
+select pg_temp.ok(public.my_credit_balance() = 0, 'gains réservés dès la commande');
+reset role;
+select pg_temp.ok((select credit_used from public.checkouts where id = :'ckp') = :afee and (select method from public.checkouts where id = :'ckp') = 'mobile_money', 'partiel : Mobile Money pour le reste');
+select pg_temp.ok((select sum(credit_used) from public.orders where checkout_id = :'ckp') = :afee, 'part des gains répartie sur les commandes');
+-- Le paiement du reste échoue et le délai passe : les gains sont rendus.
+select public.payment_result(:'ckp', 1, 'declined');
+update public.checkouts set hold_until = now() - interval '1 minute' where id = :'ckp';
+select public.expire_payments();
+select pg_temp.ok((select affiliate_balance(:X)) = :afee, 'gains rendus après l’échec');
+select public.expire_payments();
+select pg_temp.ok((select affiliate_balance(:X)) = :afee, 'rendus une seule fois');
+-- Solde qui couvre tout : paiement tout de suite, sans Mobile Money, puis remboursement.
+update public.orders set affiliate_fee = 900000 where checkout_id = :'ckd';
+set role authenticated;
+select pg_temp.act(:X);
+select public.place_checkout(format('[{"variant_id":"%s","qty":1}]', (select id from public.product_variants where color = 'Bleu'))::jsonb, (select id from public.addresses where user_id = auth.uid()), 'asap', 'credit') as ckc \gset
+reset role;
+select pg_temp.ok((select method from public.checkouts where id = :'ckc') = 'credit' and (select status from public.checkouts where id = :'ckc') = 'succeeded', 'tout en gains : payé');
+select pg_temp.ok((select bool_and(payment = 'held_in_escrow' and method = 'credit') from public.orders where checkout_id = :'ckc'), 'commande en séquestre');
+select pg_temp.ok((select affiliate_balance(:X)) = 900000 - (select amount from public.checkouts where id = :'ckc'), 'gains dépensés');
+update public.orders set payment = 'refunded' where checkout_id = :'ckc';
+select pg_temp.ok((select affiliate_balance(:X)) = 900000, 'remboursement : gains rendus');
+update public.orders set payment = 'refunded' where checkout_id = :'ckc';
+select pg_temp.ok((select affiliate_balance(:X)) = 900000, 'rendus une seule fois');
 update public.app_settings set value = 'false' where key = 'affiliation_enabled';
+set role authenticated;
+select pg_temp.act(:X);
+select pg_temp.ok(public.my_credit_balance() = 0, 'fermé : solde non utilisable');
+select pg_temp.expect(format($$select public.place_checkout('[{"variant_id":"%s","qty":1}]', (select id from public.addresses where user_id = auth.uid()), 'asap', 'credit')$$, (select id from public.product_variants where color = 'Bleu')), 'CREDIT_CLOSED');
+reset role;
 
 -- ── Apparence Premium (20261204000000) ──
 set role authenticated;

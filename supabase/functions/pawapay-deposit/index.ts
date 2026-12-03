@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
   if (typeof premiumPaymentId === 'string' && UUID.test(premiumPaymentId)) return premium(db, who.user.id, premiumPaymentId);
   if (typeof checkoutId !== 'string' || !UUID.test(checkoutId)) return json({ code: 'BAD_REQUEST', message: 'Paiement introuvable.' }, 400);
 
-  const { data: ck } = await db.from('checkouts').select('id, buyer_id, amount, method, operator, msisdn, status, attempt, expires_at').eq('id', checkoutId).maybeSingle();
+  const { data: ck } = await db.from('checkouts').select('id, buyer_id, amount, credit_used, method, operator, msisdn, status, attempt, expires_at').eq('id', checkoutId).maybeSingle();
   if (!ck || ck.buyer_id !== who.user.id) return json({ code: 'NOT_FOUND', message: 'Paiement introuvable.' }, 404);
   if (ck.method !== 'mobile_money' || ck.status !== 'pending') return json({ code: 'NOT_PENDING', message: 'Ce paiement n’attend pas de demande Mobile Money.' }, 409);
   if (ck.expires_at && new Date(ck.expires_at) < new Date()) return json({ code: 'EXPIRED', message: 'La demande a expiré. Réessaie.' }, 409);
@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
   if (!row) {
     const ins = await db
       .from('pawapay_deposits')
-      .insert({ deposit_id: crypto.randomUUID(), checkout_id: ck.id, attempt: ck.attempt, provider, phone, amount: ck.amount, currency: 'CDF' })
+      .insert({ deposit_id: crypto.randomUUID(), checkout_id: ck.id, attempt: ck.attempt, provider, phone, amount: ck.amount - (ck.credit_used ?? 0), currency: 'CDF' })
       .select('*')
       .single();
     if (ins.error) {

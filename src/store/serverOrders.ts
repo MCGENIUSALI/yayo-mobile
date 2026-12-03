@@ -133,12 +133,15 @@ export interface CheckoutRequest {
   momoOpen?: boolean;
   /** C2b : devis de livraison à la distance, un par vendeur ; la base les relit. */
   quoteIds?: string[];
+  /** Gains d'affiliation utilisés d'abord (le solde est relu par la base). */
+  useCredit?: boolean;
 }
 
-export type CheckoutWrite = { ok: true; checkoutId: string } | OrdersFailure;
+/** paidByCredit : le solde a tout couvert, aucune demande Mobile Money à envoyer. */
+export type CheckoutWrite = { ok: true; checkoutId: string; paidByCredit: boolean; creditUsed: number } | OrdersFailure;
 
 export async function placeCheckout(req: CheckoutRequest, c?: SupabaseClient | null): Promise<CheckoutWrite> {
-  if (req.method !== 'cash' && !(req.method === 'mobile_money' && req.momoOpen)) return PAYMENT_CLOSED;
+  if (req.method !== 'cash' && req.method !== 'credit' && !(req.method === 'mobile_money' && req.momoOpen)) return PAYMENT_CLOSED;
   if (req.cart.length === 0) return fail('EMPTY_CART', 'Ton panier est vide.');
   const db = client(c);
   try {
@@ -158,13 +161,18 @@ export async function placeCheckout(req: CheckoutRequest, c?: SupabaseClient | n
       p_address: req.addressId,
       p_slot: req.slotId,
       p_method: req.method,
-      p_msisdn: req.method === 'mobile_money' ? (req.msisdn ?? null) : null,
+      p_msisdn: req.method === 'mobile_money' ? (req.msisdn || null) : null,
       p_promo: req.promoCode ?? null,
       p_note: req.note.trim() || null,
       p_quotes: req.quoteIds?.length ? req.quoteIds : null,
+      p_use_credit: req.useCredit === true || req.method === 'credit',
     });
     if (error) return rpcFailure(error);
-    return { ok: true, checkoutId: data as string };
+    const checkoutId = data as string;
+    // La base a décidé de la part des gains : on la relit pour savoir si Mobile Money reste à demander.
+    const { data: ck } = await db.from('checkouts').select('method, credit_used').eq('id', checkoutId).maybeSingle();
+    const row = ck as { method?: string; credit_used?: number } | null;
+    return { ok: true, checkoutId, paidByCredit: row?.method === 'credit', creditUsed: row?.credit_used ?? 0 };
   } catch {
     return NETWORK;
   }

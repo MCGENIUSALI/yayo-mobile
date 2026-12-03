@@ -6,7 +6,8 @@
 
 export type FC = number; // Congolese francs, always integers.
 
-export type PaymentMethod = 'mobile_money' | 'cash' | 'card';
+/** « credit » : commande réglée avec les gains d'affiliation (US-34). */
+export type PaymentMethod = 'mobile_money' | 'cash' | 'card' | 'credit';
 export type MobileMoneyOperator = 'M-Pesa' | 'Orange Money' | 'Airtel Money';
 
 /** Escrow payment lifecycle (§7.5.4) + dispute (§7.5.6). */

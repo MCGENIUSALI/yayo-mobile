@@ -67,6 +67,9 @@ describe('serverOrders mapping', () => {
   });
 });
 
+const variantsRow = { select: () => ({ in: async () => ({ data: [{ id: 'v1', product_id: 'p1', color: 'Rouge' }], error: null }) }) };
+const ckRow = (method: string, credit: number) => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { method, credit_used: credit }, error: null }) }) }) });
+
 describe('placeCheckout', () => {
   const req = { cart: [{ productId: 'p1', color: 'Rouge', qty: 2 }], addressId: 'a1', slotId: 'asap', method: 'cash' as const, note: '' };
 
@@ -79,10 +82,10 @@ describe('placeCheckout', () => {
   it('sends variant ids and quantities, the base prices everything', async () => {
     const rpc = jest.fn(async (_fn: string, _args: unknown) => ({ data: 'ck1', error: null }));
     const db = {
-      from: () => ({ select: () => ({ in: async () => ({ data: [{ id: 'v1', product_id: 'p1', color: 'Rouge' }], error: null }) }) }),
+      from: (t: string) => (t === 'checkouts' ? ckRow('cash', 0) : variantsRow),
       rpc,
     } as never;
-    expect(await placeCheckout(req, db)).toEqual({ ok: true, checkoutId: 'ck1' });
+    expect(await placeCheckout(req, db)).toEqual({ ok: true, checkoutId: 'ck1', paidByCredit: false, creditUsed: 0 });
     expect(rpc).toHaveBeenCalledWith('place_checkout', {
       p_lines: [{ variant_id: 'v1', qty: 2 }],
       p_address: 'a1',
@@ -92,17 +95,29 @@ describe('placeCheckout', () => {
       p_promo: null,
       p_note: null,
       p_quotes: null,
+      p_use_credit: false,
     });
   });
 
   it('mobile money, once opened, sends the number; the base re-checks everything', async () => {
     const rpc = jest.fn(async (_fn: string, _args: unknown) => ({ data: 'ck2', error: null }));
     const db = {
-      from: () => ({ select: () => ({ in: async () => ({ data: [{ id: 'v1', product_id: 'p1', color: 'Rouge' }], error: null }) }) }),
+      from: (t: string) => (t === 'checkouts' ? ckRow('cash', 0) : variantsRow),
       rpc,
     } as never;
-    expect(await placeCheckout({ ...req, method: 'mobile_money', msisdn: '812345678', momoOpen: true }, db)).toEqual({ ok: true, checkoutId: 'ck2' });
+    expect(await placeCheckout({ ...req, method: 'mobile_money', msisdn: '812345678', momoOpen: true }, db)).toEqual({ ok: true, checkoutId: 'ck2', paidByCredit: false, creditUsed: 0 });
     expect(rpc).toHaveBeenCalledWith('place_checkout', expect.objectContaining({ p_method: 'mobile_money', p_msisdn: '812345678' }));
+  });
+
+  it('gains: the base decides the share, the app learns whether Mobile Money is still needed', async () => {
+    const rpc = jest.fn(async (_fn: string, _args: unknown) => ({ data: 'ck3', error: null }));
+    const mk = (method: string, credit: number) => ({ from: (t: string) => (t === 'checkouts' ? ckRow(method, credit) : variantsRow), rpc }) as never;
+    // Tout en gains : méthode « credit », pas de numéro, même si Mobile Money est fermé.
+    expect(await placeCheckout({ ...req, method: 'credit' }, mk('credit', 5000))).toEqual({ ok: true, checkoutId: 'ck3', paidByCredit: true, creditUsed: 5000 });
+    expect(rpc).toHaveBeenLastCalledWith('place_checkout', expect.objectContaining({ p_method: 'credit', p_msisdn: null, p_use_credit: true }));
+    // Une partie en gains, le reste en Mobile Money.
+    expect(await placeCheckout({ ...req, method: 'mobile_money', msisdn: '812345678', momoOpen: true, useCredit: true }, mk('mobile_money', 2000))).toEqual({ ok: true, checkoutId: 'ck3', paidByCredit: false, creditUsed: 2000 });
+    expect(rpc).toHaveBeenLastCalledWith('place_checkout', expect.objectContaining({ p_method: 'mobile_money', p_msisdn: '812345678', p_use_credit: true }));
   });
 
   it('card stays closed even when mobile money is open', async () => {

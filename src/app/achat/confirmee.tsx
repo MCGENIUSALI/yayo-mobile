@@ -86,7 +86,7 @@ export default function OrderConfirmed() {
         </Animated.View>
         <Animated.View entering={e[3]} style={styles.stretch}>
           <Card gap={space.sm}>
-            <SummaryRow label={`Payé via ${ck.operator ?? (ck.method === 'card' ? 'carte bancaire' : 'Mobile Money')}`} value={formatFC(ck.amount)} />
+            <SummaryRow label={ck.method === 'credit' ? 'Payé avec mes gains' : `Payé via ${ck.operator ?? (ck.method === 'card' ? 'carte bancaire' : 'Mobile Money')}`} value={formatFC(ck.amount)} />
             <SummaryRow label="Livraison estimée" value={slot} />
             <SummaryRow label="Codes de réception" value="Dans le suivi" />
           </Card>

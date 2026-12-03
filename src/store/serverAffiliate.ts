@@ -88,12 +88,20 @@ export const myRefCode = (c?: SupabaseClient | null) => rpc<string>(c, 'my_ref_c
 
 export type GainState = 'available' | 'pending' | 'cancelled';
 export interface AffiliateSummary {
+  /** Solde utilisable pour acheter : gains disponibles moins ceux déjà dépensés. */
+  balance: number;
   available: number;
   pending: number;
   month: number;
   orders: number;
   recent: { number: string; shop: string; fee: number; rate: number; base: number; state: GainState; at: string }[];
 }
+/** Solde des gains utilisable au paiement (0 si l'affiliation est fermée). */
+export async function loadCreditBalance(c?: SupabaseClient | null): Promise<number> {
+  const r = await rpc<number>(c, 'my_credit_balance');
+  return r.ok && typeof r.value === 'number' ? r.value : 0;
+}
+
 export const loadAffiliateSummary = (c?: SupabaseClient | null) => rpc<AffiliateSummary>(c, 'my_affiliate_summary');
 
 /* ---------- Boutique : taux d'affiliation ---------- */

@@ -10,7 +10,7 @@ import type { PaymentMethod } from '@/domain/types';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { PAYMENT_CLOSED, placeCheckout } from '@/store/serverOrders';
-import { affiliationOpen, attachReferral, lastClick, parseRefCode, refCodeValid } from '@/store/serverAffiliate';
+import { affiliationOpen, attachReferral, lastClick, loadCreditBalance, parseRefCode, refCodeValid } from '@/store/serverAffiliate';
 import { distanceOpen, keptQuotes } from '@/store/serverDelivery';
 import { momoOpen, requestDeposit } from '@/store/serverPayments';
 import { useServerRules } from '@/store/serverRules';
@@ -21,6 +21,7 @@ import { Alert, useToast } from '@/ui/Feedback';
 import { CheckoutSteps, Section, SelectCard, TextField } from '@/ui/Form';
 import { BottomBar, Card, Content, Divider, Screen } from '@/ui/Layout';
 import { haptic } from '@/ui/Pressable';
+import { SwitchRow } from '@/ui/Seller';
 import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
@@ -53,6 +54,14 @@ export default function PaymentStep() {
   const referral = isServerMode() && affiliationOpen(rules);
   const [refCode, setRefCode] = useState('');
   const [refError, setRefError] = useState<string | undefined>();
+  // Gains d'affiliation : utilisés d'abord (D20b) ; si le solde couvre tout, plus de Mobile Money.
+  const [balance, setBalance] = useState(0);
+  const [useGains, setUseGains] = useState(true);
+  const gainsOn = referral && useGains && balance > 0;
+  const gains = gainsOn ? Math.min(balance, total) : 0;
+  const rest = total - gains;
+  const allGains = gainsOn && gains >= total && total > 0;
+  const payMethod: PaymentMethod = allGains ? 'credit' : draft.method;
   // Un ancien brouillon « cash » (version précédente de l'app) repasse sur Mobile Money.
   useEffect(() => {
     if (draft.method === 'cash') dispatch({ type: 'draft/update', patch: { method: 'mobile_money' } });
@@ -65,11 +74,22 @@ export default function PaymentStep() {
     }, []),
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!referral) return;
+      let live = true;
+      void loadCreditBalance().then((b) => live && setBalance(b));
+      return () => {
+        live = false;
+      };
+    }, [referral]),
+  );
+
   const active = state.activeCheckoutId ? state.checkouts[state.activeCheckoutId] : undefined;
   const digits = draft.msisdn.replace(/\D/g, '');
   const operator = detectOperator(digits);
   const localError =
-    draft.method !== 'mobile_money' || !touched
+    payMethod !== 'mobile_money' || !touched
       ? undefined
       : digits.length !== 9
         ? 'Saisis un numéro à 9 chiffres.'
@@ -113,7 +133,7 @@ export default function PaymentStep() {
 
   const pay = () => {
     setTouched(true);
-    if (draft.method === 'mobile_money' && (digits.length !== 9 || !operator)) {
+    if (payMethod === 'mobile_money' && (digits.length !== 9 || !operator)) {
       haptic('warning');
       return;
     }
@@ -128,7 +148,7 @@ export default function PaymentStep() {
   // Server mode: the base re-checks stock, prices, promo and fees, then creates the orders.
   const payOnServer = async () => {
     if (serverBusy) return;
-    const allowed = draft.method === 'mobile_money' && momoAllowed;
+    const allowed = payMethod === 'credit' || (payMethod === 'mobile_money' && momoAllowed);
     if (byDistance && !quotes) {
       haptic('warning');
       toast('Le prix de la livraison a expiré. Recalcule-le avant de payer.', 'danger');
@@ -155,7 +175,8 @@ export default function PaymentStep() {
       cart: state.cart,
       addressId: draft.addressId,
       slotId: draft.slotId,
-      method: draft.method,
+      method: payMethod,
+      useCredit: gainsOn,
       promoCode: state.promoCode,
       note: draft.note,
       msisdn: digits,
@@ -175,7 +196,7 @@ export default function PaymentStep() {
       const click = code ? null : await lastClick();
       await attachReferral(r.checkoutId, { code: code ?? undefined, clickId: click?.id }).catch(() => undefined);
     }
-    if (draft.method === 'mobile_money') {
+    if (!r.paidByCredit && draft.method === 'mobile_money') {
       // La commande est créée et gardée ; la demande part vers le téléphone (C4).
       const d = await requestDeposit(r.checkoutId);
       if (!d.ok) toast(d.message, 'danger');
@@ -200,26 +221,48 @@ export default function PaymentStep() {
       <TopAppBar title="Paiement" />
       <Content gap={space.xl}>
         <CheckoutSteps step={2} label="Moyen de paiement" />
-        <Section title="Comment veux-tu payer ?">
-          <View style={{ gap: space.md }} accessibilityRole="radiogroup">
-            {methods.map((m) => (
-              <SelectCard
-                key={m.id}
-                icon={m.icon}
-                title={m.title}
-                lines={[{ text: m.subtitle }]}
-                selected={draft.method === m.id}
-                onPress={() => dispatch({ type: 'draft/update', patch: { method: m.id } })}
-              />
-            ))}
-          </View>
-        </Section>
+        {referral && balance > 0 ? (
+          <Card gap={space.sm}>
+            <SwitchRow
+              title="Payer avec mes gains"
+              subtitle={`${formatFC(balance)} disponibles${gainsOn ? ` · ${formatFC(gains)} utilisés` : ''}`}
+              value={useGains}
+              onChange={setUseGains}
+            />
+            {allGains ? (
+              <Text variant="bodyS" color={color.text.secondary}>
+                Tes gains couvrent toute la commande : rien d’autre à payer.
+              </Text>
+            ) : gainsOn ? (
+              <Text variant="bodyS" color={color.text.secondary}>
+                Il restera {formatFC(rest)} à payer par Mobile Money.
+              </Text>
+            ) : null}
+          </Card>
+        ) : null}
 
-        {isServerMode() && !momoAllowed ? (
+        {allGains ? null : (
+          <Section title="Comment veux-tu payer ?">
+            <View style={{ gap: space.md }} accessibilityRole="radiogroup">
+              {methods.map((m) => (
+                <SelectCard
+                  key={m.id}
+                  icon={m.icon}
+                  title={m.title}
+                  lines={[{ text: m.subtitle }]}
+                  selected={draft.method === m.id}
+                  onPress={() => dispatch({ type: 'draft/update', patch: { method: m.id } })}
+                />
+              ))}
+            </View>
+          </Section>
+        )}
+
+        {isServerMode() && !momoAllowed && !allGains ? (
           <Alert tone="info" title="Paiement en ligne bientôt ouvert" body="Mobile Money et carte arrivent bientôt : tu pourras alors finaliser ta commande." />
         ) : null}
 
-        {draft.method === 'mobile_money' ? (
+        {payMethod === 'mobile_money' ? (
           <TextField
             label="Numéro Mobile Money"
             prefix="phone-cd"
@@ -258,16 +301,18 @@ export default function PaymentStep() {
             <SummaryRow label={`Code promo ${summary.promo.code}`} value={formatFC(-summary.discount)} type="discount" />
           ) : null}
           <Divider />
-          <SummaryRow label="Total" value={formatFC(total)} type="total" />
+          <SummaryRow label="Total" value={formatFC(total)} type={gains > 0 ? 'default' : 'total'} />
+          {gains > 0 ? <SummaryRow label="Mes gains utilisés" value={formatFC(-gains)} type="discount" /> : null}
+          {gains > 0 ? <SummaryRow label="Reste à payer" value={formatFC(rest)} type="total" /> : null}
           <Text variant="caption" color={color.text.secondary} align="right">
-            {formatUSD(total)} · taux indicatif
+            {formatUSD(rest)} · taux indicatif
           </Text>
         </Card>
         <EscrowBanner variant="detailed" />
       </Content>
       <BottomBar>
         <Button
-          label={`Payer ${formatFC(total)}`}
+          label={allGains ? 'Payer avec mes gains' : `Payer ${formatFC(rest)}`}
           leadingIcon={Lock}
           loading={submitting}
           onPress={pay}
