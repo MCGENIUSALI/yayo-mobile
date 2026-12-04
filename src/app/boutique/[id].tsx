@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, Plus, Share2, ShieldCheck, Store, Truck } from 'lucide-react-native';
+import { ArrowLeft, Check, Plus, Share2, ShieldCheck, Store, Truck } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { resolveTheme } from '@/domain/shopTemplates';
+import { siteTheme, siteUrl, type SiteSettings } from '@/domain/minisite';
 import { products, shops } from '@/domain/catalog';
 import { statusAt } from '@/domain/content';
 import { formatDay } from '@/domain/format';
@@ -23,6 +24,8 @@ import { Screen } from '@/ui/Layout';
 import { PressableScale } from '@/ui/Pressable';
 import { ShopBanner } from '@/ui/ShopLook';
 import { ShopTemplateView } from '@/ui/ShopTemplate';
+import { MiniSiteView } from '@/ui/MiniSite';
+import { QuickBuySheet } from '@/ui/QuickBuySheet';
 import { useTemplateFonts } from '@/ui/templateFonts';
 import { useFollow, ShopAvatar } from '@/ui/Social';
 import { Badge } from '@/ui/Status';
@@ -97,6 +100,10 @@ function ShopPage({ shop }: { shop: Shop }) {
       : collection
         ? items.filter((p) => collection.productIds.includes(p.id))
         : filterShopTab(items, tab);
+
+  if (look?.site) {
+    return <MiniSitePage shop={shop} look={look} site={look.site} items={items} collections={collections} following={following} onFollow={toggle} />;
+  }
 
   if (look?.template) {
     return (
@@ -299,6 +306,102 @@ function TemplatePage({
     </Screen>
   );
 }
+
+/** B5c · Mini-site Premium (maquettes p. 29 à 40) : la boutique telle que le vendeur l'a réglée dans « Mon site ». */
+function MiniSitePage({
+  shop,
+  look,
+  site,
+  items,
+  collections,
+  following,
+  onFollow,
+}: {
+  shop: Shop;
+  look: ShopLook;
+  site: SiteSettings;
+  items: ReturnType<typeof shopProducts>;
+  collections: { id: string; name: string; productIds: string[] }[];
+  following: boolean;
+  onFollow: () => void;
+}) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { state } = useStore();
+  useTemplateFonts();
+  const t = siteTheme(site);
+  const rating = shopRating(shop);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [folder, setFolder] = useState<string | null>(null);
+  const videos = useMemo(
+    () =>
+      Object.values(state.content.items)
+        .filter((i) => i.shopId === shop.id && i.kind === 'video' && statusAt(i, new Date().toISOString()) === 'published')
+        .slice(0, 8)
+        .map((i) => ({ id: i.id, poster: i.poster ?? i.media[0], caption: i.caption })),
+    [state.content.items, shop.id],
+  );
+  const open = collections.find((c) => c.id === folder);
+  // Un dossier ouvert : ses produits, sous son nom, dans la même mise en page.
+  const shown: SiteSettings = open ? { ...site, blocks: [{ id: 'dossier', kind: 'produits', on: true, source: 'selection', heading: open.name, productIds: open.productIds }] } : site;
+  const share = () =>
+    Share.share({ message: `${site.shareTitle || `${site.name || shop.name} sur YA YO`}\n${look.slogan ? `${look.slogan}\n` : ''}${siteUrl(shop.id)}` }).catch(() => undefined);
+  const chrome = t.bg.dark ? '#1F1F1F' : '#F2F2F2';
+  return (
+    <Screen background={t.bg.bg}>
+      <StatusBar style={t.bg.dark ? 'light' : 'dark'} />
+      <View style={[miniStyles.bar, { paddingTop: insets.top + space.xs }]}>
+        <PressableScale
+          onPress={() => (open ? setFolder(null) : router.canGoBack() ? router.back() : router.replace('/'))}
+          accessibilityRole="button"
+          accessibilityLabel={open ? 'Retour à l’accueil de la boutique' : 'Retour'}
+          style={[miniStyles.round, { backgroundColor: chrome }]}
+        >
+          <ArrowLeft size={18} color={t.bg.ink} strokeWidth={2} />
+        </PressableScale>
+        <View style={{ flex: 1 }} />
+        <PressableScale
+          onPress={onFollow}
+          accessibilityRole="button"
+          accessibilityLabel={following ? 'Ne plus suivre' : 'Suivre la boutique'}
+          style={[miniStyles.follow, { backgroundColor: following ? chrome : t.brand, borderRadius: t.pill }]}
+        >
+          <Text variant="labelS" color={following ? t.bg.ink : t.onBrand}>
+            {following ? 'Abonné' : 'Suivre'}
+          </Text>
+        </PressableScale>
+        <PressableScale onPress={share} accessibilityRole="button" accessibilityLabel="Partager la boutique" style={[miniStyles.round, { backgroundColor: chrome }]}>
+          <Share2 size={18} color={t.bg.ink} strokeWidth={2} />
+        </PressableScale>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }} showsVerticalScrollIndicator={false}>
+        <MiniSiteView
+          site={shown}
+          shop={{ name: shop.name, initials: shop.initials, logo: shop.avatar, rating: rating.reviews ? rating.value : undefined, reviews: rating.reviews || undefined, slogan: look.slogan }}
+          heroImage={look.banner}
+          items={items}
+          collections={collections}
+          videos={videos}
+          reviews={look.reviews}
+          about={open ? undefined : { story: look.story?.text, hours: look.hours }}
+          width={width}
+          onProduct={(id) => router.push({ pathname: '/produit/[id]', params: { id } })}
+          onAdd={setAdding}
+          onCollection={setFolder}
+          onHero={(target) => setFolder(target && target !== 'all' && collections.some((c) => c.id === target) ? target : null)}
+          onVideo={(id) => router.push({ pathname: '/fil', params: { post: id } })}
+        />
+      </ScrollView>
+      <QuickBuySheet productId={adding} onClose={() => setAdding(null)} />
+    </Screen>
+  );
+}
+
+const miniStyles = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.xs },
+  round: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  follow: { height: 38, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center' },
+});
 
 function MissingShop() {
   return (

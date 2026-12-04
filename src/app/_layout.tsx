@@ -113,6 +113,17 @@ function RootStack() {
         <Stack.Screen name="vendeur/premium/vedettes" />
         <Stack.Screen name="vendeur/premium/apercu" />
         <Stack.Screen name="vendeur/premium/payer" />
+        <Stack.Screen name="vendeur/premium/site" />
+        <Stack.Screen name="vendeur/premium/depart" />
+        <Stack.Screen name="vendeur/premium/zero" />
+        <Stack.Screen name="vendeur/premium/site-style" />
+        <Stack.Screen name="vendeur/premium/site-accueil" />
+        <Stack.Screen name="vendeur/premium/site-bloc" />
+        <Stack.Screen name="vendeur/premium/site-identite" />
+        <Stack.Screen name="vendeur/premium/site-apropos" />
+        <Stack.Screen name="vendeur/premium/site-partage" />
+        <Stack.Screen name="vendeur/premium/site-apercu" />
+        <Stack.Screen name="vendeur/premium/publie" />
         <Stack.Screen name="compte/gains" />
         <Stack.Screen name="admin/index" />
         <Stack.Screen name="vendeur/contenu/nouveau" />

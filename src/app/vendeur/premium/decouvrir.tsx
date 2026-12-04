@@ -44,7 +44,7 @@ export default function PremiumHighlight() {
   const base = draftToTemplateLook(d);
 
   const go = async () => {
-    if (active) return router.replace('/vendeur/premium/style');
+    if (active) return router.replace('/vendeur/premium/site');
     if (trialUsed) return router.replace('/vendeur/premium/payer');
     setBusy(true);
     const r = await startPremiumTrial();
@@ -55,7 +55,7 @@ export default function PremiumHighlight() {
     }
     haptic('success');
     toast('Ton mois Premium offert commence.', 'success');
-    router.replace('/vendeur/premium/style');
+    router.replace('/vendeur/premium/site');
   };
 
   return (

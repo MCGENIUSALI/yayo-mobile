@@ -147,7 +147,7 @@ export default function MyShop() {
               icon={Sparkles}
               title="Apparence · Premium"
               subtitle={premium ? lookStatus(look.status === 'ready' ? look.mine.look : null) : 'Ta boutique, ton style'}
-              onPress={() => router.push(premium ? '/vendeur/premium/style' : '/vendeur/premium/decouvrir')}
+              onPress={() => router.push(premium ? '/vendeur/premium/site' : '/vendeur/premium/decouvrir')}
             />
             {premium && look.status === 'ready' && look.mine.premiumUntil ? (
               <MenuRow icon={Wallet} title="Renouveler Premium" subtitle={`Actif jusqu’au ${formatDay(look.mine.premiumUntil)}`} onPress={() => router.push('/vendeur/premium/payer')} />

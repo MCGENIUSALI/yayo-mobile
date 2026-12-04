@@ -14,11 +14,11 @@ import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
 const PERKS: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: Sparkles, title: '5 templates épurés', body: 'Lin, Papier, Sable, Galerie, Nuit' },
-  { icon: ImageIcon, title: 'Couverture façon Facebook', body: 'Grande photo recadrable et photo de profil' },
-  { icon: Palette, title: 'Ton style', body: 'Palette, ta couleur, police et forme des boutons' },
-  { icon: Star, title: 'Vedettes et rubriques', body: '3 vedettes, drop à venir, notre histoire, horaires' },
-  { icon: LayoutList, title: 'Ordre des rubriques', body: '« Tous les produits » reste toujours en dernier' },
+  { icon: Sparkles, title: 'Ton mini-site', body: '6 mises en page, ou pars de zéro en 3 étapes' },
+  { icon: ImageIcon, title: 'Grande image et bandeau', body: 'Ta photo en vitrine, ton annonce en couleur' },
+  { icon: Palette, title: 'Ton style', body: 'Ta couleur, la police des titres, les coins, le fond' },
+  { icon: Star, title: 'Les blocs de ton accueil', body: 'Produits, collections, vidéos, avis, à propos' },
+  { icon: LayoutList, title: 'Brouillon, puis « Publier »', body: 'Rien n’est en ligne avant. Retour possible à la version précédente' },
 ];
 
 /** SV19 · Découvrir Premium (US-33). Le prix vient des réglages YA YO ; tant qu'il n'est pas fixé, il est affiché « à fixer ». */
@@ -31,7 +31,7 @@ export default function PremiumOffer() {
   const trialUsed = mine.status === 'ready' && mine.mine.trialUsed === true;
   const [busy, setBusy] = useState(false);
   const tryIt = async () => {
-    if (active) return router.push('/vendeur/premium/style');
+    if (active) return router.push('/vendeur/premium/site');
     if (trialUsed) return router.push('/vendeur/premium/payer');
     setBusy(true);
     const r = await startPremiumTrial();
@@ -42,7 +42,7 @@ export default function PremiumOffer() {
     }
     haptic('success');
     toast('Ton mois Premium offert commence.', 'success');
-    router.push('/vendeur/premium/style');
+    router.push('/vendeur/premium/site');
   };
   return (
     <Screen>

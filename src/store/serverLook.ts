@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
+import { normalizeSite, type SiteSettings } from '@/domain/minisite';
 import { resolveTheme, type ButtonKey, type CardKey, type FontKey, type PaletteKey, type TemplateKey } from '@/domain/shopTemplates';
 import { supabase } from '@/lib/supabase';
 import { rpcFailure, type OrdersFailure } from './serverOrders';
@@ -75,6 +76,8 @@ export interface LookDraft {
   pending?: { banner?: string; logo?: string; storyPhoto?: string };
   /** YA YO a refusé les dernières images. */
   rejectedAt?: string;
+  /** Mini-site (éditeur « Mon site ») : couleur, police, mise en page, blocs de l'accueil. */
+  site?: SiteSettings;
 }
 export const EMPTY_LOOK: LookDraft = {
   accent: 'orange',
@@ -100,6 +103,10 @@ export interface MyLook {
   /** Logo vérifié, visible des acheteurs. */
   logo?: string;
   look: LookDraft | null;
+  /** Mini-site publié, et date de la publication. */
+  sitePublishedAt?: string;
+  /** Une version précédente peut être restaurée. */
+  hasPreviousSite?: boolean;
 }
 
 export interface ShopReview {
@@ -129,6 +136,8 @@ export interface ShopLook {
   story?: { text: string; photo?: string };
   hours?: string;
   followers?: number;
+  /** Mini-site publié : remplace le template. */
+  site?: SiteSettings;
 }
 
 /** Offre visible des vendeurs quand YA YO l'ouvre (premium_enabled) ; une boutique déjà Premium garde l'accès. */
@@ -188,6 +197,9 @@ interface LookRow {
   pending?: { banner_path?: string; logo_path?: string; story_photo_path?: string } | null;
   images_rejected_at?: string | null;
   followers?: number;
+  site?: unknown;
+  site_prev?: unknown;
+  site_published_at?: string | null;
 }
 
 /** Une apparence US-33 n'a que 3 rubriques : les nouvelles arrivent masquées, à la fin. */
@@ -231,6 +243,7 @@ export function toDraft(row: LookRow | null, url: (p: string | null) => string |
       storyPhoto: pending.story_photo_path ? url(pending.story_photo_path) : undefined,
     },
     rejectedAt: row.images_rejected_at ?? undefined,
+    site: normalizeSite(row.site) ?? undefined,
   };
 }
 
@@ -249,6 +262,8 @@ const toMine = (db: SupabaseClient, r: MyLookRow): MyLook => ({
   trialUsed: r.trial_used,
   eligible: r.eligible,
   look: toDraft(r.look, (p) => publicUrl(db, p)),
+  sitePublishedAt: r.look?.site_published_at ?? undefined,
+  hasPreviousSite: !!r.look?.site_prev,
 });
 
 /** SV19 · Essayer Premium : premier mois offert (une fois). */
@@ -331,6 +346,38 @@ export function lookPayload(d: LookDraft, files: { banner: string | null; logo: 
   };
 }
 
+/** « Mon site » · Publier les changements : l'apparence (images, phrase, À propos), puis le mini-site. */
+export async function publishSite(d: LookDraft, c?: SupabaseClient | null): Promise<Result<MyLook | null>> {
+  const db = c ?? supabase;
+  if (!db) return OFFLINE;
+  if (!d.site) return { ok: false, code: 'NO_SITE', message: 'Choisis d’abord un modèle ou pars de zéro.' };
+  const look = await publishLook(d, db);
+  if (!look.ok) return look;
+  let row: MyLookRow;
+  try {
+    const { data, error } = await db.rpc('publish_site', { p_site: d.site });
+    // Fonction absente : la migration du mini-site n'est pas encore passée sur la base.
+    if (error?.code === 'PGRST202') return { ok: false, code: 'SERVER_UPDATE', message: 'Le serveur YA YO doit être mis à jour pour publier le mini-site. Réessaie un peu plus tard.' };
+    if (error) return rpcFailure(error);
+    row = data as MyLookRow;
+  } catch {
+    return NETWORK;
+  }
+  loadedFor = toMine(db, row);
+  return { ok: true, value: loadedFor };
+}
+
+/** « Ton site est à jour » · Version précédente → Restaurer. */
+export async function restoreSite(c?: SupabaseClient | null): Promise<Result<MyLook | null>> {
+  const db = c ?? supabase;
+  if (!db) return OFFLINE;
+  const r = await rpc<MyLookRow>(db, 'restore_site');
+  if (!r.ok) return r;
+  loadedFor = toMine(db, r.value);
+  resetDraft(loadedFor.look);
+  return { ok: true, value: loadedFor };
+}
+
 /** Ma boutique · Revenir à l'apparence standard. */
 export async function hideLook(c?: SupabaseClient | null): Promise<Result<null>> {
   const r = await rpc<unknown>(c ?? supabase, 'hide_look');
@@ -344,7 +391,9 @@ export async function loadShopLook(shopId: string, c?: SupabaseClient | null): P
   const db = c ?? supabase;
   const r = await rpc<(LookRow & { reviews: ShopReview[] }) | null>(db, 'shop_look', { p_shop: shopId });
   if (!r.ok || !r.value || !db) return null;
-  return lookFromRow(r.value, (p) => publicUrl(db, p));
+  // Mini-site publié (« Mon site ») : lu à part ; absent tant que la migration n'est pas passée.
+  const site = await rpc<unknown>(db, 'shop_site', { p_shop: shopId });
+  return lookFromRow({ ...r.value, site: site.ok ? site.value : undefined }, (p) => publicUrl(db, p));
 }
 
 export function lookFromRow(row: LookRow & { reviews?: ShopReview[] }, url: (p: string | null) => string | undefined): ShopLook {
@@ -373,6 +422,7 @@ export function lookFromRow(row: LookRow & { reviews?: ShopReview[] }, url: (p: 
     story,
     hours: row.hours_text ?? undefined,
     followers: row.followers,
+    site: normalizeSite(row.site) ?? undefined,
   };
 }
 
