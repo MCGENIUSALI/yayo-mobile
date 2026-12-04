@@ -1,12 +1,15 @@
 // Rappel de pawaPay quand une demande atteint son statut final.
 // Le contenu reçu n'est pas cru : seul le depositId sert, et le statut est relu
 // chez pawaPay avec notre jeton avant de valider ou refuser le paiement.
-import { admin, fetchDeposit, settle, UUID } from '../_shared/pawapay.ts';
+import { admin, fetchDeposit, fetchPayout, settle, settleWithdrawal, UUID } from '../_shared/pawapay.ts';
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('POST attendu', { status: 405 });
   const body = await req.json().catch(() => null);
   const depositId = body?.depositId;
+  // Versement d'un retrait de gains : même règle, statut relu chez pawaPay.
+  const payoutId = body?.payoutId;
+  if (typeof payoutId === 'string' && UUID.test(payoutId)) return settlePayout(payoutId);
   // Inconnu ou mal formé : 200 pour que pawaPay n'insiste pas, rien n'est changé.
   if (typeof depositId !== 'string' || !UUID.test(depositId)) return new Response('ignoré', { status: 200 });
 
@@ -26,3 +29,18 @@ Deno.serve(async (req) => {
     return new Response('réessayer', { status: 500 });
   }
 });
+
+async function settlePayout(payoutId: string): Promise<Response> {
+  const db = admin();
+  const { data: w } = await db.from('affiliate_withdrawals').select('id, amount, status').eq('id', payoutId).maybeSingle();
+  if (!w) return new Response('ignoré', { status: 200 });
+  if (w.status !== 'requested' && w.status !== 'accepted') return new Response('déjà traité', { status: 200 });
+  try {
+    const p = await fetchPayout(payoutId);
+    if (!p) return new Response('introuvable chez pawaPay', { status: 200 });
+    return new Response(await settleWithdrawal(db, w, p), { status: 200 });
+  } catch (e) {
+    console.error('pawapay-callback payout', payoutId, e instanceof Error ? e.message : e);
+    return new Response('réessayer', { status: 500 });
+  }
+}

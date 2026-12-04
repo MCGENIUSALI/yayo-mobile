@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { attachReferral, parseRefCode, refUrl, shopShare } from '../serverAffiliate';
+import { attachReferral, parseRefCode, refUrl, requestWithdrawal, shopShare, withdrawalOpen } from '../serverAffiliate';
 
 jest.mock('@/lib/supabase', () => ({ supabase: null, isServerMode: () => false }));
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: async () => null, setItem: async () => undefined }));
@@ -28,5 +28,19 @@ describe('affiliation', () => {
     expect(calls).toHaveLength(0);
     expect(await attachReferral('ck1', { code: ' K7F2Q9 ', clickId: 'c1' }, db)).toMatchObject({ ok: true, value: { reason: 'code' } });
     expect(calls[0]).toEqual(['attach_referral', { p_checkout: 'ck1', p_code: 'K7F2Q9', p_click: 'c1' }]);
+  });
+
+  it('withdrawal: closed until YA YO opens it; the request is reserved in the base, then sent to the payout function', async () => {
+    expect(withdrawalOpen({ affiliation_enabled: true })).toBe(false);
+    expect(withdrawalOpen({ affiliation_enabled: true, withdrawal_enabled: true })).toBe(true);
+    const calls: string[] = [];
+    const db = {
+      rpc: async (fn: string, args: Record<string, unknown>) => (calls.push(`${fn}:${args.p_amount}`), { data: 'w1', error: null }),
+      functions: { invoke: async (fn: string, o: { body: unknown }) => (calls.push(`${fn}:${JSON.stringify(o.body)}`), { data: { ok: true, status: 'accepted' }, error: null }) },
+    } as never;
+    expect(await requestWithdrawal(20000, '81 234 5678', db)).toEqual({ ok: true, value: 'accepted' });
+    expect(calls).toEqual(['request_withdrawal:20000', 'pawapay-payout:{"withdrawalId":"w1"}']);
+    const refused = { rpc: async () => ({ data: null, error: { message: 'Le retrait des gains arrive bientôt sur YA YO.', hint: 'WITHDRAWAL_CLOSED', code: 'P0001' } }) } as never;
+    expect(await requestWithdrawal(20000, '81 234 5678', refused)).toMatchObject({ ok: false, code: 'WITHDRAWAL_CLOSED' });
   });
 });

@@ -111,3 +111,36 @@ export const cors = {
 export function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 }
+
+export type PawaPayout = {
+  payoutId: string;
+  status: 'ACCEPTED' | 'PROCESSING' | 'ENQUEUED' | 'IN_RECONCILIATION' | 'COMPLETED' | 'FAILED';
+  amount: string;
+  currency: string;
+  failureReason?: { failureCode?: string; failureMessage?: string };
+};
+
+/** Statut d'un versement lu chez pawaPay : la seule source crue pour conclure un retrait. */
+export async function fetchPayout(payoutId: string): Promise<PawaPayout | null> {
+  const r = await pawa(`/v2/payouts/${payoutId}`);
+  if (!r.ok) throw new Error(`pawaPay ${r.status}`);
+  const body = await r.json();
+  return body?.status === 'FOUND' ? (body.data as PawaPayout) : null;
+}
+
+/**
+ * Applique le statut final d'un retrait. Versé avec un autre montant ou une autre devise :
+ * « review » pour l'équipe YA YO (l'argent a bougé, les gains restent retirés du solde).
+ */
+export async function settleWithdrawal(
+  db: ReturnType<typeof admin>,
+  row: { id: string; amount: number },
+  p: PawaPayout,
+): Promise<'waiting' | 'completed' | 'failed' | 'review'> {
+  if (p.status !== 'COMPLETED' && p.status !== 'FAILED') return 'waiting';
+  const amountOk = Number(p.amount) === Number(row.amount) && p.currency === 'CDF';
+  const status = p.status === 'FAILED' ? 'failed' : amountOk ? 'completed' : 'review';
+  const failureCode = status === 'failed' ? (p.failureReason?.failureCode ?? 'UNKNOWN') : status === 'review' ? 'AMOUNT_MISMATCH' : null;
+  await db.from('affiliate_withdrawals').update({ status, failure_code: failureCode, updated_at: new Date().toISOString() }).eq('id', row.id).in('status', ['requested', 'accepted']);
+  return status;
+}

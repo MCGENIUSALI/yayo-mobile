@@ -503,6 +503,30 @@ update public.orders set payment = 'refunded' where checkout_id = :'ckc';
 select pg_temp.ok((select affiliate_balance(:X)) = 900000, 'remboursement : gains rendus');
 update public.orders set payment = 'refunded' where checkout_id = :'ckc';
 select pg_temp.ok((select affiliate_balance(:X)) = 900000, 'rendus une seule fois');
+
+-- ── Retrait des gains (20261209010000) ──
+set role authenticated;
+select pg_temp.act(:X);
+select pg_temp.expect($$select public.request_withdrawal(20000, '81 234 5678')$$, 'WITHDRAWAL_CLOSED');
+reset role;
+update public.app_settings set value = 'true' where key = 'withdrawal_enabled';
+set role authenticated;
+select pg_temp.act(:X);
+select pg_temp.expect($$select public.request_withdrawal(20000, '12 345')$$, 'UNKNOWN_OPERATOR');
+select pg_temp.expect($$select public.request_withdrawal(100, '81 234 5678')$$, 'AMOUNT_TOO_LOW');
+select pg_temp.expect($$select public.request_withdrawal(99999999, '81 234 5678')$$, 'BALANCE_SHORT');
+select public.request_withdrawal(20000, '81 234 5678') as wid \gset
+select pg_temp.ok(public.my_credit_balance() = 900000 - 20000, 'retrait : gains réservés');
+select pg_temp.expect($$select public.request_withdrawal(20000, '81 234 5678')$$, 'WITHDRAWAL_PENDING');
+select pg_temp.ok((select count(*) from public.affiliate_withdrawals) = 1, 'je vois mon retrait');
+select pg_temp.expect($$update public.affiliate_withdrawals set status = 'completed'$$, '42501');
+reset role;
+update public.affiliate_withdrawals set status = 'failed', failure_code = 'DECLINED' where id = :'wid';
+select pg_temp.ok((select affiliate_balance(:X)) = 900000, 'retrait échoué : gains rendus');
+update public.affiliate_withdrawals set status = 'completed' where id = :'wid';
+select pg_temp.ok((select affiliate_balance(:X)) = 900000 - 20000, 'retrait versé : gains retirés du solde');
+delete from public.affiliate_withdrawals;
+update public.app_settings set value = 'false' where key = 'withdrawal_enabled';
 update public.app_settings set value = 'false' where key = 'affiliation_enabled';
 set role authenticated;
 select pg_temp.act(:X);

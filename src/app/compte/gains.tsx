@@ -4,15 +4,33 @@ import { BadgeCheck, CalendarDays, Copy, MessageCircle, ShieldCheck, Undo2 } fro
 import { useCallback, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { formatFC } from '@/domain/money';
+import { formatLocalMsisdn } from '@/domain/paymentProvider';
 import { isServerMode } from '@/lib/supabase';
-import { affiliationOpen, loadAffiliateSummary, myRefCode, refUrl, type AffiliateSummary } from '@/store/serverAffiliate';
+import { readSaved } from '@/store/savedWallet';
+import {
+  affiliationOpen,
+  loadAffiliateSummary,
+  loadWithdrawals,
+  myRefCode,
+  refUrl,
+  requestWithdrawal,
+  sendWithdrawal,
+  withdrawalMin,
+  withdrawalOpen,
+  WITHDRAWAL_LABEL,
+  type AffiliateSummary,
+  type Withdrawal,
+} from '@/store/serverAffiliate';
 import { useServerRules } from '@/store/serverRules';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { SummaryRow } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
+import { TextField } from '@/ui/Form';
 import { Card, Content, Divider, Screen } from '@/ui/Layout';
+import { haptic } from '@/ui/Pressable';
 import { EmptyState, StatTile } from '@/ui/Seller';
+import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
@@ -22,7 +40,7 @@ const STATE_ICON = { available: BadgeCheck, pending: ShieldCheck, cancelled: Und
 /**
  * D20 · Mes gains (US-34). Chaque client a un lien personnel ; il touche le taux
  * de la boutique sur les articles achetés via son lien ou son code, crédité
- * quand YA YO libère le séquestre. Le retrait arrive avec celui des vendeurs.
+ * quand YA YO libère le séquestre. Retrait vers Mobile Money (pawaPay) quand YA YO l'ouvre.
  */
 export default function MyGains() {
   const toast = useToast();
@@ -31,16 +49,33 @@ export default function MyGains() {
   const [code, setCode] = useState<string | null>(null);
   const [sum, setSum] = useState<AffiliateSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
+  const [sheet, setSheet] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | undefined>();
 
   useFocusEffect(
     useCallback(() => {
       if (!isServerMode()) return;
       let live = true;
-      void Promise.all([myRefCode(), loadAffiliateSummary()]).then(([c, s]) => {
+      void Promise.all([myRefCode(), loadAffiliateSummary(), loadWithdrawals()]).then(async ([c, s, w]) => {
         if (!live) return;
         if (c.ok) setCode(c.value);
         if (s.ok) setSum(s.value);
         setError(!c.ok ? c.message : !s.ok ? s.message : null);
+        if (!w.ok) return;
+        setWithdrawals(w.value);
+        // Retrait envoyé mais pas conclu : on relit son statut chez pawaPay.
+        const open = w.value.filter((x) => x.status === 'requested' || x.status === 'accepted');
+        if (open.length) {
+          await Promise.all(open.map((x) => sendWithdrawal(x.id)));
+          const again = await loadWithdrawals();
+          if (live && again.ok) setWithdrawals(again.value);
+          const s2 = await loadAffiliateSummary();
+          if (live && s2.ok) setSum(s2.value);
+        }
       });
       return () => {
         live = false;
@@ -67,6 +102,35 @@ export default function MyGains() {
     const wa = `https://wa.me/?text=${encodeURIComponent(text)}`;
     await Linking.openURL(Platform.OS === 'web' ? wa : `whatsapp://send?text=${encodeURIComponent(text)}`).catch(() => Linking.openURL(wa).catch(() => undefined));
   };
+  const canWithdraw = withdrawalOpen(rules);
+  const minFc = withdrawalMin(rules);
+  const withdrawn = withdrawals.filter((w) => w.status !== 'failed').reduce((t, w) => t + w.amount, 0);
+  const amountFc = Number(amount.replace(/\D/g, '')) || 0;
+  const pending = withdrawals.some((w) => w.status === 'requested' || w.status === 'accepted');
+  const openSheet = () => {
+    setAmount(String(sum?.balance ?? 0));
+    setFormError(undefined);
+    setSheet(true);
+    void readSaved().then((l) => {
+      if (l[0]) setPhone((p) => p || formatLocalMsisdn(l[0]!.digits));
+    });
+  };
+  const withdraw = async () => {
+    setBusy(true);
+    const r = await requestWithdrawal(amountFc, phone);
+    setBusy(false);
+    if (!r.ok) {
+      setFormError(r.message);
+      haptic('warning');
+      return;
+    }
+    haptic('success');
+    setSheet(false);
+    toast(r.value === 'completed' ? 'Retrait versé.' : 'Retrait lancé : tu reçois un message de ton opérateur.', 'success');
+    const [w, s2] = await Promise.all([loadWithdrawals(), loadAffiliateSummary()]);
+    if (w.ok) setWithdrawals(w.value);
+    if (s2.ok) setSum(s2.value);
+  };
   const copy = async () => {
     await Clipboard.setStringAsync(url);
     toast('Lien copié.', 'success');
@@ -89,7 +153,7 @@ export default function MyGains() {
           </Text>
           <View style={styles.two}>
             <Button label="Acheter avec mes gains" variant="accent" size="M" style={styles.heroBtn} disabled={(sum?.balance ?? 0) <= 0} onPress={() => router.push('/')} />
-            <Button label="Retirer" variant="outline" size="M" style={styles.heroBtn} onPress={() => toast('Le retrait des gains arrive bientôt, avec celui des vendeurs.')} />
+            <Button label="Retirer" variant="outline" size="M" style={styles.heroBtn} disabled={canWithdraw && ((sum?.balance ?? 0) < minFc || pending)} onPress={() => (canWithdraw ? openSheet() : toast('Le retrait des gains arrive bientôt.'))} />
           </View>
         </Card>
         <View style={styles.two}>
@@ -128,10 +192,32 @@ export default function MyGains() {
           <SummaryRow label="Ta commission" value={`${rate} % des articles en général`} />
           <SummaryRow label="Durée du lien" value={`${days} jours après le clic`} />
           <SummaryRow label="Versement" value="Après la livraison" />
-          {sum && sum.available > sum.balance ? <SummaryRow label="Déjà utilisés pour acheter" value={formatFC(sum.available - sum.balance)} /> : null}
+          {sum && sum.available - sum.balance - withdrawn > 0 ? <SummaryRow label="Déjà utilisés pour acheter" value={formatFC(sum.available - sum.balance - withdrawn)} /> : null}
+          {withdrawn > 0 ? <SummaryRow label="Déjà retirés" value={formatFC(withdrawn)} /> : null}
           <Divider />
           <SummaryRow label="Commandes via ton lien" value={String(sum?.orders ?? 0)} type="total" />
         </Card>
+
+        {withdrawals.length ? (
+          <View style={{ gap: space.sm }}>
+            <Text variant="h4">Mes retraits</Text>
+            {withdrawals.map((w) => (
+              <Card key={w.id} style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="labelM" numberOfLines={1}>
+                    {w.operator} · {formatLocalMsisdn(w.msisdn.replace('+243', ''))}
+                  </Text>
+                  <Text variant="bodyS" color={color.text.secondary} numberOfLines={1}>
+                    {WITHDRAWAL_LABEL[w.status]}
+                  </Text>
+                </View>
+                <Text variant="priceS" color={w.status === 'failed' ? color.text.tertiary : color.text.primary}>
+                  {formatFC(w.amount)}
+                </Text>
+              </Card>
+            ))}
+          </View>
+        ) : null}
 
         <Text variant="h4">Derniers gains</Text>
         {sum && sum.recent.length === 0 ? (
@@ -159,6 +245,19 @@ export default function MyGains() {
           );
         })}
       </Content>
+
+      <Sheet
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        title="Retirer mes gains"
+        footer={<Button label="Retirer" haptic="medium" loading={busy} disabled={busy || amountFc < minFc || amountFc > (sum?.balance ?? 0) || phone.replace(/\D/g, '').length !== 9} onPress={() => void withdraw()} fill />}
+      >
+        <Text variant="bodyM" color={color.text.secondary}>
+          Disponible : {formatFC(sum?.balance ?? 0)}. Minimum : {formatFC(minFc)}. L’argent arrive sur ton Mobile Money.
+        </Text>
+        <TextField label="Montant (FC)" keyboardType="number-pad" value={amount} onChangeText={(v) => setAmount(v.replace(/\D/g, ''))} maxLength={9} />
+        <TextField label="Numéro Mobile Money" prefix="phone-cd" keyboardType="phone-pad" placeholder="81 234 5678" value={phone} maxLength={11} error={formError} onChangeText={(v) => setPhone(formatLocalMsisdn(v))} />
+      </Sheet>
     </Screen>
   );
 }

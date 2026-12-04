@@ -13,6 +13,9 @@ import type { ServerRules } from './serverRules';
  */
 
 export const affiliationOpen = (rules: ServerRules | null) => rules?.affiliation_enabled === true;
+/** Retrait des gains vers Mobile Money : fermé tant que YA YO n'a pas ouvert withdrawal_enabled. */
+export const withdrawalOpen = (rules: ServerRules | null) => affiliationOpen(rules) && rules?.withdrawal_enabled === true;
+export const withdrawalMin = (rules: ServerRules | null) => Number(rules?.withdrawal_min_fc ?? 5000);
 
 const OFFLINE: OrdersFailure = { ok: false, code: 'NO_SERVER', message: 'L’affiliation demande le serveur YA YO.' };
 const NETWORK: OrdersFailure = { ok: false, code: 'NETWORK', message: 'Pas de connexion au serveur YA YO. Vérifie ton réseau puis réessaie.' };
@@ -142,4 +145,62 @@ export function shopShare(price: number, rate: number | null, commission = 0.1) 
   const yayo = Math.round(price * commission);
   const affiliate = rate == null ? 0 : Math.floor((price * rate) / 100);
   return { price, yayo, affiliate, net: price - yayo - affiliate };
+}
+
+
+/* ---------- Retrait des gains (migration 20261209010000) ---------- */
+
+export type WithdrawalStatus = 'requested' | 'accepted' | 'completed' | 'failed' | 'review';
+export interface Withdrawal {
+  id: string;
+  amount: number;
+  operator: string;
+  msisdn: string;
+  status: WithdrawalStatus;
+  at: string;
+}
+
+export const WITHDRAWAL_LABEL: Record<WithdrawalStatus, string> = {
+  requested: 'Envoi en cours',
+  accepted: 'En cours de versement',
+  completed: 'Versé',
+  failed: 'Échoué : gains rendus',
+  review: 'Vérification par YA YO',
+};
+
+export async function loadWithdrawals(c?: SupabaseClient | null): Promise<Result<Withdrawal[]>> {
+  const db = c ?? supabase;
+  if (!db) return OFFLINE;
+  try {
+    const { data, error } = await db.from('affiliate_withdrawals').select('id, amount, operator, msisdn, status, created_at').order('created_at', { ascending: false }).limit(5);
+    if (error) return rpcFailure(error);
+    const rows = (data ?? []) as { id: string; amount: number; operator: string; msisdn: string; status: WithdrawalStatus; created_at: string }[];
+    return { ok: true, value: rows.map((r) => ({ id: r.id, amount: r.amount, operator: r.operator, msisdn: r.msisdn, status: r.status, at: r.created_at })) };
+  } catch {
+    return NETWORK;
+  }
+}
+
+/** Envoie (ou relit) un retrait déjà demandé : la fonction Edge relit montant et numéro dans la base. */
+export async function sendWithdrawal(id: string, c?: SupabaseClient | null): Promise<Result<WithdrawalStatus>> {
+  const db = c ?? supabase;
+  if (!db) return OFFLINE;
+  try {
+    const { data, error } = await db.functions.invoke('pawapay-payout', { body: { withdrawalId: id } });
+    const body = (data ?? (await (error as { context?: Response } | null)?.context?.json?.().catch(() => null))) as
+      | { ok?: boolean; status?: WithdrawalStatus; code?: string; message?: string }
+      | null;
+    if (body?.ok && body.status) return { ok: true, value: body.status };
+    if (body?.code && body.message) return { ok: false, code: body.code, message: body.message };
+    return { ok: false, code: 'PROVIDER_ERROR', message: 'Le retrait n’a pas pu être lancé. Réessaie dans un instant.' };
+  } catch {
+    return NETWORK;
+  }
+}
+
+/** Demande de retrait : la base réserve les gains, puis le versement part chez pawaPay. */
+export async function requestWithdrawal(amount: number, msisdn: string, c?: SupabaseClient | null): Promise<Result<WithdrawalStatus>> {
+  const r = await rpc<string>(c, 'request_withdrawal', { p_amount: amount, p_msisdn: msisdn });
+  if (!r.ok) return r;
+  return sendWithdrawal(r.value, c);
 }
