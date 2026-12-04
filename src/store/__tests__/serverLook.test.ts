@@ -36,25 +36,26 @@ describe('templates Premium (US-33b)', () => {
   });
   it('le vendeur retrouve ses images en attente de vérification', () => {
     const d = toDraft(
-      { banner_path: 'u/old.jpg', accent: 'orange', slogan: null, featured: [], sections: ['featured', 'collections', 'reviews'], pending: { banner_path: 'u/new.jpg' }, template: 'lin' },
+      { banner_path: 'u/old.jpg', accent: 'orange', slogan: null, featured: [], sections: ['featured', 'collections', 'reviews'], pending: { banner_path: 'u/new.jpg' }, template: 'douce' },
       url,
     )!;
     expect(d.banner).toBe('https://x/u/new.jpg');
     expect(d.pending?.banner).toBe('https://x/u/new.jpg');
-    expect(d.template).toBe('lin');
+    expect(d.template).toBe('douce');
   });
   it('l’acheteur ne voit pas une rubrique vide', () => {
     const l = lookFromRow(
-      { banner_path: null, accent: 'orange', slogan: null, featured: [], sections: ['drop', 'featured', 'collections', 'reviews', 'story', 'hours'], hidden: [], template: 'sable', hours_text: 'Lun–sam' },
+      { banner_path: null, accent: 'orange', slogan: null, featured: [], sections: ['drop', 'featured', 'collections', 'reviews', 'story', 'hours'], hidden: [], template: 'rayons', hours_text: 'Lun–sam' },
       url,
     );
     expect(l.sections).toEqual(['featured', 'collections', 'reviews', 'hours']);
-    expect(l.template).toBe('sable');
+    expect(l.template).toBe('rayons');
   });
-  it('n’envoie pas une couleur devenue illisible ; un nouveau template remet le style à zéro', () => {
-    const d = { ...toDraft({ banner_path: null, accent: 'orange', slogan: null, featured: [], sections: [] }, url)!, template: 'lin' as const, customAccent: '#F2F2F2' };
+  it('n’envoie pas une couleur devenue illisible ; une nouvelle mise en page garde le style', () => {
+    const d = { ...toDraft({ banner_path: null, accent: 'orange', slogan: null, featured: [], sections: [] }, url)!, template: 'douce' as const, customAccent: '#F2F2F2' };
     expect(lookPayload(d, { banner: null, logo: null, storyPhoto: null }).custom_accent).toBeNull();
-    expect(lookPayload({ ...d, template: 'nuit' }, { banner: null, logo: null, storyPhoto: null }).custom_accent).toBe('#f2f2f2');
-    expect(pickTemplate({ ...d, palette: 'corail', font: 'affiche' }, 'papier')).toMatchObject({ template: 'papier', palette: undefined, font: undefined });
+    expect(lookPayload({ ...d, palette: 'noir' }, { banner: null, logo: null, storyPhoto: null }).custom_accent).toBe('#f2f2f2');
+    expect(pickTemplate({ ...d, palette: 'gris', font: 'affiche' }, 'liste')).toEqual({ template: 'liste' });
+    expect(lookPayload({ ...d, cards: 'ombre', buttons: 'leger' }, { banner: null, logo: null, storyPhoto: null })).toMatchObject({ cards: 'ombre', buttons: 'leger' });
   });
 });

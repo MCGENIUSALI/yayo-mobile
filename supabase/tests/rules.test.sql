@@ -580,21 +580,24 @@ select pg_temp.ok(public.shop_look((select id from public.shops)) is null, 'stan
 select pg_temp.act(:S);
 -- ── US-33b · Templates (20261206000000) ──
 select pg_temp.expect($$select public.publish_look('{"template":"neon"}')$$, 'BAD_TEMPLATE');
-select pg_temp.expect($$select public.publish_look('{"template":"lin","custom_accent":"#f2f0ee"}')$$, 'LOW_CONTRAST');
-select pg_temp.ok((public.publish_look('{"template":"nuit","custom_accent":"#f2f2f2"}') -> 'look' ->> 'custom_accent') = '#f2f2f2', 'couleur claire lisible sur Nuit');
+select pg_temp.expect($$select public.publish_look('{"template":"douce","custom_accent":"#f2f0ee"}')$$, 'LOW_CONTRAST');
+select pg_temp.expect($$select public.publish_look('{"template":"lin"}')$$, 'BAD_TEMPLATE');
+select pg_temp.expect($$select public.publish_look('{"font":"elegante"}')$$, 'BAD_FONT');
+select pg_temp.expect($$select public.publish_look('{"cards":"verre"}')$$, 'BAD_CARDS');
+select pg_temp.ok((public.publish_look('{"palette":"noir","custom_accent":"#f2f2f2"}') -> 'look' ->> 'custom_accent') = '#f2f2f2', 'couleur claire lisible sur fond noir');
 select pg_temp.expect($$select public.publish_look('{"sections":["featured","collections","reviews","drop"],"drop_title":"Wax d’été"}')$$, 'DROP_INCOMPLETE');
 select pg_temp.expect($$select public.publish_look('{"sections":["featured","collections","reviews","drop"],"drop_title":"Wax","drop_at":"2020-01-01T00:00:00Z"}')$$, 'DROP_DATE');
 select pg_temp.ok((select true from (select public.publish_look('{"sections":["featured","collections","reviews","drop"],"hidden":["drop"]}')) x), 'drop masqué : pas de date demandée');
 select pg_temp.expect($$select public.publish_look('{"sections":["featured","collections","reviews","story"]}')$$, 'STORY_EMPTY');
 select pg_temp.expect($$select public.publish_look('{"sections":["featured","collections","reviews","story"],"story_text":"Écris-nous sur wa.me/243812345678"}')$$, 'TEXT_CONTACT');
 select pg_temp.expect($$select public.publish_look('{"sections":["featured","collections","reviews","featured"]}')$$, 'BAD_SECTIONS');
-select pg_temp.ok((public.publish_look(jsonb_build_object('template', 'lin', 'palette', 'indigo', 'font', 'douce', 'buttons', 'pilule', 'cover_focus', 0.3,
+select pg_temp.ok((public.publish_look(jsonb_build_object('template', 'douce', 'palette', 'gris', 'font', 'prestige', 'buttons', 'leger', 'cards', 'ombre', 'cover_focus', 0.3,
   'sections', '["drop","featured","collections","reviews","story","hours"]'::jsonb, 'drop_title', 'Collection d’été', 'drop_at', now() + interval '5 days',
   'story_text', 'Atelier familial depuis 2009.', 'hours_text', 'Lun–sam 9 h–18 h · Gombe, Limete', 'banner_path', :S || '/banner-2.jpg', 'logo_path', :S || '/logo-2.jpg'))
   -> 'look' -> 'pending' ->> 'banner_path') = :S || '/banner-2.jpg', 'nouvelle couverture en attente de vérification');
 select pg_temp.act(:B);
 select pg_temp.ok((public.shop_look((select id from public.shops)) ->> 'banner_path') is null, 'acheteur : pas de nouvelle couverture tant que YA YO n’a pas vérifié');
-select pg_temp.ok((public.shop_look((select id from public.shops)) ->> 'template') = 'lin' and (public.shop_look((select id from public.shops)) ->> 'drop_title') = 'Collection d’été', 'template et drop visibles');
+select pg_temp.ok((public.shop_look((select id from public.shops)) ->> 'template') = 'douce' and (public.shop_look((select id from public.shops)) ->> 'drop_title') = 'Collection d’été', 'template et drop visibles');
 select pg_temp.ok(public.shop_look((select id from public.shops)) -> 'pending' is null, 'acheteur : pas d’images en attente');
 select pg_temp.expect(format($$select public.admin_review_look('%s', true)$$, (select id from public.shops)), 'FORBIDDEN');
 select pg_temp.act(:A);

@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { Check, Plus, X } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { BUTTONS, CUSTOM_COLORS, FONTS, PALETTES, accentReadable, resolveTheme, templateOf, textOn } from '@/domain/shopTemplates';
+import { BUTTONS, CARDS, CUSTOM_COLORS, FONTS, PALETTES, accentReadable, resolveTheme, textOn } from '@/domain/shopTemplates';
 import { SLOGAN_MAX, useLookDraft } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
@@ -28,11 +28,11 @@ export default function LookStyle() {
   const gate = premiumGate(mine, 'Ton style');
   if (gate) return gate;
 
-  const tpl = templateOf(d.template);
   const th = resolveTheme(d);
-  const palette = d.palette ?? tpl.palette;
-  const font = d.font ?? tpl.font;
-  const buttons = d.buttons ?? tpl.buttons;
+  const palette = d.palette ?? 'blanc';
+  const font = d.font ?? 'moderne';
+  const buttons = d.buttons ?? 'arrondi';
+  const cards = d.cards ?? 'contour';
   const tooLong = d.slogan.length > SLOGAN_MAX;
   const customLost = !!d.customAccent && !accentReadable(d.customAccent, th.palette.bg);
 
@@ -147,10 +147,10 @@ export default function LookStyle() {
         </View>
 
         <View style={styles.group}>
-          <Text variant="labelL">Palette</Text>
+          <Text variant="labelL">Fond de page</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={styles.bleed} accessibilityRole="radiogroup">
             {PALETTES.map((p) => (
-              <Tile key={p.key} on={p.key === palette} label={p.label} onPress={() => update({ palette: p.key === tpl.palette ? undefined : p.key })}>
+              <Tile key={p.key} on={p.key === palette} label={p.label} onPress={() => update({ palette: p.key })}>
                 <View style={styles.swatches}>
                   {[p.bg, p.ink, p.accent].map((c, i) => (
                     <View key={i} style={[styles.swatch, { backgroundColor: c }]} />
@@ -173,10 +173,10 @@ export default function LookStyle() {
         </View>
 
         <View style={styles.group}>
-          <Text variant="labelL">Polices</Text>
+          <Text variant="labelL">Police</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={styles.bleed} accessibilityRole="radiogroup">
             {FONTS.map((f) => (
-              <Tile key={f.key} on={f.key === font} label={f.label} onPress={() => update({ font: f.key === tpl.font ? undefined : f.key })}>
+              <Tile key={f.key} on={f.key === font} label={f.label} onPress={() => update({ font: f.key })}>
                 <Text
                   style={{
                     fontFamily: f.title,
@@ -192,14 +192,28 @@ export default function LookStyle() {
         </View>
 
         <View style={styles.group}>
-          <Text variant="labelL">Boutons</Text>
+          <Text variant="labelL">Coins</Text>
           <View style={styles.row} accessibilityRole="radiogroup">
             {BUTTONS.map((b) => (
-              <Tile key={b.key} on={b.key === buttons} label={b.label} wide onPress={() => update({ buttons: b.key === tpl.buttons ? undefined : b.key })}>
+              <Tile key={b.key} on={b.key === buttons} label={b.label} wide onPress={() => update({ buttons: b.key })}>
                 <View style={[styles.btnSample, { borderRadius: b.radius, backgroundColor: th.palette.ink }]} />
               </Tile>
             ))}
           </View>
+        </View>
+
+        <View style={styles.group}>
+          <Text variant="labelL">Cartes</Text>
+          <View style={styles.row} accessibilityRole="radiogroup">
+            {CARDS.map((c) => (
+              <Tile key={c.key} on={c.key === cards} label={c.label} wide onPress={() => update({ cards: c.key })}>
+                <View style={[styles.btnSample, { borderRadius: 8, backgroundColor: c.key === 'plat' ? th.palette.surface : th.palette.bg, borderWidth: c.key === 'contour' ? 1 : 0, borderColor: th.palette.line }]} />
+              </Tile>
+            ))}
+          </View>
+          <Text variant="bodyS" color={color.text.tertiary}>
+            {CARDS.find((c) => c.key === cards)?.hint}
+          </Text>
         </View>
 
         <View style={{ gap: space.xs }}>

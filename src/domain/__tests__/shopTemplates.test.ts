@@ -1,22 +1,31 @@
 import { describe, expect, it } from '@jest/globals';
-import { PALETTES, TEMPLATES, accentReadable, contrast, countdown, dropDate, resolveTheme, textOn } from '../shopTemplates';
+import { BUTTONS, CARDS, FONTS, PALETTES, TEMPLATES, accentReadable, contrast, countdown, dropDate, resolveTheme, textOn } from '../shopTemplates';
 
 describe('templates Premium (US-33b)', () => {
-  it('5 templates épurés, chacun avec une palette, une police et des boutons connus', () => {
-    expect(TEMPLATES.map((t) => t.key)).toEqual(['lin', 'papier', 'sable', 'galerie', 'nuit']);
-    for (const t of TEMPLATES) {
-      const th = resolveTheme({ template: t.key });
-      expect(th.template.key).toBe(t.key);
-      expect(th.palette.key).toBe(t.palette);
-      expect(th.font.key).toBe(t.font);
-    }
+  it('6 mises en page ; la Vitrine est celle par défaut', () => {
+    expect(TEMPLATES.map((t) => t.key)).toEqual(['vitrine', 'douce', 'grille', 'liste', 'rayons', 'mosaique']);
+    expect(TEMPLATES.find((t) => t.badge === 'Par défaut')?.key).toBe('vitrine');
+    for (const t of TEMPLATES) expect(resolveTheme({ template: t.key }).template.key).toBe(t.key);
+    expect(resolveTheme({ template: 'inconnu' }).template.key).toBe('vitrine');
+  });
+
+  it('6 polices, 4 coins, 3 cartes, 3 fonds ; les textes courants restent en Inter', () => {
+    expect(FONTS.map((f) => f.key)).toEqual(['moderne', 'elegant', 'prestige', 'affiche', 'tech', 'amical']);
+    for (const f of FONTS) expect(f.body).toBe('Inter_400Regular');
+    expect(BUTTONS.map((b) => [b.key, b.radius])).toEqual([['arrondi', 16], ['leger', 10], ['carre', 0], ['pilule', 22]]);
+    expect(CARDS.map((c) => c.key)).toEqual(['contour', 'ombre', 'plat']);
+    expect(PALETTES.map((p) => p.key)).toEqual(['blanc', 'gris', 'noir']);
+    const th = resolveTheme({ buttons: 'pilule', cards: 'plat', font: 'prestige', palette: 'noir' });
+    expect(th).toMatchObject({ radius: 22, buttonRadius: 999, card: 'plat', dark: true });
+    expect(th.font.key).toBe('prestige');
+    expect(resolveTheme({}).card).toBe('contour');
   });
 
   it('contraste : même calcul que la base', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 0);
     expect(contrast('#ffffff', '#ffffff')).toBeCloseTo(1, 5);
-    expect(accentReadable('#f2f0ee', '#FAF8F5')).toBe(false);
-    expect(accentReadable('#f2f2f2', '#121212')).toBe(true);
+    expect(accentReadable('#f2f0ee', '#FFFFFF')).toBe(false);
+    expect(accentReadable('#f2f2f2', '#0B0B0B')).toBe(true);
   });
 
   it('chaque palette garde un bouton lisible', () => {
@@ -28,11 +37,12 @@ describe('templates Premium (US-33b)', () => {
     }
   });
 
-  it('« Ma couleur » illisible : la couleur de la palette reprend la main', () => {
-    expect(resolveTheme({ template: 'lin', customAccent: '#F2F2F2' }).accent).toBe('#2B2724');
-    expect(resolveTheme({ template: 'lin', customAccent: '#0F7B3F' }).accent).toBe('#0F7B3F');
-    expect(resolveTheme({ template: 'nuit' }).dark).toBe(true);
-    expect(resolveTheme({ template: 'lin', palette: 'nuit' }).dark).toBe(true);
+  it('« Ma couleur » illisible : la couleur du fond reprend la main', () => {
+    expect(resolveTheme({ customAccent: '#F2F2F2' }).accent).toBe('#111111');
+    expect(resolveTheme({ customAccent: '#0F7B5A' }).accent).toBe('#0F7B5A');
+    expect(resolveTheme({ palette: 'noir', customAccent: '#111111' }).accent).toBe('#F2F2F2');
+    expect(resolveTheme({ palette: 'noir' }).dark).toBe(true);
+    expect(resolveTheme({}).dark).toBe(false);
   });
 
   it('compte à rebours du drop', () => {

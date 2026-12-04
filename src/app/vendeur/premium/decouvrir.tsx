@@ -23,9 +23,9 @@ const SHOW: {
   scale: number;
   rotate: string;
 }[] = [
-  { key: 'lin', left: -0.06, top: 36, scale: 0.4, rotate: '-6deg' },
-  { key: 'nuit', left: 0.58, top: 36, scale: 0.4, rotate: '6deg' },
-  { key: 'papier', left: 0.25, top: 0, scale: 0.46, rotate: '0deg' },
+  { key: 'douce', left: -0.06, top: 36, scale: 0.4, rotate: '-6deg' },
+  { key: 'liste', left: 0.58, top: 36, scale: 0.4, rotate: '6deg' },
+  { key: 'vitrine', left: 0.25, top: 0, scale: 0.46, rotate: '0deg' },
 ];
 
 /** P0 · Ta boutique, ton style (US-33b) : met en avant les templates Premium, avec la vraie boutique du vendeur. */
@@ -89,9 +89,6 @@ export default function PremiumHighlight() {
               look={{
                 ...base,
                 template: s.key,
-                palette: undefined,
-                font: undefined,
-                buttons: undefined,
               }}
               items={items}
               collections={collections}

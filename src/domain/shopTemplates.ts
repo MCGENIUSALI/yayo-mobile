@@ -1,17 +1,17 @@
 /**
- * US-33b · Templates Premium (Figma page 07, section 1321:9891, ligne « templates épurés »).
- * Chaque template fixe la mise en page ; le vendeur choisit ensuite palette, police,
- * forme des boutons et « Ma couleur » parmi ces listes. Les mêmes listes sont
- * vérifiées par la base (migration 20261206000000_premium_templates.sql).
+ * US-33b · Mise en page et style des boutiques Premium, selon le PDF « Maquettes et
+ * cartographie » (pages 29 et 35 à 39). Six mises en page pour l'accueil ; le vendeur règle
+ * ensuite la couleur de sa marque, la police des titres, les coins, les cartes et le fond de
+ * page. Les mêmes listes sont vérifiées par la base (migration 20261210000000_premium_layouts.sql).
  */
 
-export type TemplateKey = 'lin' | 'papier' | 'sable' | 'galerie' | 'nuit';
-export type PaletteKey = 'lin' | 'papier' | 'sable' | 'nuit' | 'indigo' | 'foret' | 'corail';
-export type FontKey = 'elegante' | 'douce' | 'moderne' | 'epuree' | 'affiche';
-export type ButtonKey = 'carre' | 'arrondi' | 'pilule';
-/** Lin et Nuit : 2 produits par ligne ; Papier : liste ; Sable : mosaïque ; Galerie : grille de photos. */
-export type LayoutKey = 'grid' | 'list' | 'mosaic' | 'gallery';
-export type TabStyle = 'underline' | 'chips' | 'bar' | 'icons';
+export type TemplateKey = 'vitrine' | 'douce' | 'grille' | 'liste' | 'rayons' | 'mosaique';
+/** Fond de page : blanc, gris doux, noir. */
+export type PaletteKey = 'blanc' | 'gris' | 'noir';
+export type FontKey = 'moderne' | 'elegant' | 'prestige' | 'affiche' | 'tech' | 'amical';
+/** Coins : arrondi (16), léger (10), carré (0), pilule (22 ; boutons en pilule). */
+export type ButtonKey = 'arrondi' | 'leger' | 'carre' | 'pilule';
+export type CardKey = 'contour' | 'ombre' | 'plat';
 
 export interface Palette {
   key: PaletteKey;
@@ -25,203 +25,98 @@ export interface Palette {
 }
 
 export const PALETTES: Palette[] = [
-  {
-    key: 'lin',
-    label: 'Lin',
-    bg: '#FAF8F5',
-    surface: '#EFE9E2',
-    ink: '#2B2724',
-    mute: '#746C64',
-    line: '#DDD6CE',
-    accent: '#2B2724',
-  },
-  {
-    key: 'papier',
-    label: 'Papier',
-    bg: '#FFFFFF',
-    surface: '#F4F4F4',
-    ink: '#111111',
-    mute: '#6B6B6B',
-    line: '#EDEDED',
-    accent: '#111111',
-  },
-  {
-    key: 'sable',
-    label: 'Sable',
-    bg: '#EFE9E1',
-    surface: '#E3DBD0',
-    ink: '#3A342C',
-    mute: '#625A4F',
-    line: '#D8CFC3',
-    accent: '#6E7552',
-  },
-  {
-    key: 'nuit',
-    label: 'Nuit',
-    bg: '#121212',
-    surface: '#1E1E1E',
-    ink: '#F2F2F2',
-    mute: '#9A9A9A',
-    line: '#333333',
-    accent: '#F2F2F2',
-  },
-  {
-    key: 'indigo',
-    label: 'Indigo',
-    bg: '#EEF1F8',
-    surface: '#DDE3F0',
-    ink: '#1B2A4A',
-    mute: '#55617C',
-    line: '#CBD3E4',
-    accent: '#3D5AFE',
-  },
-  {
-    key: 'foret',
-    label: 'Forêt',
-    bg: '#EEF5EF',
-    surface: '#DCEADF',
-    ink: '#14301F',
-    mute: '#4D6857',
-    line: '#C9DCCD',
-    accent: '#0F7B3F',
-  },
-  {
-    key: 'corail',
-    label: 'Corail',
-    bg: '#FFF1EC',
-    surface: '#FBDCD2',
-    ink: '#3A1712',
-    mute: '#7A544D',
-    line: '#F1CFC4',
-    accent: '#CF2B23',
-  },
+  { key: 'blanc', label: 'Blanc', bg: '#FFFFFF', surface: '#F4F4F4', ink: '#111111', mute: '#6B6B6B', line: '#EDEDED', accent: '#111111' },
+  { key: 'gris', label: 'Gris doux', bg: '#F4F2EE', surface: '#FFFFFF', ink: '#1A1916', mute: '#67635B', line: '#E2DED6', accent: '#111111' },
+  { key: 'noir', label: 'Noir', bg: '#0B0B0B', surface: '#1A1A1A', ink: '#F2F2F2', mute: '#A0A0A0', line: '#2E2E2E', accent: '#F2F2F2' },
 ];
 
 export interface FontStyle {
   key: FontKey;
   label: string;
+  /** Sous-titre du choix dans l'écran Style (PDF p. 35). */
+  hint: string;
   /** Nom, titres. */
   title: string;
   /** Slogan (italique quand la police en a une). */
   slogan: string;
-  /** Petits textes de la page (chiffres, prix, onglets). */
+  /** Petits textes de la page (chiffres, prix, onglets) : toujours Inter, pour rester lisible. */
   body: string;
   bodyStrong: string;
   upper?: boolean;
 }
 
 export const FONTS: FontStyle[] = [
-  {
-    key: 'elegante',
-    label: 'Élégante',
-    title: 'CormorantGaramond_500Medium',
-    slogan: 'CormorantGaramond_500Medium_Italic',
-    body: 'Inter_400Regular',
-    bodyStrong: 'Inter_500Medium',
-  },
-  {
-    key: 'douce',
-    label: 'Douce',
-    title: 'Fraunces_400Regular',
-    slogan: 'Fraunces_400Regular_Italic',
-    body: 'Inter_400Regular',
-    bodyStrong: 'Inter_500Medium',
-  },
-  {
-    key: 'moderne',
-    label: 'Moderne',
-    title: 'Sora_400Regular',
-    slogan: 'Sora_300Light',
-    body: 'Sora_300Light',
-    bodyStrong: 'Sora_400Regular',
-  },
-  {
-    key: 'epuree',
-    label: 'Épurée',
-    title: 'Manrope_700Bold',
-    slogan: 'Manrope_400Regular',
-    body: 'Manrope_400Regular',
-    bodyStrong: 'Manrope_700Bold',
-  },
-  {
-    key: 'affiche',
-    label: 'Affiche',
-    title: 'Syne_700Bold',
-    slogan: 'Inter_400Regular',
-    body: 'Inter_400Regular',
-    bodyStrong: 'Inter_500Medium',
-    upper: true,
-  },
+  { key: 'moderne', label: 'Moderne', hint: 'Sans serif', title: 'Inter_700Bold', slogan: 'Inter_400Regular', body: 'Inter_400Regular', bodyStrong: 'Inter_500Medium' },
+  { key: 'elegant', label: 'Élégant', hint: 'Serif', title: 'Fraunces_400Regular', slogan: 'Fraunces_400Regular_Italic', body: 'Inter_400Regular', bodyStrong: 'Inter_500Medium' },
+  { key: 'prestige', label: 'Prestige', hint: 'Serif contrasté', title: 'PlayfairDisplay_700Bold', slogan: 'PlayfairDisplay_700Bold', body: 'Inter_400Regular', bodyStrong: 'Inter_500Medium' },
+  { key: 'affiche', label: 'Affiche', hint: 'Haute et serrée', title: 'BebasNeue_400Regular', slogan: 'Inter_400Regular', body: 'Inter_400Regular', bodyStrong: 'Inter_500Medium', upper: true },
+  { key: 'tech', label: 'Tech', hint: 'Géométrique', title: 'Sora_400Regular', slogan: 'Sora_300Light', body: 'Inter_400Regular', bodyStrong: 'Inter_500Medium' },
+  { key: 'amical', label: 'Amical', hint: 'Arrondie', title: 'Fredoka_500Medium', slogan: 'Fredoka_500Medium', body: 'Inter_400Regular', bodyStrong: 'Inter_500Medium' },
 ];
 
-export const BUTTONS: { key: ButtonKey; label: string; radius: number }[] = [
-  { key: 'carre', label: 'Carré', radius: 2 },
-  { key: 'arrondi', label: 'Arrondi', radius: 10 },
-  { key: 'pilule', label: 'Pilule', radius: 999 },
+/** `radius` : bannière, cartes, images ; les boutons en pilule restent tout ronds. */
+export const BUTTONS: { key: ButtonKey; label: string; radius: number; px: string }[] = [
+  { key: 'arrondi', label: 'Arrondi', radius: 16, px: '16 px' },
+  { key: 'leger', label: 'Léger', radius: 10, px: '10 px' },
+  { key: 'carre', label: 'Carré', radius: 0, px: '0 px' },
+  { key: 'pilule', label: 'Pilule', radius: 22, px: '22 px' },
+];
+
+export const CARDS: { key: CardKey; label: string; hint: string }[] = [
+  { key: 'contour', label: 'Contour', hint: 'Par défaut. Léger et propre.' },
+  { key: 'ombre', label: 'Ombre', hint: 'Les cartes flottent, effet plus « app ».' },
+  { key: 'plat', label: 'Plat', hint: 'Sans bordure, cartes sur fond gris très clair.' },
 ];
 
 export interface Template {
   key: TemplateKey;
   label: string;
-  /** Ligne sous le nom dans P1. */
+  /** Pastille sous le nom dans le choix des mises en page. */
+  badge?: 'Par défaut' | 'Nouveau';
+  /** Ce que montre l'accueil. */
   pitch: string;
-  palette: PaletteKey;
-  font: FontKey;
-  buttons: ButtonKey;
-  layout: LayoutKey;
-  tabs: TabStyle;
+  /** « Idéal pour » (PDF p. 29). */
+  ideal: string;
 }
 
 export const TEMPLATES: Template[] = [
   {
-    key: 'lin',
-    label: 'Lin',
-    pitch: 'Clair et doux, beaucoup d’espace · idéal couture',
-    palette: 'lin',
-    font: 'elegante',
-    buttons: 'pilule',
-    layout: 'grid',
-    tabs: 'underline',
+    key: 'vitrine',
+    label: 'Vitrine',
+    badge: 'Par défaut',
+    pitch: 'Bannière pleine couleur qui défile, dossiers, puis nouveautés en cartes.',
+    ideal: 'Toutes les boutiques : c’est le choix proposé à l’ouverture.',
   },
   {
-    key: 'papier',
-    label: 'Papier',
-    pitch: 'Blanc pur, tes produits en liste avec leur prix',
-    palette: 'papier',
-    font: 'epuree',
-    buttons: 'arrondi',
-    layout: 'list',
-    tabs: 'bar',
+    key: 'douce',
+    label: 'Douce',
+    badge: 'Nouveau',
+    pitch: 'Bannière en carte claire, dossiers en tuiles compactes. Plus calme, plus d’air.',
+    ideal: 'Beauté, santé, bébé, maison : les boutiques qui veulent un ton doux.',
   },
   {
-    key: 'sable',
-    label: 'Sable',
-    pitch: 'Beige et olive, une grande vedette et deux petites',
-    palette: 'sable',
-    font: 'douce',
-    buttons: 'pilule',
-    layout: 'mosaic',
-    tabs: 'chips',
+    key: 'grille',
+    label: 'Grille',
+    pitch: 'Bannière fine, dossiers en onglets, puis une grille de cartes à 2 colonnes.',
+    ideal: 'Grands catalogues : électronique, accessoires, beauté.',
   },
   {
-    key: 'galerie',
-    label: 'Galerie',
-    pitch: 'Une grille de photos, sans texte',
-    palette: 'papier',
-    font: 'affiche',
-    buttons: 'carre',
-    layout: 'gallery',
-    tabs: 'icons',
+    key: 'liste',
+    label: 'Liste',
+    pitch: 'Produits en lignes avec le stock, prix en capsule et bouton « + ». On compare d’un coup d’œil.',
+    ideal: 'Téléphones, accessoires, pièces : les vendeurs qui jouent sur le prix.',
   },
   {
-    key: 'nuit',
-    label: 'Nuit',
-    pitch: 'Sombre et sobre, texte fin',
-    palette: 'nuit',
-    font: 'moderne',
-    buttons: 'pilule',
-    layout: 'grid',
-    tabs: 'underline',
+    key: 'rayons',
+    label: 'Rayons',
+    pitch: 'Une vidéo en vitrine, puis une rangée qui défile pour chaque dossier, comme les rayons d’un magasin.',
+    ideal: 'Boutiques de plusieurs univers : audio, mode, maison.',
+  },
+  {
+    key: 'mosaique',
+    label: 'Mosaïque',
+    pitch: 'Photos et vidéos de tailles variées, prix en capsule posée sur l’image.',
+    ideal: 'Mode, déco, créateurs : quand l’image fait la vente.',
   },
 ];
 
@@ -229,6 +124,10 @@ export const templateOf = (k: string | null | undefined) => TEMPLATES.find((t) =
 export const paletteOf = (k: string | null | undefined) => PALETTES.find((p) => p.key === k);
 export const fontOf = (k: string | null | undefined) => FONTS.find((f) => f.key === k);
 export const buttonRadius = (k: string | null | undefined) => BUTTONS.find((b) => b.key === k)?.radius;
+export const cardOf = (k: string | null | undefined): CardKey => (CARDS.some((c) => c.key === k) ? (k as CardKey) : 'contour');
+
+/** Réglages de départ (« partir de zéro », PDF p. 36 : par défaut). */
+export const DEFAULT_STYLE = { template: 'vitrine', palette: 'blanc', font: 'moderne', buttons: 'arrondi', cards: 'contour' } as const;
 
 /* ---------- Contraste (WCAG), même calcul que public.contrast_ratio ---------- */
 
@@ -249,31 +148,39 @@ export const accentReadable = (hex: string, bg: string) => isHex(hex) && contras
 /** Texte posé sur une couleur : blanc ou presque noir, le plus lisible. */
 export const textOn = (bg: string) => (contrast(bg, '#FFFFFF') >= contrast(bg, '#111111') ? '#FFFFFF' : '#111111');
 
-/** Couleurs proposées dans « Ma couleur ». */
-export const CUSTOM_COLORS = ['#B4532A', '#8A5A44', '#C9A24A', '#6E7552', '#0F7B3F', '#00957A', '#1F7AE0', '#3D5AFE', '#7C3AED', '#C2185B', '#E5372F', '#FB7800', '#F2F2F2', '#F5B700'];
+/** Couleur de la marque (PDF p. 39 : noir, bleu, rouge, vert, ocre, violet ; orange en plus). */
+export const CUSTOM_COLORS = ['#111111', '#1F4FE0', '#B91C1C', '#0F7B5A', '#A8620A', '#7C2AD9', '#E8590C'];
 
 export interface ResolvedTheme {
   template: Template;
   palette: Palette;
   font: FontStyle;
+  /** Coins de la bannière, des cartes et des images. */
   radius: number;
-  /** Bouton principal et onglet actif. */
+  /** Coins des boutons et des capsules de prix. */
+  buttonRadius: number;
+  card: CardKey;
+  /** Bouton principal, prix barrés, badges et onglet actif. */
   accent: string;
   onAccent: string;
   dark: boolean;
 }
 
-/** Réglages publiés → thème prêt à dessiner. Un réglage vide prend la valeur du template. */
-export function resolveTheme(look: { template?: string | null; palette?: string | null; font?: string | null; buttons?: string | null; customAccent?: string | null }): ResolvedTheme {
+/** Réglages publiés → thème prêt à dessiner. Un réglage vide prend la valeur par défaut. */
+export function resolveTheme(look: { template?: string | null; palette?: string | null; font?: string | null; buttons?: string | null; cards?: string | null; customAccent?: string | null }): ResolvedTheme {
   const template = templateOf(look.template);
-  const palette = paletteOf(look.palette) ?? paletteOf(template.palette)!;
-  const font = fontOf(look.font) ?? fontOf(template.font)!;
+  const palette = paletteOf(look.palette) ?? paletteOf(DEFAULT_STYLE.palette)!;
+  const font = fontOf(look.font) ?? fontOf(DEFAULT_STYLE.font)!;
   const accent = isHex(look.customAccent) && accentReadable(look.customAccent, palette.bg) ? look.customAccent : palette.accent;
+  const key = (BUTTONS.find((b) => b.key === look.buttons) ?? BUTTONS[0]!).key;
+  const radius = buttonRadius(key)!;
   return {
     template,
     palette,
     font,
-    radius: buttonRadius(look.buttons) ?? buttonRadius(template.buttons)!,
+    radius,
+    buttonRadius: key === 'pilule' ? 999 : radius,
+    card: cardOf(look.cards),
     accent,
     onAccent: textOn(accent),
     dark: luminance(palette.bg) < 0.2,

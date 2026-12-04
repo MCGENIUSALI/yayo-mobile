@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
-import { resolveTheme, type ButtonKey, type FontKey, type PaletteKey, type TemplateKey } from '@/domain/shopTemplates';
+import { resolveTheme, type ButtonKey, type CardKey, type FontKey, type PaletteKey, type TemplateKey } from '@/domain/shopTemplates';
 import { supabase } from '@/lib/supabase';
 import { rpcFailure, type OrdersFailure } from './serverOrders';
 import type { ServerRules } from './serverRules';
@@ -59,6 +59,7 @@ export interface LookDraft {
   customAccent?: string;
   font?: FontKey;
   buttons?: ButtonKey;
+  cards?: CardKey;
   coverMode: CoverMode;
   /** Recadrage vertical de la couverture : 0 = haut, 1 = bas. */
   coverFocus: number;
@@ -120,6 +121,7 @@ export interface ShopLook {
   customAccent?: string;
   font?: FontKey;
   buttons?: ButtonKey;
+  cards?: CardKey;
   coverMode: CoverMode;
   coverFocus: number;
   coverZoom: number;
@@ -174,6 +176,7 @@ interface LookRow {
   custom_accent?: string | null;
   font?: FontKey | null;
   buttons?: ButtonKey | null;
+  cards?: CardKey | null;
   cover_mode?: CoverMode | null;
   cover_focus?: number | null;
   cover_zoom?: number | null;
@@ -213,6 +216,7 @@ export function toDraft(row: LookRow | null, url: (p: string | null) => string |
     customAccent: row.custom_accent ?? undefined,
     font: row.font ?? undefined,
     buttons: row.buttons ?? undefined,
+    cards: row.cards ?? undefined,
     coverMode: row.cover_mode ?? 'photo',
     coverFocus: row.cover_focus ?? 0.5,
     coverZoom: row.cover_zoom ?? 1,
@@ -316,6 +320,7 @@ export function lookPayload(d: LookDraft, files: { banner: string | null; logo: 
     custom_accent: d.customAccent && resolveTheme(d).accent === d.customAccent ? d.customAccent.toLowerCase() : null,
     font: d.font ?? null,
     buttons: d.buttons ?? null,
+    cards: d.cards ?? null,
     cover_mode: d.coverMode,
     cover_focus: Math.round(d.coverFocus * 100) / 100,
     cover_zoom: Math.round(d.coverZoom * 100) / 100,
@@ -360,6 +365,7 @@ export function lookFromRow(row: LookRow & { reviews?: ShopReview[] }, url: (p: 
     customAccent: row.custom_accent ?? undefined,
     font: row.font ?? undefined,
     buttons: row.buttons ?? undefined,
+    cards: row.cards ?? undefined,
     coverMode: row.cover_mode ?? 'photo',
     coverFocus: row.cover_focus ?? 0.5,
     coverZoom: row.cover_zoom ?? 1,
@@ -388,9 +394,9 @@ export function toggleFeatured(list: string[], id: string): string[] {
   if (list.includes(id)) return list.filter((x) => x !== id);
   return list.length >= FEATURED_MAX ? list : [...list, id];
 }
-/** P1 : un nouveau template remet palette, police et boutons à ses valeurs ; « Ma couleur » est gardée si elle reste lisible. */
-export function pickTemplate(d: LookDraft, template: TemplateKey): Partial<LookDraft> {
-  return { template, palette: undefined, font: undefined, buttons: undefined, customAccent: d.customAccent };
+/** Choisir une mise en page ne change pas le style : couleur, police, coins, cartes et fond restent (PDF p. 29 et 38). */
+export function pickTemplate(_d: LookDraft, template: TemplateKey): Partial<LookDraft> {
+  return { template };
 }
 
 /** SV22 : déplace une section d'un cran (« Tous les produits » reste en dernier, hors liste). */

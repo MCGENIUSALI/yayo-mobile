@@ -20,7 +20,7 @@ const SCALE = 0.5;
 const CARD_W = 390 * SCALE;
 const GAP = space.lg;
 
-/** P1 · Choisis ton style (US-33b) : carrousel des 5 templates, montrés avec les vrais produits de la boutique. */
+/** P1 · Choisis ton style (US-33b) : carrousel des 6 mises en page, montrés avec les vrais produits de la boutique. */
 export default function LookTemplates() {
   useTemplateFonts();
   const { width } = useWindowDimensions();
@@ -91,9 +91,6 @@ export default function LookTemplates() {
                 look={{
                   ...base,
                   template: x.key,
-                  palette: undefined,
-                  font: undefined,
-                  buttons: undefined,
                 }}
                 items={items}
                 collections={collections}
@@ -105,7 +102,7 @@ export default function LookTemplates() {
           <Text
             align="center"
             style={{
-              fontFamily: fontOf(t.font)!.title,
+              fontFamily: fontOf('moderne')!.title,
               fontSize: 26,
               color: color.text.primary,
             }}
