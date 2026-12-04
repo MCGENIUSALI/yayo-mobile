@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { resolveTheme } from '@/domain/shopTemplates';
-import { siteTheme, siteUrl, type SiteSettings } from '@/domain/minisite';
+import { siteTheme, type SiteSettings } from '@/domain/minisite';
 import { products, shops } from '@/domain/catalog';
 import { statusAt } from '@/domain/content';
 import { formatDay } from '@/domain/format';
@@ -14,6 +14,7 @@ import { isServerMode } from '@/lib/supabase';
 import { filterShopTab, shopProducts, shopRating, shopTabs } from '@/domain/search';
 import type { Shop } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
+import { previewUrl } from '@/store/serverAffiliate';
 import { accentHex, loadShopLook, type ShopLook } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
@@ -114,7 +115,7 @@ function ShopPage({ shop }: { shop: Shop }) {
         collections={collections}
         following={following}
         onFollow={toggle}
-        onShare={() => Share.share({ message: `${shop.name} sur YA YO · ${shop.tagline ?? shop.category ?? 'Boutique'} à ${shop.area}` }).catch(() => undefined)}
+        onShare={() => Share.share({ message: `${shop.name} sur YA YO · ${shop.tagline ?? shop.category ?? 'Boutique'} à ${shop.area}\n${previewUrl('b', shop.id)}` }).catch(() => undefined)}
       />
     );
   }
@@ -126,7 +127,7 @@ function ShopPage({ shop }: { shop: Shop }) {
         action={{
           icon: Share2,
           label: 'Partager la boutique',
-          onPress: () => Share.share({ message: `${shop.name} sur YA YO · ${shop.tagline ?? shop.category ?? 'Boutique'} à ${shop.area}` }).catch(() => undefined),
+          onPress: () => Share.share({ message: `${shop.name} sur YA YO · ${shop.tagline ?? shop.category ?? 'Boutique'} à ${shop.area}\n${previewUrl('b', shop.id)}` }).catch(() => undefined),
         }}
         background={color.bg.canvas}
       />
@@ -345,7 +346,7 @@ function MiniSitePage({
   // Un dossier ouvert : ses produits, sous son nom, dans la même mise en page.
   const shown: SiteSettings = open ? { ...site, blocks: [{ id: 'dossier', kind: 'produits', on: true, source: 'selection', heading: open.name, productIds: open.productIds }] } : site;
   const share = () =>
-    Share.share({ message: `${site.shareTitle || `${site.name || shop.name} sur YA YO`}\n${look.slogan ? `${look.slogan}\n` : ''}${siteUrl(shop.id)}` }).catch(() => undefined);
+    Share.share({ message: `${site.shareTitle || `${site.name || shop.name} sur YA YO`}\n${look.slogan ? `${look.slogan}\n` : ''}${previewUrl('b', shop.id)}` }).catch(() => undefined);
   const chrome = t.bg.dark ? '#1F1F1F' : '#F2F2F2';
   return (
     <Screen background={t.bg.bg}>

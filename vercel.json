@@ -6,6 +6,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/s/:t/:id",
+      "destination": "/api/share?t=:t&id=:id"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

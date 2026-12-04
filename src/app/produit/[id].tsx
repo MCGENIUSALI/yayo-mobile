@@ -1,14 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Share2, ShoppingCart } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getShop, products } from '@/domain/catalog';
 import { formatFC } from '@/domain/money';
 import { addToCartError } from '@/domain/state';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
-import { affiliationOpen, myRefCode, refUrl } from '@/store/serverAffiliate';
+import { affiliationOpen, estimatedGain, myRefCode, previewUrl, shopAffiliateRate } from '@/store/serverAffiliate';
 import { useServerRules } from '@/store/serverRules';
 import { useRequireAccount } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
@@ -22,6 +22,7 @@ import { haptic, PressableScale } from '@/ui/Pressable';
 import { WishlistButton } from '@/ui/Catalog';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
+import { ShareSheet } from '@/ui/ShareSheet';
 import { IconButton } from '@/ui/TopAppBar';
 
 /** B4 · Fiche produit (+ E6 · Produit en rupture). */
@@ -44,6 +45,20 @@ export default function ProductScreen() {
   // Server mode: the product can arrive after the screen opened; its first color is then preselected.
   const colorName = picked || product?.colors[0]?.name || '';
   const [qty, setQty] = useState(1);
+  const [sharing, setSharing] = useState(false);
+  const [refCode, setRefCode] = useState<string | null>(null);
+  const [rate, setRate] = useState<number | null>(null);
+  const shopId = product?.shopId;
+  // Ouverture du partage : on charge ton code et le taux de la boutique pour annoncer le gain.
+  useEffect(() => {
+    if (!sharing || !earns || !shopId) return;
+    let live = true;
+    void myRefCode().then((r) => live && setRefCode(r.ok ? r.value : null));
+    void shopAffiliateRate(shopId).then((r) => live && setRate(r));
+    return () => {
+      live = false;
+    };
+  }, [sharing, earns, shopId]);
 
   if (!product) {
     return (
@@ -86,11 +101,7 @@ export default function ProductScreen() {
                 <IconButton
                   icon={Share2}
                   label="Partager"
-                  onPress={async () => {
-                    const code = earns ? await myRefCode().then((r) => (r.ok ? r.value : null)) : null;
-                    const text = `${product.name} · ${formatFC(product.price)} sur YA YO`;
-                    await Share.share({ message: code ? `${text} : ${refUrl(code, product.id)}` : text }).catch(() => undefined);
-                  }}
+                  onPress={() => setSharing(true)}
                 />
                 <WishlistButton productId={product.id} name={product.shortName} size={44} tone="bar" />
               </View>
@@ -185,6 +196,15 @@ export default function ProductScreen() {
           </>
         )}
       </BottomBar>
+      <ShareSheet
+        visible={sharing}
+        onClose={() => setSharing(false)}
+        title="Partager ce produit"
+        message={`${product.name} · ${formatFC(product.price)} sur YA YO`}
+        url={previewUrl('p', product.id, earns ? refCode : null)}
+        gain={earns ? estimatedGain(product.price, rate) : undefined}
+        rate={rate}
+      />
     </Screen>
   );
 }

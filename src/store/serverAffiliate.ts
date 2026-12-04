@@ -44,6 +44,30 @@ export function refUrl(code: string, productId?: string, base: string = process.
   return `${base.replace(/\/+$/, '')}/r/${code}${productId ? `?p=${encodeURIComponent(productId)}` : ''}`;
 }
 
+/**
+ * Lien à partager : une page d'aperçu (photo, nom, prix) pour WhatsApp et les réseaux, qui renvoie ensuite
+ * vers l'app. Avec le code de l'acheteur, le clic compte pour son affiliation.
+ */
+export function previewUrl(kind: 'p' | 'b', id: string, code?: string | null, base: string = process.env.EXPO_PUBLIC_WEB_URL?.trim() || DEFAULT_WEB_URL): string {
+  return `${base.replace(/\/+$/, '')}/s/${kind}/${encodeURIComponent(id)}${kind === 'p' && code ? `?r=${code}` : ''}`;
+}
+
+/** Gain estimé pour une vente à ce prix, au taux de la boutique. */
+export const estimatedGain = (price: number, rate: number | null | undefined) => (rate ? Math.floor((price * rate) / 100) : 0);
+
+/** Taux d'affiliation d'une boutique (public), null si elle n'en propose pas. */
+export async function shopAffiliateRate(shopId: string, c?: SupabaseClient | null): Promise<number | null> {
+  const db = c ?? supabase;
+  if (!db) return null;
+  try {
+    const { data } = await db.from('shops').select('affiliate_rate').eq('id', shopId).maybeSingle();
+    const r = data?.affiliate_rate;
+    return r == null ? null : Number(r);
+  } catch {
+    return null;
+  }
+}
+
 /* ---------- Dernier clic sur ce téléphone ---------- */
 
 const CLICK_KEY = 'yayo.ref.click';

@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { attachReferral, parseRefCode, refUrl, requestWithdrawal, shopShare, withdrawalOpen } from '../serverAffiliate';
+import { attachReferral, estimatedGain, previewUrl, parseRefCode, refUrl, requestWithdrawal, shopShare, withdrawalOpen } from '../serverAffiliate';
 
 jest.mock('@/lib/supabase', () => ({ supabase: null, isServerMode: () => false }));
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: async () => null, setItem: async () => undefined }));
@@ -42,5 +42,17 @@ describe('affiliation', () => {
     expect(calls).toEqual(['request_withdrawal:20000', 'pawapay-payout:{"withdrawalId":"w1"}']);
     const refused = { rpc: async () => ({ data: null, error: { message: 'Le retrait des gains arrive bientôt sur YA YO.', hint: 'WITHDRAWAL_CLOSED', code: 'P0001' } }) } as never;
     expect(await requestWithdrawal(20000, '81 234 5678', refused)).toMatchObject({ ok: false, code: 'WITHDRAWAL_CLOSED' });
+  });
+});
+
+describe('partage avec aperçu', () => {
+  it('le lien produit porte le code, celui de la boutique non', () => {
+    expect(previewUrl('p', 'abc', 'K7F2Q9', 'https://x.app/')).toBe('https://x.app/s/p/abc?r=K7F2Q9');
+    expect(previewUrl('p', 'abc', null, 'https://x.app')).toBe('https://x.app/s/p/abc');
+    expect(previewUrl('b', 'abc', 'K7F2Q9', 'https://x.app')).toBe('https://x.app/s/b/abc');
+  });
+  it('estime le gain au taux de la boutique', () => {
+    expect(estimatedGain(65000, 5)).toBe(3250);
+    expect(estimatedGain(65000, null)).toBe(0);
   });
 });
