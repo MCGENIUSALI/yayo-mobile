@@ -18,12 +18,16 @@ const W = 800;
 const H = 420;
 const k = W / 1200;
 
-/** Inter (la police de l'app) : sans elle, la carte n'a pas de gras. */
-async function fonts() {
+/** Inter (la police de l'app), servie par le site (dossier public/fonts) : sans elle, la carte n'a pas de gras. */
+async function fonts(origin: string) {
   const load = async (file: string) => {
     try {
-      const r = await fetch(new URL(`./fonts/${file}`, import.meta.url));
-      return r.ok ? await r.arrayBuffer() : null;
+      const r = await fetch(`${origin}/fonts/${file}`);
+      if (!r.ok) return null;
+      const buf = await r.arrayBuffer();
+      // Un vrai fichier TrueType commence par 00 01 00 00 : sinon (page HTML…), on s'en passe.
+      const head = new Uint8Array(buf, 0, 4);
+      return head[0] === 0 && head[1] === 1 && head[2] === 0 && head[3] === 0 ? buf : null;
     } catch {
       return null;
     }
@@ -34,6 +38,7 @@ async function fonts() {
     ...(bold ? [{ name: 'Inter', data: bold, weight: 700 as const, style: 'normal' as const }] : []),
   ];
 }
+
 const INK = '#0A0A0B';
 const MUTE = '#6B6B72';
 
@@ -168,6 +173,7 @@ function genericCard(): Node {
 
 export default async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
+  const origin = `${req.headers.get('x-forwarded-proto') ?? 'https'}://${req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? url.host}`;
   const kind = url.searchParams.get('kind');
   const p = await previewFor(kind, url.searchParams.get('id'), null);
   const node = p.product ? productCard(p) : p.kind === 'boutique' && p.shop ? shopCard(p) : genericCard();
@@ -176,7 +182,7 @@ export default async function handler(req: Request): Promise<Response> {
   return new ImageResponse(root as unknown as React.ReactElement, {
     width: W,
     height: H,
-    fonts: await fonts(),
+    fonts: await fonts(origin),
     headers: { 'cache-control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800' },
   });
 }
