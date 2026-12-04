@@ -22,6 +22,7 @@ import { CheckoutSteps, Section, SelectCard, TextField } from '@/ui/Form';
 import { BottomBar, Card, Content, Divider, Screen } from '@/ui/Layout';
 import { haptic } from '@/ui/Pressable';
 import { SwitchRow } from '@/ui/Seller';
+import { readSaved } from '@/store/savedWallet';
 import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
@@ -84,6 +85,15 @@ export default function PaymentStep() {
       };
     }, [referral]),
   );
+
+  // Numéro enregistré dans Profil > Moyens de paiement : proposé si le champ est vide.
+  useEffect(() => {
+    if (draft.msisdn) return;
+    void readSaved().then((l) => {
+      if (l[0]) dispatch({ type: 'draft/update', patch: { msisdn: formatLocalMsisdn(l[0].digits) } });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const active = state.activeCheckoutId ? state.checkouts[state.activeCheckoutId] : undefined;
   const digits = draft.msisdn.replace(/\D/g, '');

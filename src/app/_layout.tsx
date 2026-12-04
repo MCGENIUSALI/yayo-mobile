@@ -148,6 +148,7 @@ function RootStack() {
         <Stack.Screen name="suivi/annuler/[id]" />
         <Stack.Screen name="suivi/litige/[id]" />
         <Stack.Screen name="compte/adresses" />
+        <Stack.Screen name="compte/paiement" />
         <Stack.Screen name="compte/adresse" />
         <Stack.Screen name="compte/supprimer" />
         <Stack.Screen name="compte/confirmer-suppression" />

@@ -109,7 +109,7 @@ function ProfileScreen() {
             icon={Wallet}
             title="Moyens de paiement"
             value={lastOperator}
-            onPress={() => toast('Tu choisis ton moyen de paiement à chaque commande. L’enregistrement arrive dans une prochaine version.')}
+            onPress={() => router.push('/compte/paiement')}
           />
           <MenuRow
             icon={Bookmark}
