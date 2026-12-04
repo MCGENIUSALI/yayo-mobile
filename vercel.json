@@ -10,7 +10,23 @@
       "destination": "/api/share?t=:t&id=:id"
     },
     {
-      "source": "/(.*)",
+      "source": "/produit/:id",
+      "destination": "/api/meta?kind=produit&id=:id"
+    },
+    {
+      "source": "/boutique/:id",
+      "destination": "/api/meta?kind=boutique&id=:id"
+    },
+    {
+      "source": "/p/:code",
+      "destination": "/api/meta?kind=lien&id=:code"
+    },
+    {
+      "source": "/r/:code",
+      "destination": "/api/meta?kind=ref&id=:code"
+    },
+    {
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Share2, ShoppingCart } from 'lucide-react-native';
+import { ArrowLeft, Gift, Share2, ShoppingCart } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,8 +8,7 @@ import { formatFC } from '@/domain/money';
 import { addToCartError } from '@/domain/state';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
-import { affiliationOpen, estimatedGain, myRefCode, previewUrl, shopAffiliateRate } from '@/store/serverAffiliate';
-import { useServerRules } from '@/store/serverRules';
+import { parseRefCode, trackRef } from '@/store/serverAffiliate';
 import { useRequireAccount } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
 import { color, space } from '@/theme/tokens';
@@ -22,20 +21,25 @@ import { haptic, PressableScale } from '@/ui/Pressable';
 import { WishlistButton } from '@/ui/Catalog';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
-import { ShareSheet } from '@/ui/ShareSheet';
 import { IconButton } from '@/ui/TopAppBar';
+import { ShareEarnDialog, useShareGain } from '@/ui/ShareEarn';
 
 /** B4 · Fiche produit (+ E6 · Produit en rupture). */
 export default function ProductScreen() {
-  const { id, added } = useLocalSearchParams<{ id: string; added?: string }>();
+  const { id, added, ref } = useLocalSearchParams<{ id: string; added?: string; ref?: string }>();
   const product = id ? products[id] : undefined;
   const insets = useSafeAreaInsets();
   const { state } = useStore();
   const toast = useToast();
   const requireAccount = useRequireAccount();
-  // US-34 : connecté, le partage porte ton lien d'affilié (gain sur les achats livrés).
-  const rules = useServerRules();
-  const earns = isServerMode() && affiliationOpen(rules) && !!state.auth.session;
+  // Affiliation acheteur : le partage ouvre « Partager et gagner » (lien personnel créé tout seul).
+  const [sharing, setSharing] = useState(false);
+  const { gain } = useShareGain(product);
+  // Arrivée par le lien d'un ami (« /produit/ID?ref=CODE ») : le clic est gardé 7 jours par la base.
+  const refCode = typeof ref === 'string' ? parseRefCode(ref) : null;
+  useEffect(() => {
+    if (refCode && id && isServerMode()) void trackRef(refCode, id);
+  }, [refCode, id]);
   // Back from A9 sign-in: the product was just added (A9 « tu reprends exactement où tu en étais »).
   useEffect(() => {
     if (added) toast('Ajouté au panier', 'success');
@@ -45,20 +49,6 @@ export default function ProductScreen() {
   // Server mode: the product can arrive after the screen opened; its first color is then preselected.
   const colorName = picked || product?.colors[0]?.name || '';
   const [qty, setQty] = useState(1);
-  const [sharing, setSharing] = useState(false);
-  const [refCode, setRefCode] = useState<string | null>(null);
-  const [rate, setRate] = useState<number | null>(null);
-  const shopId = product?.shopId;
-  // Ouverture du partage : on charge ton code et le taux de la boutique pour annoncer le gain.
-  useEffect(() => {
-    if (!sharing || !earns || !shopId) return;
-    let live = true;
-    void myRefCode().then((r) => live && setRefCode(r.ok ? r.value : null));
-    void shopAffiliateRate(shopId).then((r) => live && setRate(r));
-    return () => {
-      live = false;
-    };
-  }, [sharing, earns, shopId]);
 
   if (!product) {
     return (
@@ -170,6 +160,21 @@ export default function ProductScreen() {
             </View>
           )}
 
+          {gain ? (
+            <PressableScale onPress={() => setSharing(true)} accessibilityRole="button" accessibilityLabel={`Partager et gagner ${formatFC(gain)}`} haptic="selection" scaleTo={pressScale.card} style={styles.earn}>
+              <View style={styles.earnIcon}>
+                <Gift size={18} color={color.text.inverse} strokeWidth={2} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="labelM">Partage et gagne {formatFC(gain)}</Text>
+                <Text variant="bodyS" color={color.text.secondary}>
+                  Si quelqu’un l’achète avec ton lien, après la livraison.
+                </Text>
+              </View>
+              <Share2 size={18} color={color.icon.primary} strokeWidth={2} />
+            </PressableScale>
+          ) : null}
+
           <EscrowBanner variant="compact" />
 
           <View style={{ gap: space.xs }}>
@@ -196,20 +201,14 @@ export default function ProductScreen() {
           </>
         )}
       </BottomBar>
-      <ShareSheet
-        visible={sharing}
-        onClose={() => setSharing(false)}
-        title="Partager ce produit"
-        message={`${product.name} · ${formatFC(product.price)} sur YA YO`}
-        url={previewUrl('p', product.id, earns ? refCode : null)}
-        gain={earns ? estimatedGain(product.price, rate) : undefined}
-        rate={rate}
-      />
+      <ShareEarnDialog product={sharing ? product : null} visible={sharing} onClose={() => setSharing(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  earn: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: '#FDBA74', backgroundColor: '#FFF7ED' },
+  earnIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#FB7800', alignItems: 'center', justifyContent: 'center' },
   missing: { padding: space.screen, gap: space.lg },
   gallery: { height: 340, overflow: 'hidden' },
   galleryTop: {

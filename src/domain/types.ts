@@ -48,6 +48,8 @@ export interface Shop {
   tagline?: string;
   /** Cash on delivery accepted (B3 filter "Paiement à la livraison"). */
   acceptsCash?: boolean;
+  /** Part offerte à l'acheteur qui partage un produit de la boutique (%), null : pas d'affiliation. */
+  affiliateRate?: number | null;
 }
 
 /** Top-level universe a product belongs to (E3 · Catégories). */

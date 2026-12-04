@@ -6,8 +6,9 @@ import {
   useFonts,
 } from '@expo-google-fonts/inter';
 import { router, SplashScreen, Stack } from 'expo-router';
+import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -56,9 +57,30 @@ export default function RootLayout() {
  * themselves when the session changes (sign-in, sign-out, expiry, suspension,
  * deletion), so no screen navigates "into" the app.
  */
+/** Lien partagé (produit, boutique, lien de paiement, lien d'un ami) ouvert au premier lancement. */
+const SHARED_PATH = /^\/(produit|boutique|p|r)\/[^/]+/;
+function openedFromSharedLink(): boolean {
+  try {
+    const url = Linking.getLinkingURL();
+    if (!url) return false;
+    const path = (Linking.parse(url).path ?? '').replace(/^\/+/, '');
+    return SHARED_PATH.test(`/${path}`);
+  } catch {
+    return false;
+  }
+}
+
 function RootStack() {
-  const { state } = useStore();
-  const gate = authGate(state.auth);
+  const { state, dispatch } = useStore();
+  // Quelqu'un ouvre le lien d'un produit partagé sur WhatsApp : il voit le produit tout de suite,
+  // sans passer par l'introduction (sinon le produit et le lien de l'ami seraient perdus).
+  const [shared] = useState(openedFromSharedLink);
+  const skipIntro = shared && !state.auth.onboardingDone;
+  useEffect(() => {
+    if (skipIntro) dispatch({ type: 'auth/onboarded' });
+  }, [skipIntro, dispatch]);
+  const raw = authGate(state.auth);
+  const gate = raw === 'onboarding' && shared ? 'guest' : raw;
   const mode = effectiveMode(state);
   const signedIn = gate === 'app';
   const browsing = gate === 'app' || gate === 'guest';

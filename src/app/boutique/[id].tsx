@@ -7,6 +7,8 @@ import { ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { resolveTheme } from '@/domain/shopTemplates';
 import { siteTheme, type SiteSettings } from '@/domain/minisite';
+import { shopShareText, shopShareUrl } from '@/domain/affiliate';
+import { parseRefCode, trackRef } from '@/store/serverAffiliate';
 import { products, shops } from '@/domain/catalog';
 import { statusAt } from '@/domain/content';
 import { formatDay } from '@/domain/format';
@@ -14,7 +16,6 @@ import { isServerMode } from '@/lib/supabase';
 import { filterShopTab, shopProducts, shopRating, shopTabs } from '@/domain/search';
 import type { Shop } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
-import { previewUrl } from '@/store/serverAffiliate';
 import { accentHex, loadShopLook, type ShopLook } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
@@ -35,7 +36,12 @@ import { TopAppBar } from '@/ui/TopAppBar';
 
 /** B5 · Boutique vendeur: identity, trust signals, follow, catalogue by family. B5b when the shop is Premium (US-33). */
 export default function ShopScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, ref } = useLocalSearchParams<{ id: string; ref?: string }>();
+  // Arrivée par le lien d'un acheteur (« /boutique/ID?ref=CODE ») : le clic est gardé par la base.
+  const refCode = typeof ref === 'string' ? parseRefCode(ref) : null;
+  useEffect(() => {
+    if (refCode && isServerMode()) void trackRef(refCode);
+  }, [refCode]);
   // Re-renders when the server catalogue arrives (opened from a link before it was loaded).
   useStore();
   const shop = id ? shops[id] : undefined;
@@ -115,7 +121,7 @@ function ShopPage({ shop }: { shop: Shop }) {
         collections={collections}
         following={following}
         onFollow={toggle}
-        onShare={() => Share.share({ message: `${shop.name} sur YA YO · ${shop.tagline ?? shop.category ?? 'Boutique'} à ${shop.area}\n${previewUrl('b', shop.id)}` }).catch(() => undefined)}
+        onShare={() => Share.share({ message: shopShareText({ name: shop.name, slogan: shop.tagline ?? undefined }, shopShareUrl(shop.id)) }).catch(() => undefined)}
       />
     );
   }
@@ -127,7 +133,7 @@ function ShopPage({ shop }: { shop: Shop }) {
         action={{
           icon: Share2,
           label: 'Partager la boutique',
-          onPress: () => Share.share({ message: `${shop.name} sur YA YO · ${shop.tagline ?? shop.category ?? 'Boutique'} à ${shop.area}\n${previewUrl('b', shop.id)}` }).catch(() => undefined),
+          onPress: () => Share.share({ message: shopShareText({ name: shop.name, slogan: shop.tagline ?? undefined }, shopShareUrl(shop.id)) }).catch(() => undefined),
         }}
         background={color.bg.canvas}
       />
@@ -346,7 +352,7 @@ function MiniSitePage({
   // Un dossier ouvert : ses produits, sous son nom, dans la même mise en page.
   const shown: SiteSettings = open ? { ...site, blocks: [{ id: 'dossier', kind: 'produits', on: true, source: 'selection', heading: open.name, productIds: open.productIds }] } : site;
   const share = () =>
-    Share.share({ message: `${site.shareTitle || `${site.name || shop.name} sur YA YO`}\n${look.slogan ? `${look.slogan}\n` : ''}${previewUrl('b', shop.id)}` }).catch(() => undefined);
+    Share.share({ message: `${site.shareTitle || `${site.name || shop.name} sur YA YO`}\n${look.slogan ? `${look.slogan}\n` : ''}${shopShareUrl(shop.id)}` }).catch(() => undefined);
   const chrome = t.bg.dark ? '#1F1F1F' : '#F2F2F2';
   return (
     <Screen background={t.bg.bg}>

@@ -1,8 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
-import { BadgeCheck, CalendarDays, Copy, MessageCircle, ShieldCheck, Undo2 } from 'lucide-react-native';
+import { CalendarDays, Copy, MessageCircle, Tag } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { bestToShare } from '@/domain/affiliate';
+import { products, shops } from '@/domain/catalog';
+import { formatDay } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { formatLocalMsisdn } from '@/domain/paymentProvider';
 import { isServerMode } from '@/lib/supabase';
@@ -12,7 +15,6 @@ import {
   loadAffiliateSummary,
   loadWithdrawals,
   myRefCode,
-  refUrl,
   requestWithdrawal,
   sendWithdrawal,
   withdrawalMin,
@@ -24,18 +26,19 @@ import {
 import { useServerRules } from '@/store/serverRules';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
-import { SummaryRow } from '@/ui/Commerce';
+import { ProductImage } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
 import { TextField } from '@/ui/Form';
-import { Card, Content, Divider, Screen } from '@/ui/Layout';
-import { haptic } from '@/ui/Pressable';
-import { EmptyState, StatTile } from '@/ui/Seller';
+import { Content, Screen } from '@/ui/Layout';
+import { haptic, PressableScale } from '@/ui/Pressable';
+import { EmptyState } from '@/ui/Seller';
+import { ShareEarnDialog } from '@/ui/ShareEarn';
+import { Badge } from '@/ui/Status';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
 
-const STATE_LABEL = { available: 'Disponible', pending: 'En attente de la livraison', cancelled: 'Annulé (remboursé)' } as const;
-const STATE_ICON = { available: BadgeCheck, pending: ShieldCheck, cancelled: Undo2 } as const;
+const STATE_LABEL = { available: 'Disponible', pending: 'En livraison', cancelled: 'Annulée' } as const;
 
 /**
  * D20 · Mes gains (US-34). Chaque client a un lien personnel ; il touche le taux
@@ -55,6 +58,7 @@ export default function MyGains() {
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | undefined>();
+  const [sharing, setSharing] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -94,14 +98,8 @@ export default function MyGains() {
     );
   }
 
-  const url = code ? refUrl(code) : '';
   const rate = Number(rules?.affiliate_default_rate ?? 5);
   const days = Number(rules?.affiliate_window_days ?? 7);
-  const share = async () => {
-    const text = `Achète sur YA YO avec mon lien : tu ne paies le vendeur qu’après la livraison. ${url}`;
-    const wa = `https://wa.me/?text=${encodeURIComponent(text)}`;
-    await Linking.openURL(Platform.OS === 'web' ? wa : `whatsapp://send?text=${encodeURIComponent(text)}`).catch(() => Linking.openURL(wa).catch(() => undefined));
-  };
   const canWithdraw = withdrawalOpen(rules);
   const minFc = withdrawalMin(rules);
   const withdrawn = withdrawals.filter((w) => w.status !== 'failed').reduce((t, w) => t + w.amount, 0);
@@ -132,77 +130,158 @@ export default function MyGains() {
     if (s2.ok) setSum(s2.value);
   };
   const copy = async () => {
-    await Clipboard.setStringAsync(url);
-    toast('Lien copié.', 'success');
+    if (!code) return;
+    await Clipboard.setStringAsync(code);
+    toast('Code copié.', 'success');
   };
+  const has = !!sum && (sum.orders > 0 || sum.available > 0 || sum.pending > 0);
+  const toShare = bestToShare(Object.values(products), (shopId) => shops[shopId]?.affiliateRate ?? null, 4);
 
   return (
     <Screen>
       <TopAppBar title="Mes gains" />
       <Content gap={space.lg}>
         {error ? <Alert tone="danger" title="Gains non chargés" body={error} /> : null}
-        <Card gap={space.sm} style={styles.hero}>
-          <Text variant="labelM" color={color.text.inverse}>
-            Gains disponibles
+        <View style={styles.hero}>
+          <Text variant="caption" color="rgba(255,255,255,0.7)">
+            {has ? 'Disponible' : 'Tes gains'}
           </Text>
-          <Text variant="h2" color={color.text.inverse}>
+          <Text variant="h1" color="#FFFFFF">
             {formatFC(sum?.balance ?? 0)}
           </Text>
-          <Text variant="bodyS" color={color.text.inverse}>
-            Versés quand les commandes sont livrées. Utilise-les pour acheter sur YA YO, ou retire-les.
+          <Text variant="bodyS" color="rgba(255,255,255,0.8)">
+            {has ? (
+              <>
+                En attente de livraison : <Text variant="labelS" color="#FFFFFF">{formatFC(sum?.pending ?? 0)}</Text>
+              </>
+            ) : (
+              'Ta première vente t’attend'
+            )}
           </Text>
-          <View style={styles.two}>
-            <Button label="Acheter avec mes gains" variant="accent" size="M" style={styles.heroBtn} disabled={(sum?.balance ?? 0) <= 0} onPress={() => router.push('/')} />
-            <Button label="Retirer" variant="outline" size="M" style={styles.heroBtn} disabled={canWithdraw && ((sum?.balance ?? 0) < minFc || pending)} onPress={() => (canWithdraw ? openSheet() : toast('Le retrait des gains arrive bientôt.'))} />
-          </View>
-        </Card>
-        <View style={styles.two}>
-          <View style={{ flex: 1 }}>
-            <StatTile icon={ShieldCheck} label="En attente (livraison)" value={formatFC(sum?.pending ?? 0)} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <StatTile icon={CalendarDays} label="Ce mois" value={formatFC(sum?.month ?? 0)} />
-          </View>
+          {has ? (
+            <View style={{ gap: space.sm, marginTop: space.sm }}>
+              <Button
+                label={canWithdraw ? 'Retirer sur Mobile Money' : 'Retrait sur Mobile Money bientôt'}
+                variant="accent"
+                fill
+                disabled={!canWithdraw || (sum?.balance ?? 0) < minFc || pending}
+                onPress={openSheet}
+              />
+              <PressableScale onPress={() => router.push('/')} disabled={(sum?.balance ?? 0) <= 0} accessibilityRole="button" accessibilityLabel="Payer mes achats avec mes gains" style={{ alignSelf: 'center' }}>
+                <Text variant="labelS" color="#FFFFFF">
+                  Ou paie tes achats avec tes gains ›
+                </Text>
+              </PressableScale>
+            </View>
+          ) : null}
         </View>
 
-        <View style={{ gap: space.sm }}>
-          <Text variant="labelM">Ton lien personnel</Text>
-          <View style={styles.url}>
-            <Text variant="labelM" numberOfLines={1} style={{ flex: 1 }}>
-              {url || 'Chargement…'}
+        {has ? (
+          <View style={styles.stats}>
+            <Stat value={String(sum?.orders ?? 0)} label="ventes" />
+            <Stat value={formatFC(sum?.month ?? 0)} label="ce mois" />
+            <Stat value={formatFC((sum?.available ?? 0) + (sum?.pending ?? 0))} label="gagnés" />
+          </View>
+        ) : (
+          <View style={{ gap: space.md }}>
+            <Text variant="caption" color={color.text.tertiary} style={styles.kicker}>
+              COMMENT ÇA MARCHE
             </Text>
+            {[
+              { t: 'Partage un produit', b: 'Bouton « Partager » sur n’importe quel produit : ton lien personnel est créé tout seul.' },
+              { t: 'Quelqu’un achète par ton lien', b: `Tu gagnes jusqu’à ${rate} % du prix, payé par le vendeur, pendant ${days} jours après son clic.` },
+              { t: 'Utilise ou retire tes gains', b: 'Après la livraison : paie tes achats sur YA YO, ou retire sur M-Pesa, Orange, Airtel ou Afrimoney.' },
+            ].map((x, i) => (
+              <View key={x.t} style={styles.step}>
+                <View style={styles.num}>
+                  <Text variant="labelS" color="#C2410C">
+                    {i + 1}
+                  </Text>
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="labelM">{x.t}</Text>
+                  <Text variant="bodyS" color={color.text.secondary}>
+                    {x.b}
+                  </Text>
+                </View>
+              </View>
+            ))}
           </View>
-          <Text variant="bodyS" color={color.text.secondary}>
-            Ou donne ton code {code ?? '…'} : il se saisit au paiement.
-          </Text>
-          <View style={styles.two}>
-            <View style={{ flex: 1 }}>
-              <Button label="WhatsApp" leadingIcon={MessageCircle} disabled={!code} onPress={share} fill />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button label="Copier" variant="outline" leadingIcon={Copy} disabled={!code} onPress={copy} fill />
-            </View>
-          </View>
-        </View>
+        )}
 
-        <Card gap={space.sm}>
-          <Text variant="labelS" color={color.text.secondary}>
-            COMMENT ÇA MARCHE
-          </Text>
-          <SummaryRow label="Ta commission" value={`${rate} % des articles en général`} />
-          <SummaryRow label="Durée du lien" value={`${days} jours après le clic`} />
-          <SummaryRow label="Versement" value="Après la livraison" />
-          {sum && sum.available - sum.balance - withdrawn > 0 ? <SummaryRow label="Déjà utilisés pour acheter" value={formatFC(sum.available - sum.balance - withdrawn)} /> : null}
-          {withdrawn > 0 ? <SummaryRow label="Déjà retirés" value={formatFC(withdrawn)} /> : null}
-          <Divider />
-          <SummaryRow label="Commandes via ton lien" value={String(sum?.orders ?? 0)} type="total" />
-        </Card>
+        {toShare.length ? (
+          <View style={{ gap: space.sm }}>
+            <Text variant="caption" color={color.text.tertiary} style={styles.kicker}>
+              À PARTAGER AUJOURD’HUI
+            </Text>
+            {toShare.map((p) => (
+              <View key={p.id} style={styles.shareRow}>
+                <ProductImage product={p} size={48} rounded={radius.md} />
+                <PressableScale onPress={() => router.push({ pathname: '/produit/[id]', params: { id: p.id } })} accessibilityRole="link" accessibilityLabel={p.name} style={{ flex: 1, minWidth: 0 }}>
+                  <Text variant="labelM" numberOfLines={1}>
+                    {p.shortName || p.name}
+                  </Text>
+                  <Text variant="labelS" color="#C2410C">
+                    Tu gagnes {formatFC(p.gain)}
+                  </Text>
+                </PressableScale>
+                <PressableScale onPress={() => setSharing(p.id)} accessibilityRole="button" accessibilityLabel={`Partager ${p.name}`} haptic="light" style={styles.wa}>
+                  <MessageCircle size={14} color="#FFFFFF" strokeWidth={2.2} />
+                  <Text variant="labelS" color="#FFFFFF">
+                    Partager
+                  </Text>
+                </PressableScale>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {sum?.recent.length ? (
+          <View style={{ gap: space.sm }}>
+            <Text variant="caption" color={color.text.tertiary} style={styles.kicker}>
+              DERNIÈRES VENTES
+            </Text>
+            {sum.recent.map((g) => (
+              <View key={g.number} style={styles.sale}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text variant="labelM" numberOfLines={1}>
+                    {g.shop} · commande {g.number}
+                  </Text>
+                  <Text variant="bodyS" color={color.text.secondary} numberOfLines={1}>
+                    {formatDay(g.at)} · {g.rate} % de {formatFC(g.base)}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                  <Text variant="labelM" color={g.state === 'cancelled' ? color.text.tertiary : color.text.success} style={g.state === 'cancelled' ? styles.strike : null}>
+                    + {formatFC(g.fee)}
+                  </Text>
+                  <Badge label={STATE_LABEL[g.state]} tone={g.state === 'available' ? 'success' : g.state === 'pending' ? 'info' : 'danger'} />
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {code ? (
+          <PressableScale onPress={() => void copy()} accessibilityRole="button" accessibilityLabel={`Ton code personnel ${code}, copier`} haptic="selection" style={styles.code}>
+            <Tag size={18} color={color.icon.accent} strokeWidth={2} />
+            <View style={{ flex: 1 }}>
+              <Text variant="labelM">Ton code : {code}</Text>
+              <Text variant="bodyS" color={color.text.secondary}>
+                Facile à dire à l’oral : il se tape au paiement.
+              </Text>
+            </View>
+            <Copy size={16} color={color.icon.secondary} strokeWidth={2} />
+          </PressableScale>
+        ) : null}
 
         {withdrawals.length ? (
           <View style={{ gap: space.sm }}>
-            <Text variant="h4">Mes retraits</Text>
+            <Text variant="caption" color={color.text.tertiary} style={styles.kicker}>
+              MES RETRAITS
+            </Text>
             {withdrawals.map((w) => (
-              <Card key={w.id} style={styles.row}>
+              <View key={w.id} style={styles.sale}>
                 <View style={{ flex: 1 }}>
                   <Text variant="labelM" numberOfLines={1}>
                     {w.operator} · {formatLocalMsisdn(w.msisdn.replace('+243', ''))}
@@ -214,37 +293,18 @@ export default function MyGains() {
                 <Text variant="priceS" color={w.status === 'failed' ? color.text.tertiary : color.text.primary}>
                   {formatFC(w.amount)}
                 </Text>
-              </Card>
+              </View>
             ))}
           </View>
         ) : null}
-
-        <Text variant="h4">Derniers gains</Text>
-        {sum && sum.recent.length === 0 ? (
-          <Text variant="bodyS" color={color.text.secondary}>
-            Partage ton lien : tes gains apparaîtront ici dès qu’un achat est payé.
+        {sum && sum.available - sum.balance - withdrawn > 0 ? (
+          <Text variant="bodyS" color={color.text.tertiary}>
+            Déjà utilisés pour acheter : {formatFC(sum.available - sum.balance - withdrawn)}
           </Text>
         ) : null}
-        {sum?.recent.map((g) => {
-          const Icon = STATE_ICON[g.state];
-          return (
-            <Card key={g.number} style={styles.row}>
-              <Icon size={20} color={g.state === 'cancelled' ? color.icon.secondary : color.icon.primary} />
-              <View style={{ flex: 1 }}>
-                <Text variant="labelM" numberOfLines={1}>
-                  {g.shop} · commande {g.number}
-                </Text>
-                <Text variant="bodyS" color={color.text.secondary} numberOfLines={1}>
-                  {STATE_LABEL[g.state]} · {g.rate} % de {formatFC(g.base)}
-                </Text>
-              </View>
-              <Text variant="priceS" color={g.state === 'cancelled' ? color.text.tertiary : color.text.success}>
-                + {formatFC(g.fee)}
-              </Text>
-            </Card>
-          );
-        })}
       </Content>
+
+      <ShareEarnDialog product={sharing ? (products[sharing] ?? null) : null} visible={!!sharing} onClose={() => setSharing(null)} />
 
       <Sheet
         visible={sheet}
@@ -262,10 +322,29 @@ export default function MyGains() {
   );
 }
 
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text variant="labelL" numberOfLines={1}>
+        {value}
+      </Text>
+      <Text variant="caption" color={color.text.tertiary}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  hero: { backgroundColor: color.bg.inverse },
-  heroBtn: { alignSelf: 'flex-start' },
-  two: { flexDirection: 'row', gap: space.md },
-  url: { flexDirection: 'row', alignItems: 'center', padding: space.md, borderRadius: radius.md, backgroundColor: color.bg.surfaceSunken },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  hero: { backgroundColor: '#0A0A0B', borderRadius: 20, padding: space.lg, gap: 4 },
+  stats: { flexDirection: 'row', gap: space.sm },
+  stat: { flex: 1, backgroundColor: color.bg.surface, borderRadius: radius.md, paddingVertical: space.md, alignItems: 'center', gap: 2 },
+  kicker: { letterSpacing: 0.8 },
+  step: { flexDirection: 'row', gap: space.md },
+  num: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFEDD5', alignItems: 'center', justifyContent: 'center' },
+  shareRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  wa: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#25D366', borderRadius: radius.full, paddingHorizontal: space.md, paddingVertical: space.sm },
+  sale: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.md, padding: space.md },
+  strike: { textDecorationLine: 'line-through' },
+  code: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.md, padding: space.md },
 });

@@ -1,10 +1,12 @@
-import { router } from 'expo-router';
-import { Bike, Bookmark, Gift, Heart, Languages, LifeBuoy, LogOut, MapPin, RotateCcw, ShieldCheck, Store, Trash2, UserRound, Wallet } from 'lucide-react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { Bike, Bookmark, Heart, Languages, LifeBuoy, LogOut, MapPin, RotateCcw, ShieldCheck, Store, Trash2, UserRound, Wallet } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { currentAccount, displayTarget, initialsOf } from '@/domain/auth';
 import { activeCourierSpace, activeSellerSpace, buyerAddresses, canUseCourierMode, canUseSellerMode, confirmedOrders, type AppState } from '@/domain/state';
 import { isServerMode } from '@/lib/supabase';
-import { affiliationOpen } from '@/store/serverAffiliate';
+import { affiliationOpen, loadAffiliateSummary, type AffiliateSummary } from '@/store/serverAffiliate';
+import { GainsCard } from '@/ui/ShareEarn';
+import { useCallback, useState } from 'react';
 import { useServerRules } from '@/store/serverRules';
 import { useSwitchMode } from '@/store/useSwitchMode';
 import { useStore } from '@/store/AppStore';
@@ -77,6 +79,17 @@ function ProfileScreen() {
   // D20 : visible quand YA YO a ouvert l'affiliation.
   const rules = useServerRules();
   const gainsOpen = isServerMode() && affiliationOpen(rules);
+  const [gains, setGains] = useState<AffiliateSummary | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!gainsOpen) return;
+      let live = true;
+      void loadAffiliateSummary().then((r) => live && r.ok && setGains(r.value));
+      return () => {
+        live = false;
+      };
+    }, [gainsOpen]),
+  );
   const favorites = state.social.wishlist.length;
   const lastOperator = lastPaymentOperator(state);
   const contact = account?.phone ? displayTarget('phone', account.phone) : account?.email ? displayTarget('email', account.email) : '';
@@ -102,6 +115,9 @@ function ProfileScreen() {
             </View>
           ) : null}
         </Card>
+
+        {/* Affiliation acheteur : toujours en haut du profil, vide au début, remplie dès la première vente. */}
+        {gainsOpen ? <GainsCard available={gains?.balance ?? null} sales={gains?.orders ?? 0} onPress={() => router.push('/compte/gains')} /> : null}
 
         <MenuGroup title="Mes achats">
           <MenuRow icon={MapPin} title="Adresses de livraison" value={addresses ? String(addresses) : undefined} onPress={() => router.push('/compte/adresses')} />
@@ -131,8 +147,7 @@ function ProfileScreen() {
           </MenuGroup>
         ) : null}
 
-        <MenuGroup title="Gagner avec YA YO">
-          {gainsOpen ? <MenuRow icon={Gift} title="Mes gains" subtitle="Partage ton lien, gagne sur les achats livrés" onPress={() => router.push('/compte/gains')} /> : null}
+        <MenuGroup title="Vendre ou livrer sur YA YO">
           <MenuRow
             icon={Store}
             title={sellerReady ? 'Passer en mode vendeur' : sellerSpace ? sellerSpace.profile.name : 'Vendre sur YA YO'}

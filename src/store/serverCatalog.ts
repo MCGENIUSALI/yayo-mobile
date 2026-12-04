@@ -19,6 +19,7 @@ export interface ShopRow {
   prep_min_hours: number;
   prep_max_hours: number;
   accepts_cash: boolean;
+  affiliate_rate?: number | null;
   verified: boolean;
 }
 
@@ -72,6 +73,7 @@ export function toShop(r: ShopRow, publicUrl: (path: string) => string): Shop {
     deliveryLead: r.prep_min_hours === r.prep_max_hours ? `${r.prep_min_hours} h` : `${r.prep_min_hours}–${r.prep_max_hours} h`,
     tagline: r.tagline ?? undefined,
     acceptsCash: r.accepts_cash,
+    affiliateRate: r.affiliate_rate == null ? null : Number(r.affiliate_rate),
     avatar: r.avatar_path ? publicUrl(r.avatar_path) : undefined,
   };
 }
@@ -115,7 +117,7 @@ export async function fetchCatalog(c?: SupabaseClient | null): Promise<CatalogRe
   try {
     const publicUrl = (path: string) => db.storage.from('media').getPublicUrl(path).data.publicUrl;
     const [shopRes, productRes] = await Promise.all([
-      db.from('shops').select('id, name, handle, category, tagline, commune, avatar_path, prep_min_hours, prep_max_hours, accepts_cash, verified').eq('status', 'approved'),
+      db.from('shops').select('id, name, handle, category, tagline, commune, avatar_path, prep_min_hours, prep_max_hours, accepts_cash, verified, affiliate_rate').eq('status', 'approved'),
       db
         .from('products')
         .select('id, shop_id, name, short_name, description, price, compare_at, stock, rating, reviews, categories(name, department), product_variants(color), product_photos(position, path)')
