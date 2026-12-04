@@ -1,7 +1,8 @@
 import { ImageResponse } from '@vercel/og';
 import { fc, previewFor, type Preview } from './_shared';
 
-export const config = { runtime: 'edge' };
+// Node (et non Edge) : le moteur d'image de @vercel/og ne se charge pas dans une fonction Edge hors Next.js.
+export const config = { runtime: 'nodejs', maxDuration: 20 };
 
 /**
  * Carte 1200 × 630 de l'aperçu : la photo du produit à gauche, le nom, le prix et la boutique à
@@ -171,7 +172,7 @@ function genericCard(): Node {
   );
 }
 
-export default async function handler(req: Request): Promise<Response> {
+export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const origin = `${req.headers.get('x-forwarded-proto') ?? 'https'}://${req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? url.host}`;
   const kind = url.searchParams.get('kind');
@@ -179,10 +180,12 @@ export default async function handler(req: Request): Promise<Response> {
   const node = p.product ? productCard(p) : p.kind === 'boutique' && p.shop ? shopCard(p) : genericCard();
   // Dessinée en 1200 × 630, rendue en 800 × 420 : l'image reste légère (WhatsApp ignore les images trop lourdes).
   const root = h('div', { style: { display: 'flex', width: W, height: H, overflow: 'hidden' } }, h('div', { style: { display: 'flex', transform: `scale(${k})`, transformOrigin: 'top left' } }, node));
+  const loaded = await fonts(origin);
   return new ImageResponse(root as unknown as React.ReactElement, {
     width: W,
     height: H,
-    fonts: await fonts(origin),
+    // Une liste vide remplacerait la police par défaut et la carte sortirait vide.
+    ...(loaded.length ? { fonts: loaded } : {}),
     headers: { 'cache-control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800' },
   });
 }
