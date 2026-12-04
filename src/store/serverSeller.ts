@@ -192,10 +192,12 @@ const PRODUCT_COLUMNS = 'id, name, description, price, compare_at, stock, status
 /** The seller space of the account, or null if V1 was never saved. */
 export async function loadSellerSpace(accountId: string, c?: SupabaseClient | null): Promise<SellerSpace | null> {
   const db = client(c);
-  const shop = await db.from('shops').select('id, name, category, commune, pickup_address, avatar_path, status, payout_phone, pickup_hours').eq('owner_id', accountId).maybeSingle();
+  const shop = await db.from('shops').select('id, name, category, commune, pickup_address, avatar_path, status, pickup_hours').eq('owner_id', accountId).maybeSingle();
   if (shop.error) throw shop.error;
   if (!shop.data) return null;
-  const row = shop.data as SellerShopRow;
+  // Le numéro de versement n'est plus lisible en direct : seule la boutique le relit, par une fonction.
+  const phone = await db.rpc('my_payout_phone');
+  const row = { ...(shop.data as Omit<SellerShopRow, 'payout_phone'>), payout_phone: typeof phone.data === 'string' ? phone.data : null } as SellerShopRow;
   const [kycRes, productRes] = await Promise.all([
     db.from('shop_kyc').select('id_document_path, selfie_path, submitted_at').eq('shop_id', row.id).maybeSingle(),
     db.from('products').select(PRODUCT_COLUMNS).eq('shop_id', row.id).order('updated_at', { ascending: false }),

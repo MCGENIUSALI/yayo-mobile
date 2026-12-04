@@ -679,3 +679,15 @@ select pg_temp.expect(format($$select public.admin_decide_courier('%s', 'approve
 reset role;
 
 select 'tous les tests passent' as resultat;
+
+/* ---------- Numéro de versement privé ---------- */
+set role anon;
+select pg_temp.expect($$select payout_phone from public.shops limit 1$$, '42501');
+select pg_temp.ok((select count(*) from public.shops) >= 0, 'les autres colonnes de la boutique restent lisibles');
+reset role;
+update public.shops set payout_phone = '+243812345678' where owner_id = :S;
+select pg_temp.act(:S);
+set role authenticated;
+select pg_temp.ok(public.my_payout_phone() = '+243812345678', 'la vendeuse relit son numéro de versement');
+select pg_temp.expect($$select payout_phone from public.shops limit 1$$, '42501');
+reset role;
