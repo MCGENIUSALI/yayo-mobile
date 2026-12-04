@@ -1,4 +1,3 @@
-import { ImageResponse } from '@vercel/og';
 import { fc, previewFor, type Preview } from './_shared';
 
 // Node (et non Edge) : le moteur d'image de @vercel/og ne se charge pas dans une fonction Edge hors Next.js.
@@ -180,6 +179,8 @@ export async function GET(req: Request): Promise<Response> {
   const node = p.product ? productCard(p) : p.kind === 'boutique' && p.shop ? shopCard(p) : genericCard();
   // Dessinée en 1200 × 630, rendue en 800 × 420 : l'image reste légère (WhatsApp ignore les images trop lourdes).
   const root = h('div', { style: { display: 'flex', width: W, height: H, overflow: 'hidden' } }, h('div', { style: { display: 'flex', transform: `scale(${k})`, transformOrigin: 'top left' } }, node));
+  // @vercel/og n'existe qu'en module ES : import dynamique, la fonction Vercel étant compilée en CommonJS.
+  const { ImageResponse } = await import('@vercel/og');
   const loaded = await fonts(origin);
   return new ImageResponse(root as unknown as React.ReactElement, {
     width: W,
