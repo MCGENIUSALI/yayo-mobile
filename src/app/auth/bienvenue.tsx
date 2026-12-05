@@ -47,7 +47,7 @@ const ESCROW_POINTS: { icon: LucideIcon; text: string }[] = [
 
 /** A2–A4 · Onboarding: three pages, swipe or "Suivant", skippable. Shown once, then the feed opens as a guest. */
 export default function Onboarding() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { dispatch } = useStore();
   const [index, setIndex] = useState(0);
@@ -80,7 +80,10 @@ export default function Onboarding() {
           if (i !== index) setIndex(i);
         }}
         scrollEventThrottle={64}
-        renderItem={({ item, index: i }) => <OnboardingPage page={item} width={width} index={i} />}
+        renderItem={({ item, index: i }) => (
+          // Small screens (or Safari with its bars): the picture shrinks so the text is never cut.
+          <OnboardingPage page={item} width={width} index={i} maxVisual={height - insets.top - insets.bottom - ONBOARDING_CHROME} />
+        )}
         style={styles.flex}
       />
 
@@ -117,11 +120,14 @@ export default function Onboarding() {
   );
 }
 
-function OnboardingPage({ page, width, index }: { page: Page; width: number; index: number }) {
+/** Logo bar, button(s), title, two lines of text, dots and gaps: what the picture must leave room for. */
+const ONBOARDING_CHROME = 400;
+
+function OnboardingPage({ page, width, index, maxVisual }: { page: Page; width: number; index: number; maxVisual: number }) {
   const visualW = width - space.screen * 2;
   return (
     <View style={[styles.page, { width }]} accessible accessibilityLabel={`${index + 1} sur ${PAGES.length}. ${page.title}. ${page.body}`}>
-      <View style={[styles.visual, { height: Math.min(380, Math.round(visualW * 1.07)) }]}>
+      <View style={[styles.visual, { height: Math.max(160, Math.min(380, Math.round(visualW * 1.07), Math.round(maxVisual))) }]}>
         <Image source={page.image} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors />
         {page.overlay === 'escrow' ? (
           <View style={styles.escrow}>

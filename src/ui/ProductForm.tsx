@@ -88,6 +88,7 @@ export function InfoFields({ draft, set, errors }: { draft: ProductDraft; set: (
         onChangeText={(name) => set({ name })}
         placeholder="Ex. JBL Go 3 – Enceinte portable"
         error={errors && draft.name.trim().length < 3 ? 'Indique le nom du produit.' : undefined}
+        liveError={draft.name.trim().length < 3 ? 'Indique le nom du produit.' : undefined}
       />
       <CategoryFields draft={draft} set={set} errors={errors} />
       <View style={{ gap: space.xs }}>
@@ -100,6 +101,7 @@ export function InfoFields({ draft, set, errors }: { draft: ProductDraft; set: (
           placeholderTextColor={color.text.tertiary}
           selectionColor={color.bg.accent}
           multiline
+          textAlignVertical="top"
           style={[typeScale.bodyL, styles.area]}
         />
         <Text variant="bodyS" color={color.text.secondary}>

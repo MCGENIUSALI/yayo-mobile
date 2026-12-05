@@ -64,7 +64,7 @@ export default function SellerRevenue() {
           Revenus
         </Text>
       </View>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.balance}>
           <Text variant="labelM" color={color.text.inverse}>
             Solde disponible

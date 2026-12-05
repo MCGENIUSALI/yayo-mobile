@@ -99,7 +99,7 @@ export default function PaymentStep() {
   const digits = draft.msisdn.replace(/\D/g, '');
   const operator = detectOperator(digits);
   const localError =
-    payMethod !== 'mobile_money' || !touched
+    payMethod !== 'mobile_money' || (!touched && digits.length < 9)
       ? undefined
       : digits.length !== 9
         ? 'Saisis un numéro à 9 chiffres.'

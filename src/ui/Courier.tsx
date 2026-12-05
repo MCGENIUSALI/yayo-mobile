@@ -324,7 +324,7 @@ export function MultiSelectField({ label, values, options, onChange, icon: Icon 
         </Text>
       ) : null}
       <Sheet visible={open} onClose={() => setOpen(false)} title={label} footer={<Button label={values.length ? `Valider (${values.length})` : 'Valider'} onPress={() => setOpen(false)} style={styles.flex} />}>
-        <ScrollView style={{ maxHeight: 380 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
           {options.map((o) => {
             const on = values.includes(o);
             return (

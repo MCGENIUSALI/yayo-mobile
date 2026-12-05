@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
   },
   priceFocused: { borderColor: color.border.focus, backgroundColor: color.bg.surface },
   priceInvalid: { borderColor: color.text.danger },
-  priceText: { flex: 1, minWidth: 0, color: color.text.primary, paddingVertical: 0 },
+  priceText: { flex: 1, minWidth: 0, color: color.text.primary, paddingVertical: 0, alignSelf: 'stretch' },
   toggles: { gap: space.lg },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   toggleIcon: {
