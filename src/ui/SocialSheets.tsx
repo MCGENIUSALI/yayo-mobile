@@ -1,8 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, type Href } from 'expo-router';
-import { Bookmark, Copy, EyeOff, Flag, Heart, MessageCircle, MoreHorizontal, Repeat2, Send, Share2 } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { Bookmark, Copy, EyeOff, Flag, Heart, MessageCircle, MoreHorizontal, Repeat2, Send, Share2, Wallet } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Platform, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { postShareText, postShareUrl, productShareUrl } from '@/domain/affiliate';
 import { initialsOf, currentAccount } from '@/domain/auth';
 import { getProduct, getShop } from '@/domain/catalog';
 import { feedPosts, MAX_COMMENT, visibleComments } from '@/domain/content';
@@ -10,7 +12,9 @@ import { formatAgo, plural } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import type { AppState } from '@/domain/state';
 import type { Post } from '@/domain/types';
+import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
+import { myRefCode } from '@/store/serverAffiliate';
 import { useOpenWithAccount } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space, type as typeScale } from '@/theme/tokens';
@@ -18,6 +22,7 @@ import { Button } from './Button';
 import { Chip, TextField } from './Form';
 import { useToast } from './Feedback';
 import { PressableScale } from './Pressable';
+import { useShareGain } from './ShareEarn';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 
@@ -56,12 +61,6 @@ export function useRefusal() {
     sent.current = at;
     return at;
   }, []);
-}
-
-function shareText(post: Post): string {
-  const shop = getShop(post.shopId);
-  const p = post.productIds[0] ? getProduct(post.productIds[0]) : undefined;
-  return `${shop.name} sur YA YO : ${post.caption}${p ? ` · ${p.shortName}, ${formatFC(p.price)}` : ''}`;
 }
 
 /* ---------- SC4 · Commentaires ---------- */
@@ -223,41 +222,67 @@ export function CommentsSheet({ post, onClose, resumeHref }: { post: Post | null
 /* ---------- SC5 · Partager ou republier ---------- */
 
 export function ShareSheet({ post, onClose }: { post: Post | null; onClose: () => void }) {
+  if (!post) return <Sheet visible={false} onClose={onClose} title="Partager">{null}</Sheet>;
+  return <ShareSheetBody key={post.id} post={post} onClose={onClose} />;
+}
+
+/**
+ * Le partage envoie un vrai lien (« /publication/ID ») : sur WhatsApp et les réseaux, il s'affiche avec
+ * la photo de la publication, le nom et le prix du produit lié. Un acheteur connecté gagne sa part
+ * si quelqu'un achète avec ce lien (« Partage et gagne », comme sur la fiche produit).
+ */
+function ShareSheetBody({ post, onClose }: { post: Post; onClose: () => void }) {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const stamp = useRefusal();
   const signedIn = !!state.auth.session;
-  if (!post) return <Sheet visible={false} onClose={onClose} title="Partager">{null}</Sheet>;
   const item = state.content.items[post.id];
   const shareable = item ? item.allowShare : true;
   const reposted = state.social.reposted.includes(post.id);
   const saved = state.social.saved.includes(post.id);
-  const text = shareText(post);
+  const shop = getShop(post.shopId);
+  const product = post.productIds[0] ? getProduct(post.productIds[0]) : undefined;
+  const { gain, days } = useShareGain(product);
+  const earns = gain != null && gain > 0 && signedIn;
+  const [code, setCode] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (earns) void myRefCode().then((r) => live && r.ok && setCode(r.value));
+    return () => {
+      live = false;
+    };
+  }, [earns]);
+  // Mode démo : les publications n'existent que sur ce téléphone, le lien mène au produit.
+  const url = isServerMode() || !product ? postShareUrl(post.id, earns ? code : null) : productShareUrl(product.id);
+  const text = postShareText({ shop: shop.name, caption: post.caption, product: product ? { name: product.name, price: formatFC(product.price) } : undefined }, url);
+  const cover = post.kind === 'video' ? (post.poster ?? post.media[0]) : (post.media[0] ?? post.poster);
   const tracked = () => dispatch({ type: 'content/track', postId: post.id, metric: 'share' });
 
   const system = async () => {
     try {
-      const r = await Share.share({ message: text });
+      const r = await Share.share(Platform.OS === 'ios' ? { message: text.split('\n')[0], url } : { message: text });
       if (r.action === Share.sharedAction) tracked();
+      onClose();
     } catch {
       toast('Le partage n’est pas disponible sur cet appareil.');
     }
   };
   const whatsapp = async () => {
-    const url = `whatsapp://send?text=${encodeURIComponent(text)}`;
+    const wa = `https://wa.me/?text=${encodeURIComponent(text)}`;
     try {
-      if (await Linking.canOpenURL(url)) {
-        await Linking.openURL(url);
-        tracked();
-      } else toast('WhatsApp n’est pas installé sur ce téléphone.');
+      await Linking.openURL(Platform.OS === 'web' ? wa : `whatsapp://send?text=${encodeURIComponent(text)}`);
     } catch {
-      toast('WhatsApp n’est pas installé sur ce téléphone.');
+      // WhatsApp absent du téléphone : la page wa.me propose WhatsApp Web ou l'installation.
+      await Linking.openURL(wa).catch(() => toast('WhatsApp n’est pas disponible sur cet appareil.'));
     }
+    tracked();
+    onClose();
   };
   const copy = async () => {
-    await Clipboard.setStringAsync(text);
+    await Clipboard.setStringAsync(url);
     tracked();
-    toast('Texte de la publication copié. Le lien direct arrivera avec le serveur YA YO.', 'success');
+    toast('Lien copié : colle-le où tu veux, l’aperçu s’affichera.', 'success');
+    onClose();
   };
   const needAccount = (what: string) => {
     onClose();
@@ -267,6 +292,32 @@ export function ShareSheet({ post, onClose }: { post: Post | null; onClose: () =
 
   return (
     <Sheet visible onClose={onClose} title="Partager">
+      {shareable ? (
+        <View style={styles.preview} accessibilityLabel={`Aperçu du lien : ${product ? `${product.name}, ${formatFC(product.price)}` : shop.name}`}>
+          {cover != null ? <Image source={cover} style={styles.previewImg} contentFit="cover" /> : <View style={[styles.previewImg, { backgroundColor: color.bg.surfaceSunken }]} />}
+          <View style={styles.flex}>
+            <Text variant="caption" color={color.text.secondary} numberOfLines={1}>
+              {shop.name}
+            </Text>
+            <Text variant="labelL" numberOfLines={2}>
+              {product ? product.name : post.caption || shop.name}
+            </Text>
+            {product ? <Text variant="labelM">{formatFC(product.price)}</Text> : null}
+            <Text variant="caption" color={color.text.secondary} numberOfLines={1}>
+              {url.replace(/^https?:\/\//, '').replace(/\?.*$/, '')}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+      {shareable && earns ? (
+        <View style={styles.earn}>
+          <Wallet size={18} color={color.text.accent} strokeWidth={2} />
+          <Text variant="bodyS" style={styles.flex}>
+            <Text variant="labelM">Partage et gagne {formatFC(gain!)}</Text>
+            <Text variant="bodyS" color={color.text.secondary}>{` si quelqu’un achète avec ton lien dans les ${days} jours.`}</Text>
+          </Text>
+        </View>
+      ) : null}
       {shareable ? (
         <View style={styles.targets}>
           <ShareTarget label="WhatsApp" bg="#25D366" icon={MessageCircle} onPress={whatsapp} />
@@ -413,6 +464,9 @@ const styles = StyleSheet.create({
     color: color.text.primary,
   },
   send: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  preview: { flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border.subtle, marginBottom: space.md },
+  previewImg: { width: 72, height: 72, borderRadius: radius.md },
+  earn: { flexDirection: 'row', gap: space.sm, alignItems: 'center', padding: space.md, borderRadius: radius.lg, backgroundColor: color.bg.accentSubtle, marginBottom: space.md },
   targets: { flexDirection: 'row', justifyContent: 'space-between' },
   target: { width: 76, alignItems: 'center', gap: space.xs },
   targetIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
