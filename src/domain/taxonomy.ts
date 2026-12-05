@@ -42,13 +42,19 @@ export interface Universe {
   fashion: boolean;
 }
 
-/** Ordre de E3 et des puces : Mode d'abord (lancement). */
-export const universes: Universe[] = [
+/** Tous les univers connus (lecture des noms en base). */
+export const allUniverses: Universe[] = [
   { id: 'mode', label: 'Mode', short: 'Mode', icon: 'shirt', fashion: true },
   { id: 'electronique', label: 'Électronique', short: 'Électro', icon: 'smartphone', fashion: false },
   { id: 'beaute', label: 'Beauté', short: 'Beauté', icon: 'sparkles', fashion: false },
   { id: 'maison', label: 'Maison', short: 'Maison', icon: 'home', fashion: false },
 ];
+
+/** Univers affichés dans l'app. Décision de Rich-man (2026-12-05) : on ne reste que sur la Mode. */
+export const OPEN_UNIVERSES: UniverseId[] = ['mode'];
+export const universes: Universe[] = allUniverses.filter((u) => OPEN_UNIVERSES.includes(u.id));
+/** Un seul univers ouvert : l'app part directement de ses catégories. */
+export const singleUniverse: UniverseId | undefined = universes.length === 1 ? universes[0]!.id : undefined;
 
 const t = (label: string, id = slug(label)): TypeNode => ({ id, label });
 
@@ -92,8 +98,8 @@ export function slug(s: string): string {
     .replace(/^-|-$/g, '');
 }
 
-export const isUniverseId = (v: unknown): v is UniverseId => typeof v === 'string' && universes.some((u) => u.id === v);
-export const getUniverse = (id: UniverseId) => universes.find((u) => u.id === id)!;
+export const isUniverseId = (v: unknown): v is UniverseId => typeof v === 'string' && allUniverses.some((u) => u.id === v);
+export const getUniverse = (id: UniverseId) => allUniverses.find((u) => u.id === id)!;
 export const categoriesOf = (u: UniverseId) => categoryTree.filter((c) => c.universe === u);
 export const getCategoryNode = (id: string | undefined) => categoryTree.find((c) => c.id === id);
 
@@ -128,7 +134,7 @@ const LEGACY: Record<string, string> = {
 export function pathFromDbName(name: string | undefined | null): string | undefined {
   if (!name) return undefined;
   const parts = name.split('›').map((s) => s.trim());
-  const u = universes.find((x) => x.label === parts[0]);
+  const u = allUniverses.find((x) => x.label === parts[0]);
   if (!u) return LEGACY[name];
   const c = parts[1] ? categoriesOf(u.id).find((x) => x.label === parts[1]) : undefined;
   if (!c) return LEGACY[name] ?? u.id;
@@ -136,8 +142,9 @@ export function pathFromDbName(name: string | undefined | null): string | undefi
   return ty ? `${c.id}/${ty.id}` : c.id;
 }
 
-/** Catégories proposées au vendeur (V9) : « Mode › Robes »… dans l'ordre de l'arbre. */
-export const sellerCategoryOptions = (u?: UniverseId) => (u ? categoriesOf(u) : categoryTree).map((c) => dbName(c.id));
+/** Catégories proposées au vendeur (V9) : « Mode › Robes »… dans l'ordre de l'arbre, univers ouverts seulement. */
+export const sellerCategoryOptions = (u?: UniverseId) =>
+  (u ? categoriesOf(u) : categoryTree.filter((c) => OPEN_UNIVERSES.includes(c.universe))).map((c) => dbName(c.id));
 
 /* ---------- Attributs produit (filtres propres à la Mode) ---------- */
 

@@ -5,7 +5,6 @@ import {
   Bookmark,
   Flag,
   Heart,
-  House,
   MessageCircle,
   MoreHorizontal,
   Play,
@@ -13,11 +12,8 @@ import {
   Repeat2,
   Search,
   Share2,
-  Shirt,
   ShoppingCart,
   SlidersHorizontal,
-  Smartphone,
-  Sparkles,
   Tag,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -38,6 +34,7 @@ import { duration, pressScale, spring } from '@/theme/motion';
 import { color, HIT, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { CartButton } from '@/ui/CartButton';
+import { iconFor } from '@/ui/categoryIcons';
 import { ProductImage } from '@/ui/Commerce';
 import { useEnter } from '@/ui/Feedback';
 import { Segmented } from '@/ui/Form';
@@ -48,12 +45,12 @@ import { CommentsSheet, ShareSheet, useFeed } from '@/ui/SocialSheets';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
 
-/** B1 : univers (Mode d'abord) puis Promo, qui ouvre le filtre « En promo » dans Explorer. */
+/** B1 : catégories Mode (seul univers ouvert) puis Promo, qui ouvre le filtre « En promo » dans Explorer. */
 const CATEGORIES: { label: string; icon: LucideIcon; id: string }[] = [
-  { label: 'Mode', icon: Shirt, id: 'mode' },
-  { label: 'Électro', icon: Smartphone, id: 'electronique' },
-  { label: 'Beauté', icon: Sparkles, id: 'beaute' },
-  { label: 'Maison', icon: House, id: 'maison' },
+  { label: 'Robes', icon: iconFor('dress'), id: 'mode/robes' },
+  { label: 'Hauts', icon: iconFor('shirt'), id: 'mode/hauts' },
+  { label: 'Chaussures', icon: iconFor('shoe'), id: 'mode/chaussures' },
+  { label: 'Sacs', icon: iconFor('handbag'), id: 'mode/sacs' },
   { label: 'Promo', icon: Tag, id: 'promos' },
 ];
 
