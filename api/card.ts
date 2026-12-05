@@ -108,6 +108,9 @@ function productCard(p: Preview): Node {
           off ? h('div', { style: { display: 'flex', fontSize: 30, color: MUTE, textDecoration: 'line-through', whiteSpace: 'nowrap' } }, fc(pr.compareAt!)) : null,
           off ? h('div', { style: { display: 'flex', fontSize: 28, fontWeight: 700, color: '#fff', background: ORANGE, borderRadius: 10, padding: '4px 12px' } }, `-${off}\u00a0%`) : null,
         ),
+        p.kind === 'publication' && p.caption
+          ? h('div', { style: { display: 'flex', fontSize: 28, lineHeight: 1.3, color: MUTE } }, `« ${p.caption.length > 70 ? `${p.caption.slice(0, 68)}…` : p.caption} »`)
+          : null,
         p.kind === 'lien' ? h('div', { style: { display: 'flex', fontSize: 28, color: ORANGE, fontWeight: 700 } }, p.qty && p.qty > 1 ? `Lien de paiement · ${p.qty} articles` : 'Lien de paiement') : null,
       ),
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: 26 } }, guarantee('Payé au vendeur après ta livraison'), badge()),
@@ -176,7 +179,7 @@ export async function GET(req: Request): Promise<Response> {
   const origin = `${req.headers.get('x-forwarded-proto') ?? 'https'}://${req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? url.host}`;
   const kind = url.searchParams.get('kind');
   const p = await previewFor(kind, url.searchParams.get('id'), null);
-  const node = p.product ? productCard(p) : p.kind === 'boutique' && p.shop ? shopCard(p) : genericCard();
+  const node = p.product ? productCard(p) : (p.kind === 'boutique' || p.kind === 'publication') && p.shop ? shopCard(p) : genericCard();
   // Dessinée en 1200 × 630, rendue en 800 × 420 : l'image reste légère (WhatsApp ignore les images trop lourdes).
   const root = h('div', { style: { display: 'flex', width: W, height: H, overflow: 'hidden' } }, h('div', { style: { display: 'flex', transform: `scale(${k})`, transformOrigin: 'top left' } }, node));
   // @vercel/og n'existe qu'en module ES : import dynamique, la fonction Vercel étant compilée en CommonJS.

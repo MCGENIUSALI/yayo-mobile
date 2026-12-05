@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { bestToShare, productShareText, productShareUrl, shareGain } from '../affiliate';
+import { bestToShare, postShareText, postShareUrl, productShareText, productShareUrl, shareGain } from '../affiliate';
 
 describe('affiliation acheteur', () => {
   it('calcule le gain d’un partage (arrondi vers le bas), rien si la boutique n’offre rien', () => {
@@ -24,5 +24,18 @@ describe('affiliation acheteur', () => {
       ['b', 5_000],
       ['a', 500],
     ]);
+  });
+});
+
+describe('partage d’une publication', () => {
+  it('donne un lien /publication avec le code de l’acheteur', () => {
+    expect(postShareUrl('abc', 'K7F2Q9')).toMatch(/\/publication\/abc\?ref=K7F2Q9$/);
+    expect(postShareUrl('abc')).toMatch(/\/publication\/abc$/);
+  });
+  it('met la légende, le produit et le lien en dernier', () => {
+    const t = postShareText({ shop: 'Interna', caption: 'Nouvelle  collection', product: { name: 'Débardeur', price: '28 000 FC' } }, 'https://x/publication/abc');
+    expect(t).toContain('« Nouvelle collection »');
+    expect(t).toContain('Débardeur à 28 000 FC chez Interna');
+    expect(t.split('\n').pop()).toBe('https://x/publication/abc');
   });
 });

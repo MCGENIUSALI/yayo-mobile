@@ -26,9 +26,23 @@ export function shopShareUrl(shopId: string, code?: string | null): string {
   return `${base()}/boutique/${encodeURIComponent(shopId)}${code ? `?ref=${encodeURIComponent(code)}` : ''}`;
 }
 
+/**
+ * Lien d'une publication du fil : l'aperçu montre la photo de la publication et le produit lié.
+ * Le code de l'acheteur suit, comme pour un produit : partager une publication, c'est partager son produit.
+ */
+export function postShareUrl(postId: string, code?: string | null): string {
+  return `${base()}/publication/${encodeURIComponent(postId)}${code ? `?ref=${encodeURIComponent(code)}` : ''}`;
+}
+
 /** Texte du message : court, le lien en dernier pour que l'aperçu s'affiche sous le texte. */
 export function productShareText(p: { name: string; price: string; shop: string }, url: string): string {
   return `${p.name} à ${p.price} chez ${p.shop} sur YA YO. Paiement protégé : le vendeur n’est payé qu’après la livraison.\n${url}`;
+}
+export function postShareText(p: { shop: string; caption: string; product?: { name: string; price: string } }, url: string): string {
+  const caption = p.caption.replace(/\s+/g, ' ').trim();
+  const short = caption.length > 80 ? `${caption.slice(0, 78)}…` : caption;
+  const what = p.product ? `${p.product.name} à ${p.product.price} chez ${p.shop}` : p.shop;
+  return `${short ? `« ${short} » · ` : ''}${what} sur YA YO. Paiement protégé jusqu’à la livraison.\n${url}`;
 }
 export function shopShareText(s: { name: string; slogan?: string }, url: string): string {
   return `${s.name} sur YA YO${s.slogan ? ` · ${s.slogan}` : ''}. Paiement protégé jusqu’à la livraison.\n${url}`;

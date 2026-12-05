@@ -116,6 +116,7 @@ function RootStack() {
         {/* Liens publics (produit partagé, lien de parrainage) : ouverts aussi aux invités. */}
         <Stack.Screen name="p/[code]" />
         <Stack.Screen name="r/[code]" />
+        <Stack.Screen name="publication/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="vendeur/creer" />
