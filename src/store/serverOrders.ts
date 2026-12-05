@@ -62,7 +62,7 @@ export function toAddressBook(rows: AddressRow[]): AddressBook {
 export async function loadAddresses(userId: string, c?: SupabaseClient | null): Promise<AddressBook> {
   const { data, error } = await client(c)
     .from('addresses')
-    // « * » : lit aussi lat/lng/accuracy_m quand la migration 20261214 est appliquée, sans casser avant.
+    // « * » : lit aussi lat/lng/accuracy_m quand la migration 20261214010000 est appliquée, sans casser avant.
     .select('*')
     .eq('user_id', userId);
   if (error) throw error;

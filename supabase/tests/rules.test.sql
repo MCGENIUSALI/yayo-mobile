@@ -692,7 +692,7 @@ select pg_temp.ok(public.my_payout_phone() = '+243812345678', 'la vendeuse relit
 select pg_temp.expect($$select payout_phone from public.shops limit 1$$, '42501');
 reset role;
 
-/* ---------- Communes, point sur la carte, devis de secours (20261214000000) ---------- */
+/* ---------- Communes, point sur la carte, devis de secours (20261214010000) ---------- */
 select pg_temp.ok((select count(*) from public.communes where city = 'Kinshasa') = 24, '24 communes de Kinshasa');
 select pg_temp.ok(exists (select 1 from public.communes where name = 'Mont-Ngafula'), 'Mont-Ngafula présente');
 select id as baddr from public.addresses where user_id = :B limit 1 \gset
