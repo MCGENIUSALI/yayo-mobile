@@ -239,7 +239,7 @@ function Browse({ onPick, onPromos }: { onPick: (path: string) => void; onPromos
           </PressableScale>
         ) : null}
         {universes.map((u, i) => (
-          <UniverseCard key={u.id} id={u.id} index={i} count={countInPath(u.id, all)} onPress={() => onPick(u.id)} />
+          <UniverseCard key={u.id} id={u.id} index={i} count={catalog.status === 'loading' ? null : countInPath(u.id, all)} onPress={() => onPick(u.id)} />
         ))}
       </View>
     </ScrollView>
@@ -250,15 +250,17 @@ const maxDiscount = (all: { price: number; compareAt?: number }[]) =>
   Math.max(0, ...all.map((p) => (p.compareAt && p.compareAt > p.price ? Math.round((1 - p.price / p.compareAt) * 100) : 0)));
 
 /** Un univers vide reste visible, grisé, « Bientôt », et n’ouvre rien (règle 3 de US-02b). */
-function UniverseCard({ id, count, index, onPress }: { id: UniverseId; count: number; index: number; onPress: () => void }) {
+function UniverseCard({ id, count, index, onPress }: { id: UniverseId; count: number | null; index: number; onPress: () => void }) {
   const u = getUniverse(id);
   const entering = useEnter(index);
+  // null : le catalogue se charge encore, on n'annonce pas « Bientôt » à tort.
   const soon = count === 0;
+  const label = count == null ? 'Chargement…' : countLabel(count);
   return (
     <Animated.View entering={entering} style={styles.catCell}>
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={`${u.label}, ${countLabel(count)}`}
+        accessibilityLabel={`${u.label}, ${label}`}
         accessibilityState={{ disabled: soon }}
         disabled={soon}
         onPress={onPress}
@@ -272,7 +274,7 @@ function UniverseCard({ id, count, index, onPress }: { id: UniverseId; count: nu
         <View style={{ gap: space.xs }}>
           <Text variant="h4">{u.label}</Text>
           <Text variant="bodyS" color={color.text.secondary}>
-            {countLabel(count)}
+            {label}
           </Text>
         </View>
       </PressableScale>
