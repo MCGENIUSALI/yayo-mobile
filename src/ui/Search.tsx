@@ -22,6 +22,7 @@ import {
   materials,
   sizeOptions,
   sizeTitle,
+  singleUniverse,
   splitPath,
   styles as fashionStyles,
   universes,
@@ -140,7 +141,8 @@ export function FilterSheet({
   const goTo = (path: string | undefined) => setDraft((d) => withPath(d, path));
   const priceError = priceRangeError(draft);
   const count = priceError ? 0 : searchProducts(query, draft).length;
-  const { universe, category } = splitPath(draft.path);
+  const { universe: picked, category } = splitPath(draft.path);
+  const universe = picked ?? singleUniverse;
   const fashion = universe ? getUniverse(universe).fashion : false;
   const sizes = fashion ? sizeOptions(category?.id, draft.audience) : [];
 
@@ -166,18 +168,20 @@ export function FilterSheet({
       }
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+        {singleUniverse ? null : (
         <ChipGroup
           title="Univers"
           options={universes.map((u) => ({ id: u.id, label: u.label }))}
           isOn={(id) => universe === id}
           onPress={(id) => goTo(universe === id ? undefined : id)}
         />
+        )}
         {universe ? (
           <ChipGroup
-            title={`Catégorie ${getUniverse(universe).label}`}
+            title={singleUniverse ? 'Catégorie' : `Catégorie ${getUniverse(universe).label}`}
             options={categoriesOf(universe).map((c) => ({ id: c.id, label: c.label }))}
             isOn={(id) => category?.id === id}
-            onPress={(id) => goTo(category?.id === id ? universe : id)}
+            onPress={(id) => goTo(category?.id === id ? picked : id)}
           />
         ) : null}
         {category?.types.length ? (

@@ -18,7 +18,7 @@ import {
   suggestions,
   withPath,
 } from '../search';
-import { categoryTree, dbName, inPath, parseAttributes, pathFromDbName, sizeOptions, universes } from '../taxonomy';
+import { allUniverses, categoryTree, dbName, inPath, parseAttributes, pathFromDbName, sellerCategoryOptions, singleUniverse, sizeOptions, universes } from '../taxonomy';
 import { createInitialState, reducer, restoreState, STATE_VERSION } from '../state';
 
 const T0 = '2026-11-03T10:00:00.000Z';
@@ -28,7 +28,7 @@ describe('catalogue integrity', () => {
   it('every product belongs to a known shop and at least one category', () => {
     for (const p of Object.values(products)) {
       expect(getShop(p.shopId).id).toBe(p.shopId);
-      expect(universes.some((u) => inPath(p, u.id))).toBe(true);
+      expect(allUniverses.some((u) => inPath(p, u.id))).toBe(true);
       expect(categoryTree.some((c) => inPath(p, c.id))).toBe(true);
     }
   });
@@ -162,8 +162,17 @@ describe('shop page (B5)', () => {
 });
 
 describe('taxonomie et filtres Mode (US-02b)', () => {
+  it('seule la Mode est ouverte dans l’app (décision du 2026-12-05)', () => {
+    expect(universes.map((u) => u.id)).toEqual(['mode']);
+    expect(singleUniverse).toBe('mode');
+    expect(sellerCategoryOptions()).toHaveLength(13);
+    expect(sellerCategoryOptions().every((n) => n.startsWith('Mode › '))).toBe(true);
+    // Les anciens noms en base restent lisibles.
+    expect(pathFromDbName('Électronique › Audio › Enceintes')).toBe('electronique/audio/enceintes');
+  });
+
   it('Mode passe en premier, avec 13 catégories, et Audio est rangé dans Électronique', () => {
-    expect(universes.map((u) => u.id)).toEqual(['mode', 'electronique', 'beaute', 'maison']);
+    expect(allUniverses.map((u) => u.id)).toEqual(['mode', 'electronique', 'beaute', 'maison']);
     expect(categoryTree.filter((c) => c.universe === 'mode').length).toBe(13);
     expect(countInPath('electronique/audio')).toBe(5);
     expect(countInPath('mode')).toBe(2);

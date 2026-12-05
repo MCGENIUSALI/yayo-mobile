@@ -21,7 +21,7 @@ import {
   type SearchFilters,
   type SortKey,
 } from '@/domain/search';
-import { audiences, categoriesOf, getUniverse, splitPath, universes, type CategoryNode, type UniverseId } from '@/domain/taxonomy';
+import { audiences, categoriesOf, getUniverse, singleUniverse, splitPath, universes, type CategoryNode, type UniverseId } from '@/domain/taxonomy';
 import { useStore } from '@/store/AppStore';
 import { duration, pressScale } from '@/theme/motion';
 import { color, HIT, radius, space } from '@/theme/tokens';
@@ -210,10 +210,10 @@ function Browse({ onPick, onPromos }: { onPick: (path: string) => void; onPromos
     <ScrollView contentContainerStyle={styles.browse} showsVerticalScrollIndicator={false}>
       <View style={styles.titleBlock}>
         <Text variant="bodyM" color={color.text.secondary}>
-          {universes.length} univers
+          {singleUniverse ? `${categoriesOf(singleUniverse).length} catégories` : `${universes.length} univers`}
         </Text>
         <Text variant="h1" accessibilityRole="header">
-          Catégories
+          {singleUniverse ? getUniverse(singleUniverse).label : 'Catégories'}
         </Text>
       </View>
       <View style={styles.catGrid}>
@@ -238,8 +238,15 @@ function Browse({ onPick, onPromos }: { onPick: (path: string) => void; onPromos
             <ChevronRight size={20} color={color.icon.primary} strokeWidth={2} />
           </PressableScale>
         ) : null}
-        {universes.map((u, i) => (
-          <UniverseCard key={u.id} id={u.id} index={i} count={catalog.status === 'loading' ? null : countInPath(u.id, all)} onPress={() => onPick(u.id)} />
+        {(singleUniverse ? categoriesOf(singleUniverse) : universes).map((n, i) => (
+          <UniverseCard
+            key={n.id}
+            label={n.label}
+            icon={n.icon}
+            index={i}
+            count={catalog.status === 'loading' ? null : countInPath(n.id, all)}
+            onPress={() => onPick(n.id)}
+          />
         ))}
       </View>
     </ScrollView>
@@ -249,9 +256,8 @@ function Browse({ onPick, onPromos }: { onPick: (path: string) => void; onPromos
 const maxDiscount = (all: { price: number; compareAt?: number }[]) =>
   Math.max(0, ...all.map((p) => (p.compareAt && p.compareAt > p.price ? Math.round((1 - p.price / p.compareAt) * 100) : 0)));
 
-/** Un univers vide reste visible, grisé, « Bientôt », et n’ouvre rien (règle 3 de US-02b). */
-function UniverseCard({ id, count, index, onPress }: { id: UniverseId; count: number | null; index: number; onPress: () => void }) {
-  const u = getUniverse(id);
+/** Un univers (ou, Mode seule, une catégorie) vide reste visible, grisé, « Bientôt », et n’ouvre rien (règle 3 de US-02b). */
+function UniverseCard({ label: name, icon, count, index, onPress }: { label: string; icon: string; count: number | null; index: number; onPress: () => void }) {
   const entering = useEnter(index);
   // null : le catalogue se charge encore, on n'annonce pas « Bientôt » à tort.
   const soon = count === 0;
@@ -260,7 +266,7 @@ function UniverseCard({ id, count, index, onPress }: { id: UniverseId; count: nu
     <Animated.View entering={entering} style={styles.catCell}>
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={`${u.label}, ${label}`}
+        accessibilityLabel={`${name}, ${label}`}
         accessibilityState={{ disabled: soon }}
         disabled={soon}
         onPress={onPress}
@@ -269,10 +275,10 @@ function UniverseCard({ id, count, index, onPress }: { id: UniverseId; count: nu
         style={[styles.catCard, soon && styles.soon]}
       >
         <View style={styles.catIcon}>
-          <TaxonomyIcon name={u.icon} color={color.icon.accent} />
+          <TaxonomyIcon name={icon} color={color.icon.accent} />
         </View>
         <View style={{ gap: space.xs }}>
-          <Text variant="h4">{u.label}</Text>
+          <Text variant="h4">{name}</Text>
           <Text variant="bodyS" color={color.text.secondary}>
             {label}
           </Text>
@@ -381,7 +387,8 @@ function Results({
   const items = useMemo(() => searchProducts(query, filters, sort), [query, filters, sort, catalog.version]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const matchingShops = useMemo(() => shopsMatching(query, Object.values(shops)), [query, catalog.version]);
-  const { universe, category } = splitPath(filters.path);
+  const { universe: picked, category } = splitPath(filters.path);
+  const universe = picked ?? singleUniverse;
 
   // E2: every new search shows the skeleton briefly, then the results.
   const key = JSON.stringify([query, filters, sort]);
@@ -394,12 +401,14 @@ function Results({
 
   const head = (
     <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsBar} accessibilityRole="tablist">
-        <CategoryChip label="Tout" selected={!universe} onPress={() => onPath(undefined)} />
-        {universes.map((u) => (
-          <CategoryChip key={u.id} label={u.label} selected={universe === u.id} onPress={() => onPath(u.id)} />
-        ))}
-      </ScrollView>
+      {singleUniverse ? null : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsBar} accessibilityRole="tablist">
+          <CategoryChip label="Tout" selected={!universe} onPress={() => onPath(undefined)} />
+          {universes.map((u) => (
+            <CategoryChip key={u.id} label={u.label} selected={universe === u.id} onPress={() => onPath(u.id)} />
+          ))}
+        </ScrollView>
+      )}
       {universe && !category ? <CategoryStrip universe={universe} onPick={onPath} /> : null}
       {category ? <CategoryHead category={category} path={filters.path!} onPath={onPath} /> : null}
       <QuickFilters filters={filters} onOpen={onOpenFilters} onToggle24h={onToggle24h} />
@@ -569,7 +578,8 @@ function CategoryHead({ category, path, onPath }: { category: CategoryNode; path
 
 /** Puces de filtres rapides : Pour, Taille, Prix ouvrent la feuille ; 24 h bascule tout de suite. */
 function QuickFilters({ filters, onOpen, onToggle24h }: { filters: SearchFilters; onOpen: () => void; onToggle24h: () => void }) {
-  const { universe, category } = splitPath(filters.path);
+  const { universe: picked, category } = splitPath(filters.path);
+  const universe = picked ?? singleUniverse;
   const fashion = universe ? getUniverse(universe).fashion : false;
   const one = (list: string[], label: string) => (list.length === 1 ? list[0]! : list.length ? `${label} · ${list.length}` : label);
   const audienceLabels = filters.audience.map((a) => audiences.find((x) => x.id === a)!.label);
