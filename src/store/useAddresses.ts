@@ -2,7 +2,7 @@ import type { AddressInput } from '@/domain/account';
 import { currentAccount } from '@/domain/auth';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from './AppStore';
-import { deleteAddress, saveAddress, setDefaultAddress, type AddressWrite } from './serverOrders';
+import { deleteAddress, saveAddress, saveAddressPoint, setDefaultAddress, type AddressWrite } from './serverOrders';
 
 export type AddressResult = { ok: true } | { ok: false; message: string };
 
@@ -38,6 +38,13 @@ export function useAddressActions() {
         return { ok: true };
       }
       return account ? after(await deleteAddress(id)) : noAccount;
+    },
+    setPoint: async (id: string, point: { lat: number; lng: number; accuracy?: number }): Promise<AddressResult> => {
+      if (!isServerMode()) {
+        dispatch({ type: 'address/setPoint', id, point });
+        return { ok: true };
+      }
+      return account ? after(await saveAddressPoint(id, point), id) : noAccount;
     },
     setDefault: async (id: string): Promise<AddressResult> => {
       if (!isServerMode()) {

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { authReduce, CITIES, displayTarget, initialsOf, profileError } from '@/domain/auth';
 import { useStore } from '@/store/AppStore';
+import { useCommunes } from '@/store/serverCommunes';
 import { saveProfile } from '@/store/serverAuth';
 import { color, space } from '@/theme/tokens';
 import { Checkbox, SelectField, StepLabel } from '@/ui/Auth';
@@ -21,6 +22,7 @@ export default function CreateProfile() {
   const signup = state.auth.signup;
   const [name, setName] = useState('');
   const [city, setCity] = useState('Kinshasa');
+  const communes = useCommunes();
   const [commune, setCommune] = useState<string | undefined>(undefined);
   const [email, setEmail] = useState('');
   const [terms, setTerms] = useState(false);
@@ -116,7 +118,7 @@ export default function CreateProfile() {
             if (commune && !CITIES[v]?.includes(commune)) setCommune(undefined);
           }}
         />
-        <SelectField label="Commune" value={commune} placeholder="Choisis ta commune" options={CITIES[city] ?? []} onChange={setCommune} />
+        <SelectField label="Commune" value={commune} placeholder="Choisis ta commune" options={communes} onChange={setCommune} />
         {touched && !commune ? (
           <Text variant="bodyS" color={color.text.danger}>
             Choisis ta commune : elle sert à estimer la livraison.

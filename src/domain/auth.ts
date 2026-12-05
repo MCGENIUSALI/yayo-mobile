@@ -15,6 +15,8 @@
  * vérifié par le serveur, jamais par l’app.
  */
 
+import { CITY, communeNames } from './kinshasa';
+
 export type Role = 'buyer' | 'seller' | 'courier' | 'admin';
 export type AccountStatus = 'active' | 'suspended';
 export type OtpChannel = 'sms' | 'call' | 'email';
@@ -94,11 +96,8 @@ export const OTP_MAX_SENDS_PER_HOUR = 5;
 export const SESSION_IDLE_MS = 7 * 24 * 3_600_000;
 export const SESSION_ABSOLUTE_MS = 30 * 24 * 3_600_000;
 
-export const CITIES: Record<string, string[]> = {
-  Kinshasa: ['Bandalungwa', 'Barumbu', 'Gombe', 'Kalamu', 'Kasa-Vubu', 'Kintambo', 'Limete', 'Lingwala', 'Masina', 'Matete', 'Ngaliema', 'Ndjili'],
-  Lubumbashi: ['Annexe', 'Kampemba', 'Kenya', 'Lubumbashi', 'Rwashi'],
-  Goma: ['Goma', 'Karisimbi'],
-};
+/** YA YO ne couvre que Kinshasa pour l'instant : ses 24 communes (src/domain/kinshasa.ts). */
+export const CITIES: Record<string, string[]> = { [CITY]: communeNames };
 
 const addMs = (iso: string, ms: number) => new Date(new Date(iso).getTime() + ms).toISOString();
 const ms = (iso: string) => new Date(iso).getTime();

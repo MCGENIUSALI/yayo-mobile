@@ -2,9 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { MapPin, Navigation, Store, Tag } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CITIES } from '@/domain/auth';
 import { profileError, SHOP_CATEGORIES, type ShopProfile } from '@/domain/seller';
 import { useSeller, useSellerActions } from '@/store/useSeller';
+import { useCommunes } from '@/store/serverCommunes';
 import { color, space } from '@/theme/tokens';
 import { SelectField } from '@/ui/Auth';
 import { Button } from '@/ui/Button';
@@ -34,7 +34,7 @@ export default function CreateShop() {
 
   const profile: ShopProfile = { name, category: category ?? '', commune: commune ?? '', pickupAddress: address, logo, hours: p?.hours ?? 'Lun–Sam, 8h–18h' };
   const error = profileError(profile);
-  const communes = CITIES[account?.city ?? 'Kinshasa'] ?? CITIES.Kinshasa!;
+  const communes = useCommunes();
 
   const submit = async () => {
     if (saving) return;

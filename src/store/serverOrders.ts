@@ -45,20 +45,25 @@ export interface AddressRow {
   phone: string;
   is_default: boolean;
   created_at: string;
+  lat?: number | null;
+  lng?: number | null;
+  accuracy_m?: number | null;
 }
 
 export function toAddressBook(rows: AddressRow[]): AddressBook {
   const sorted = [...rows].sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
-  const items = sorted.map((r) =>
-    toAddress(r.id, { label: r.label, street: r.street, commune: r.commune, city: r.city, landmark: r.landmark ?? undefined, phone: r.phone }),
-  );
+  const items = sorted.map((r) => {
+    const a = toAddress(r.id, { label: r.label, street: r.street, commune: r.commune, city: r.city, landmark: r.landmark ?? undefined, phone: r.phone });
+    return r.lat != null && r.lng != null ? { ...a, point: { lat: Number(r.lat), lng: Number(r.lng), accuracy: r.accuracy_m ?? undefined } } : a;
+  });
   return { items, defaultId: sorted.find((r) => r.is_default)?.id ?? items[0]?.id };
 }
 
 export async function loadAddresses(userId: string, c?: SupabaseClient | null): Promise<AddressBook> {
   const { data, error } = await client(c)
     .from('addresses')
-    .select('id, label, street, commune, city, landmark, phone, is_default, created_at')
+    // « * » : lit aussi lat/lng/accuracy_m quand la migration 20261214010000 est appliquée, sans casser avant.
+    .select('*')
     .eq('user_id', userId);
   if (error) throw error;
   return toAddressBook((data ?? []) as AddressRow[]);
@@ -94,6 +99,19 @@ export async function saveAddress(
       .single();
     if (error || !data) return SERVER;
     return { ok: true, id: (data as { id: string }).id };
+  } catch {
+    return NETWORK;
+  }
+}
+
+/** C2b · Point placé sur la carte : enregistré sur l'adresse, relu par le devis de livraison. */
+export async function saveAddressPoint(id: string, point: { lat: number; lng: number; accuracy?: number }, c?: SupabaseClient | null): Promise<AddressWrite> {
+  try {
+    const { error } = await client(c)
+      .from('addresses')
+      .update({ lat: point.lat, lng: point.lng, accuracy_m: point.accuracy != null ? Math.round(point.accuracy) : null, located_at: new Date().toISOString() })
+      .eq('id', id);
+    return error ? SERVER : { ok: true, id };
   } catch {
     return NETWORK;
   }

@@ -175,6 +175,7 @@ export type Action =
   | { type: 'address/save'; id?: string; input: AddressInput; makeDefault: boolean; at: string }
   | { type: 'address/delete'; id: string; at: string }
   | { type: 'address/setDefault'; id: string; at: string }
+  | { type: 'address/setPoint'; id: string; point: { lat: number; lng: number; accuracy?: number }; at: string }
   /** D18 · Annuler la commande. */
   | { type: 'order/cancel'; orderId: string; reason: CancelReason; note?: string; at: string }
   /** D19: the operator confirms the refund (simulated payment provider). */
@@ -629,6 +630,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'address/save':
     case 'address/delete':
     case 'address/setDefault':
+    case 'address/setPoint':
       return reduceAddress(state, action);
 
     case 'order/cancel': {
@@ -1110,7 +1112,7 @@ export function defaultAddressId(state: AppState): string | undefined {
   return book?.defaultId ?? book?.items[0]?.id;
 }
 
-function reduceAddress(state: AppState, action: Extract<Action, { type: 'address/save' | 'address/delete' | 'address/setDefault' }>): AppState {
+function reduceAddress(state: AppState, action: Extract<Action, { type: 'address/save' | 'address/delete' | 'address/setDefault' | 'address/setPoint' }>): AppState {
   const acc = currentAccount(state.auth);
   if (!acc) return reject(state, 'NOT_SIGNED_IN', 'Connecte-toi pour gérer tes adresses.', action.at);
   const book: AddressBook = state.addressBook[acc.id] ?? { items: [] };
@@ -1129,7 +1131,8 @@ function reduceAddress(state: AppState, action: Extract<Action, { type: 'address
       if (action.id && !editing) return reject(state, 'NOT_FOUND', 'Adresse introuvable.', action.at);
       if (!editing && book.items.length >= MAX_ADDRESSES) return reject(state, 'TOO_MANY', `Tu peux enregistrer ${MAX_ADDRESSES} adresses au plus.`, action.at);
       const id = editing?.id ?? `A-${acc.id}-${Date.parse(action.at).toString(36)}`;
-      const address = toAddress(id, action.input);
+      // The map point stays with the address when its text is edited.
+      const address = { ...toAddress(id, action.input), ...(editing?.point ? { point: editing.point } : {}) };
       const items = editing ? book.items.map((a) => (a.id === id ? address : a)) : [...book.items, address];
       const defaultId = action.makeDefault || !book.defaultId ? id : book.defaultId;
       // A new address is selected for the order being placed (C2 "Ajouter une adresse").
@@ -1145,6 +1148,11 @@ function reduceAddress(state: AppState, action: Extract<Action, { type: 'address
     case 'address/setDefault': {
       if (!book.items.some((a) => a.id === action.id)) return reject(state, 'NOT_FOUND', 'Adresse introuvable.', action.at);
       return save({ ...book, defaultId: action.id }, 'address.default');
+    }
+    case 'address/setPoint': {
+      if (!book.items.some((a) => a.id === action.id)) return reject(state, 'NOT_FOUND', 'Adresse introuvable.', action.at);
+      const items = book.items.map((a) => (a.id === action.id ? { ...a, point: action.point } : a));
+      return save({ ...book, items }, 'address.located');
     }
   }
 }
