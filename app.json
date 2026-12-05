@@ -38,6 +38,12 @@
           "photosPermission": "YA YO utilise tes photos pour les produits, les publications et les preuves de litige.",
           "cameraPermission": "YA YO utilise l’appareil photo pour photographier tes produits et tes colis."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "YA YO utilise ta position pour placer le point de livraison sur la carte et calculer le prix de la livraison."
+        }
       ]
     ],
     "scheme": "yayo",

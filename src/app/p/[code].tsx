@@ -13,7 +13,7 @@ import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { openLink, payLink } from '@/store/serverPayLinks';
 import { affiliationOpen, attachReferral, lastClick } from '@/store/serverAffiliate';
-import { distanceOpen, useDeliveryQuotes } from '@/store/serverDelivery';
+import { distanceOpen, pointKey, useDeliveryQuotes } from '@/store/serverDelivery';
 import { momoOpen, requestDeposit } from '@/store/serverPayments';
 import { useServerRules } from '@/store/serverRules';
 import { useOpenWithAccount } from '@/store/useRequireAccount';
@@ -23,6 +23,7 @@ import { EscrowBanner, SummaryRow } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
 import { guaranteedUntil, QuoteCard } from '@/ui/DeliveryQuote';
 import { Chip, Section, SelectCard, TextField } from '@/ui/Form';
+import { MapPointRow } from '@/ui/MapPoint';
 import { BottomBar, Card, Content, Divider, Screen } from '@/ui/Layout';
 import { haptic } from '@/ui/Pressable';
 import { EmptyState } from '@/ui/Seller';
@@ -89,7 +90,7 @@ export default function PayLinkScreen() {
   // D13 : l'adresse par défaut est proposée d'abord.
   const addressId = addresses.some((a) => a.id === pickedAddress) ? pickedAddress : fallback;
   const shopIds = useMemo(() => (page ? [page.shop.id] : []), [page]);
-  const [quotes, retry] = useDeliveryQuotes(byDistance && step === 'checkout', addressId, shopIds);
+  const [quotes, retry] = useDeliveryQuotes(byDistance && step === 'checkout', addressId, shopIds, pointKey(addresses.find((a) => a.id === addressId)));
   const quote = quotes.status === 'ready' ? quotes.quotes[0] : undefined;
 
   if (!isServerMode()) {
@@ -211,6 +212,7 @@ export default function PayLinkScreen() {
                 />
               ))}
             </View>
+            {addresses.find((a) => a.id === addressId) ? <MapPointRow address={addresses.find((a) => a.id === addressId)!} /> : null}
             <Button label="Ajouter une adresse" variant="ghost" size="M" leadingIcon={Plus} style={styles.addBtn} onPress={() => router.push('/compte/adresse')} />
           </Section>
           <Section title="Créneau de livraison">

@@ -7,12 +7,13 @@ import { summarizeCart } from '@/domain/pricing';
 import { isServerMode } from '@/lib/supabase';
 import { buyerAddresses, defaultAddressId } from '@/domain/state';
 import { useStore } from '@/store/AppStore';
-import { distanceOpen, useDeliveryQuotes } from '@/store/serverDelivery';
+import { distanceOpen, pointKey, useDeliveryQuotes } from '@/store/serverDelivery';
 import { useServerRules } from '@/store/serverRules';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert } from '@/ui/Feedback';
 import { guaranteedUntil, QuoteCard } from '@/ui/DeliveryQuote';
+import { MapPointRow } from '@/ui/MapPoint';
 import { CheckoutSteps, Chip, Section, SelectCard, TextField } from '@/ui/Form';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
 import { Text } from '@/ui/Text';
@@ -30,12 +31,13 @@ export default function DeliveryStep() {
   const shopIds = useMemo(() => groups.map((g) => g.shop.id), [groups]);
   const addresses = useMemo(() => buyerAddresses(state), [state]);
   const fallback = defaultAddressId(state);
-  const selected = addresses.some((a) => a.id === draft.addressId);
+  const chosen = addresses.find((a) => a.id === draft.addressId);
+  const selected = !!chosen;
   // D13: the default address is proposed first and preselected.
   useEffect(() => {
     if (!selected && fallback) dispatch({ type: 'draft/update', patch: { addressId: fallback } });
   }, [selected, fallback, dispatch]);
-  const [quotes, retry] = useDeliveryQuotes(byDistance, selected ? draft.addressId : undefined, shopIds);
+  const [quotes, retry] = useDeliveryQuotes(byDistance, chosen?.id, shopIds, pointKey(chosen));
   const priced = !byDistance || quotes.status === 'ready';
 
   if (state.cart.length === 0) return <Redirect href="/panier" />;
@@ -63,6 +65,7 @@ export default function DeliveryStep() {
               />
             ))}
           </View>
+          {chosen ? <MapPointRow address={chosen} /> : null}
           <Button
             label="Ajouter une adresse"
             variant="ghost"
