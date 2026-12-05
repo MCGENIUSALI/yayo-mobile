@@ -8,10 +8,11 @@ import { plural } from '@/domain/format';
 import { summarizeCart } from '@/domain/pricing';
 import type { PaymentMethod } from '@/domain/types';
 import { isServerMode } from '@/lib/supabase';
+import { buyerAddresses } from '@/domain/state';
 import { useStore } from '@/store/AppStore';
 import { PAYMENT_CLOSED, placeCheckout } from '@/store/serverOrders';
 import { affiliationOpen, attachReferral, lastClick, loadCreditBalance, parseRefCode, refCodeValid } from '@/store/serverAffiliate';
-import { distanceOpen, keptQuotes } from '@/store/serverDelivery';
+import { distanceOpen, keptQuotes, pointKey } from '@/store/serverDelivery';
 import { momoOpen, requestDeposit } from '@/store/serverPayments';
 import { useServerRules } from '@/store/serverRules';
 import { color, space } from '@/theme/tokens';
@@ -48,7 +49,7 @@ export default function PaymentStep() {
   const methods = METHODS;
   // C2b : livraison au prix des devis de C2 (relus par la base au paiement).
   const byDistance = isServerMode() && distanceOpen(rules);
-  const quotes = byDistance ? keptQuotes(draft.addressId, summary.groups.map((g) => g.shop.id)) : undefined;
+  const quotes = byDistance ? keptQuotes(draft.addressId, summary.groups.map((g) => g.shop.id), pointKey(buyerAddresses(state).find((a) => a.id === draft.addressId))) : undefined;
   const deliveryTotal = quotes ? quotes.reduce((t, q) => t + q.fee, 0) : summary.deliveryTotal;
   const total = summary.total - summary.deliveryTotal + deliveryTotal;
   // US-34 : code de parrainage facultatif (l'emporte sur le dernier lien cliqué).

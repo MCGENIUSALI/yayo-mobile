@@ -65,6 +65,21 @@ describe('addresses (D13–D15)', () => {
     expect(addressLine({ street: 'Av. Lumumba 3', commune: 'Kenya', city: 'Lubumbashi' })).toBe('Av. Lumumba 3, Kenya, Lubumbashi');
   });
 
+  it('offers the 24 communes of Kinshasa only (Mont-Ngafula included)', () => {
+    expect(addressError({ ...home, commune: 'Mont-Ngafula' })).toBeNull();
+    expect(addressError({ ...home, commune: 'Nsele' })).toBeNull();
+    expect(addressError({ ...home, city: 'Lubumbashi', commune: 'Kenya' })?.field).toBe('city');
+  });
+
+  it('keeps the map point of an address, also when its text is edited', () => {
+    let s = signIn(createInitialState(T0), DEMO_PHONE_EXISTING);
+    const id = buyerAddresses(s)[0]!.id;
+    s = reducer(s, { type: 'address/setPoint', id, point: { lat: -4.44, lng: 15.27, accuracy: 12 }, at: at(20) });
+    expect(buyerAddresses(s)[0]?.point).toEqual({ lat: -4.44, lng: 15.27, accuracy: 12 });
+    s = reducer(s, { type: 'address/save', id, input: { ...home, street: 'Q. Kimbwala, 4 av. Kimwenza' }, makeDefault: true, at: at(30) });
+    expect(buyerAddresses(s).find((a) => a.id === id)?.point?.lat).toBe(-4.44);
+  });
+
   it('adds, makes default, edits and deletes an address', () => {
     let s = signIn(createInitialState(T0), DEMO_PHONE_EXISTING);
     s = reducer(s, { type: 'address/save', input: home, makeDefault: true, at: at(20) });
