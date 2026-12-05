@@ -72,6 +72,8 @@ describe('server sign-in (Supabase)', () => {
   it('explains when SMS are not open yet', async () => {
     const f = fakeClient({ otpError: 'phone_provider_disabled' });
     await expect(sendCode('phone', '+243812345678', 'sms', f.client)).resolves.toMatchObject({ ok: false, code: 'SMS_UNAVAILABLE' });
+    expect(authErrorMessage('sms_send_failed', 'phone').code).toBe('SMS_FAILED');
+    expect(authErrorMessage('hook_timeout', 'phone').message).toMatch(/e-mail/);
     expect(authErrorMessage('over_email_send_rate_limit', 'email').code).toBe('RATE_LIMITED');
     expect(authErrorMessage(undefined, 'email').message).toMatch(/serveur YA YO/);
   });
