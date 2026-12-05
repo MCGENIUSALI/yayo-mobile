@@ -72,9 +72,9 @@ export function getPost(id: string): Post | undefined {
   return posts.find((p) => p.id === id);
 }
 
-/** "Abonnements" tab: only shops the buyer follows, newest first. */
+/** "Abonnements" tab: only shops the buyer follows, in the feed's order (ranked by useFeed, see feedRanking). */
 export function followingFeed(all: Post[], following: readonly string[]): Post[] {
-  return all.filter((p) => following.includes(p.shopId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return all.filter((p) => following.includes(p.shopId));
 }
 
 /** Social counter as in Figma: 86, 1,1 k, 12,4 k, 1,2 M. */

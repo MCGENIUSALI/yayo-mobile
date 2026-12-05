@@ -8,6 +8,7 @@ import { postShareText, postShareUrl, productShareUrl } from '@/domain/affiliate
 import { initialsOf, currentAccount } from '@/domain/auth';
 import { getProduct, getShop } from '@/domain/catalog';
 import { feedPosts, MAX_COMMENT, visibleComments } from '@/domain/content';
+import { feedSignals, keepOrder, rankFeed } from '@/domain/feedRanking';
 import { formatAgo, plural } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import type { AppState } from '@/domain/state';
@@ -28,15 +29,26 @@ import { Text } from './Text';
 
 /* ---------- Feed data ---------- */
 
-/** Every post the buyer may see (static demo posts + published seller contents), minus « Pas intéressé ». */
+/**
+ * Every post the buyer may see (static demo posts + published seller contents), minus « Pas intéressé »,
+ * ranked like the Facebook feed (see domain/feedRanking). The order is kept while the buyer scrolls:
+ * only new posts are ranked again, and they arrive on top.
+ */
 export function useFeed(): Post[] {
   const { state, catalog } = useStore();
-  return useMemo(() => {
+  const [order, setOrder] = useState<string[]>([]);
+  const list = useMemo(() => {
+    const now = new Date().toISOString();
     const hidden = new Set(state.social.hiddenPosts);
-    return feedPosts(state.content, new Date().toISOString()).filter((p) => !hidden.has(p.id));
+    const visible = feedPosts(state.content, now).filter((p) => !hidden.has(p.id));
+    return keepOrder(order, rankFeed(visible, feedSignals(state), now));
+    // Signals (likes, follows…) only matter for posts not ranked yet: they are read from the latest state.
     // catalog.version: posts whose shop or products left the catalogue are dropped by feedPosts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.content, state.social.hiddenPosts, catalog.version]);
+  }, [state.content, state.social.hiddenPosts, catalog.version, order]);
+  const ids = list.map((p) => p.id);
+  if (ids.join('|') !== order.join('|')) setOrder(ids);
+  return list;
 }
 
 /** Any post by id, hidden or not (SC6 lists saved posts even after « Pas intéressé »). */
