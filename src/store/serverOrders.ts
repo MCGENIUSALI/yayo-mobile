@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addressError, toAddress, type AddressBook, type AddressInput } from '@/domain/account';
 import { normalizePhone } from '@/domain/auth';
-import type { CartLine, Checkout, Order, PaymentMethod } from '@/domain/types';
+import type { CartLine, Checkout, DomainEvent, Order, PaymentMethod } from '@/domain/types';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -320,6 +320,43 @@ export function toCheckout(r: CheckoutRow, orderIds: string[]): Checkout {
 export interface ServerOrders {
   orders: Record<string, Order>;
   checkouts: Record<string, Checkout>;
+  /** Journal des commandes visibles (alertes D6), du plus ancien au plus récent ; absent s'il n'a pas pu être lu. */
+  events?: DomainEvent[];
+}
+
+export interface OrderEventRow {
+  id: number;
+  order_id: string | null;
+  checkout_id: string | null;
+  actor: string;
+  type: string;
+  detail: string | null;
+  at: string;
+}
+
+const ACTORS = new Set<DomainEvent['actor']>(['buyer', 'seller', 'courier', 'system', 'payment_provider']);
+
+/** order_events → journal de l'app : la commande est nommée par son numéro (« YY-… »), comme partout dans l'app. */
+export function toEvents(rows: OrderEventRow[], numberOf: (orderUuid: string) => string | undefined): DomainEvent[] {
+  return [...rows]
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id - b.id))
+    .map((r) => ({
+      id: `SE-${r.id}`,
+      at: r.at,
+      actor: ACTORS.has(r.actor as DomainEvent['actor']) ? (r.actor as DomainEvent['actor']) : 'system',
+      type: r.type,
+      orderId: r.order_id ? numberOf(r.order_id) : undefined,
+      checkoutId: r.checkout_id ?? undefined,
+      detail: r.detail ?? undefined,
+    }));
+}
+
+/** Les 150 derniers événements lisibles par le compte (la base filtre : ses commandes, ses paiements). */
+async function loadEvents(db: SupabaseClient, numberOf: (orderUuid: string) => string | undefined): Promise<DomainEvent[] | undefined> {
+  const { data, error } = await db.from('order_events').select('id, order_id, checkout_id, actor, type, detail, at').order('at', { ascending: false }).limit(150);
+  // Sans journal, les commandes restent à jour ; les alertes gardent la dernière copie.
+  if (error) return undefined;
+  return toEvents((data ?? []) as OrderEventRow[], numberOf);
 }
 
 const ORDER_COLUMNS =
@@ -375,7 +412,9 @@ export async function loadOrders(userId: string, shopId: string | undefined, c?:
         attempt: 1,
       };
   }
-  return { orders, checkouts };
+  const numbers = new Map(rows.map((r) => [r.id, r.number]));
+  const events = await loadEvents(db, (uuid) => numbers.get(uuid));
+  return { orders, checkouts, events };
 }
 
 /* ---------- Vendeur (V5 à V7) et annulation (D18) ---------- */
