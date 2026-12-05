@@ -1,0 +1,37 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm install",
+  "buildCommand": "EXPO_PUBLIC_SUPABASE_URL=https://yllteyygjmetckkcxfxx.supabase.co EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_pWzKFkZxxmaMchNE6nrrZw_ZATVLXnX npx expo export -p web",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/s/:t/:id",
+      "destination": "/api/share?t=:t&id=:id"
+    },
+    {
+      "source": "/produit/:id",
+      "destination": "/api/meta?kind=produit&id=:id"
+    },
+    {
+      "source": "/boutique/:id",
+      "destination": "/api/meta?kind=boutique&id=:id"
+    },
+    {
+      "source": "/publication/:id",
+      "destination": "/api/meta?kind=publication&id=:id"
+    },
+    {
+      "source": "/p/:code",
+      "destination": "/api/meta?kind=lien&id=:code"
+    },
+    {
+      "source": "/r/:code",
+      "destination": "/api/meta?kind=ref&id=:code"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

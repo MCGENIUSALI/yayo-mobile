@@ -1,34 +1,54 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Heart, Share2, ShoppingCart } from 'lucide-react-native';
-import { useState } from 'react';
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ArrowLeft, Gift, Share2, ShoppingCart } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getShop, products } from '@/domain/catalog';
 import { formatFC } from '@/domain/money';
 import { addToCartError } from '@/domain/state';
+import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
+import { parseRefCode, trackRef } from '@/store/serverAffiliate';
+import { useRequireAccount } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { EscrowBanner, PriceBlock, ProductImage, QuantityStepper, Rating, VendorHeader } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
 import { PageIndicator } from '@/ui/Form';
 import { BottomBar, Screen } from '@/ui/Layout';
 import { haptic, PressableScale } from '@/ui/Pressable';
+import { WishlistButton } from '@/ui/Catalog';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
 import { IconButton } from '@/ui/TopAppBar';
+import { ShareEarnDialog, useShareGain } from '@/ui/ShareEarn';
 
 /** B4 · Fiche produit (+ E6 · Produit en rupture). */
 export default function ProductScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, added, ref } = useLocalSearchParams<{ id: string; added?: string; ref?: string }>();
   const product = id ? products[id] : undefined;
   const insets = useSafeAreaInsets();
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
   const toast = useToast();
-  const [colorName, setColorName] = useState(product?.colors[0]?.name ?? '');
+  const requireAccount = useRequireAccount();
+  // Affiliation acheteur : le partage ouvre « Partager et gagner » (lien personnel créé tout seul).
+  const [sharing, setSharing] = useState(false);
+  const { gain } = useShareGain(product);
+  // Arrivée par le lien d'un ami (« /produit/ID?ref=CODE ») : le clic est gardé 7 jours par la base.
+  const refCode = typeof ref === 'string' ? parseRefCode(ref) : null;
+  useEffect(() => {
+    if (refCode && id && isServerMode()) void trackRef(refCode, id);
+  }, [refCode, id]);
+  // Back from A9 sign-in: the product was just added (A9 « tu reprends exactement où tu en étais »).
+  useEffect(() => {
+    if (added) toast('Ajouté au panier', 'success');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [picked, setColorName] = useState(product?.colors[0]?.name ?? '');
+  // Server mode: the product can arrive after the screen opened; its first color is then preselected.
+  const colorName = picked || product?.colors[0]?.name || '';
   const [qty, setQty] = useState(1);
-  const [liked, setLiked] = useState(false);
 
   if (!product) {
     return (
@@ -45,17 +65,18 @@ export default function ProductScreen() {
   const out = product.stock <= 0;
   const discount = product.compareAt ? Math.round((1 - product.price / product.compareAt) * 100) : 0;
 
-  const add = (then?: () => void) => {
+  const add = (then: 'stay' | 'cart') => {
     const error = addToCartError(state, product.id, colorName, qty);
     if (error) {
       haptic('warning');
       toast(error, 'danger');
       return;
     }
-    dispatch({ type: 'cart/add', productId: product.id, color: colorName, qty });
+    const signedIn = !!state.auth.session;
+    requireAccount({ kind: 'addToCart', productId: product.id, color: colorName, qty, then });
+    if (!signedIn) return;
     haptic('success');
-    if (then) then();
-    else toast('Ajouté au panier', 'success');
+    if (then === 'stay') toast('Ajouté au panier', 'success');
   };
 
   return (
@@ -70,18 +91,9 @@ export default function ProductScreen() {
                 <IconButton
                   icon={Share2}
                   label="Partager"
-                  onPress={() => Share.share({ message: `${product.name} · ${formatFC(product.price)} sur YA YO` }).catch(() => undefined)}
+                  onPress={() => setSharing(true)}
                 />
-                <PressableScale
-                  accessibilityLabel={liked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                  accessibilityState={{ selected: liked }}
-                  onPress={() => setLiked((v) => !v)}
-                  haptic="light"
-                  scaleTo={pressScale.icon}
-                  style={styles.likeBtn}
-                >
-                  <Heart size={24} strokeWidth={2} color={liked ? color.icon.danger : color.icon.primary} fill={liked ? color.icon.danger : 'transparent'} />
-                </PressableScale>
+                <WishlistButton productId={product.id} name={product.shortName} size={44} tone="bar" />
               </View>
             </View>
             {discount > 0 ? (
@@ -96,7 +108,14 @@ export default function ProductScreen() {
         </View>
 
         <View style={styles.content}>
-          <VendorHeader shop={shop} showDelivery={false} />
+          <PressableScale
+            accessibilityRole="link"
+            accessibilityLabel={`Voir la boutique ${shop.name}`}
+            onPress={() => router.push({ pathname: '/boutique/[id]', params: { id: shop.id } })}
+            scaleTo={pressScale.card}
+          >
+            <VendorHeader shop={shop} showDelivery={false} />
+          </PressableScale>
           <Text variant="h3">{product.name}</Text>
           <Rating value={product.rating} count={product.reviews} />
           <View style={styles.priceRow}>
@@ -141,6 +160,21 @@ export default function ProductScreen() {
             </View>
           )}
 
+          {gain ? (
+            <PressableScale onPress={() => setSharing(true)} accessibilityRole="button" accessibilityLabel={`Partager et gagner ${formatFC(gain)}`} haptic="selection" scaleTo={pressScale.card} style={styles.earn}>
+              <View style={styles.earnIcon}>
+                <Gift size={18} color={color.text.inverse} strokeWidth={2} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="labelM">Partage et gagne {formatFC(gain)}</Text>
+                <Text variant="bodyS" color={color.text.secondary}>
+                  Si quelqu’un l’achète avec ton lien, après la livraison.
+                </Text>
+              </View>
+              <Share2 size={18} color={color.icon.primary} strokeWidth={2} />
+            </PressableScale>
+          ) : null}
+
           <EscrowBanner variant="compact" />
 
           <View style={{ gap: space.xs }}>
@@ -157,21 +191,24 @@ export default function ProductScreen() {
           <Button label="Produit indisponible" disabled fill style={{ flex: 1 }} />
         ) : (
           <>
-            <Button label="Au panier" variant="outline" leadingIcon={ShoppingCart} onPress={() => add()} haptic="none" />
+            <Button label="Au panier" variant="outline" leadingIcon={ShoppingCart} onPress={() => add('stay')} haptic="none" />
             <Button
               label="Acheter maintenant"
-              onPress={() => add(() => router.push('/panier'))}
+              onPress={() => add('cart')}
               haptic="none"
               style={{ flex: 1 }}
             />
           </>
         )}
       </BottomBar>
+      <ShareEarnDialog product={sharing ? product : null} visible={sharing} onClose={() => setSharing(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  earn: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: '#FDBA74', backgroundColor: '#FFF7ED' },
+  earnIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#FB7800', alignItems: 'center', justifyContent: 'center' },
   missing: { padding: space.screen, gap: space.lg },
   gallery: { height: 340, overflow: 'hidden' },
   galleryTop: {
@@ -183,14 +220,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   row: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  likeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: color.bg.surfaceSunken,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   discount: { position: 'absolute', left: space.lg, bottom: 16 },
   pager: { position: 'absolute', bottom: 24, left: 0, right: 0, alignItems: 'center' },
   content: { paddingHorizontal: space.screen, paddingTop: space.xl, gap: space.lg },
