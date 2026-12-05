@@ -18,6 +18,7 @@
 
 import { normalizePhone } from './auth';
 import { detectOperator } from './paymentProvider';
+import { COLOR_NAMES, getUniverse, pathFromDbName, sellerCategoryOptions, splitPath, type ProductAttributes } from './taxonomy';
 import type { FC, MobileMoneyOperator, Order } from './types';
 
 export const COMMISSION_RATE = 0.1;
@@ -27,18 +28,10 @@ export const LOW_STOCK = 3;
 
 /** V1 · Catégorie principale. */
 export const SHOP_CATEGORIES = ['Électronique et audio', 'Mode', 'Beauté et soins', 'Maison et déco', 'Alimentation'];
-/** V9 · Catégorie du produit. */
-export const PRODUCT_CATEGORIES = [
-  'Électronique › Audio',
-  'Électronique › Enceintes',
-  'Électronique › Accessoires',
-  'Mode › Vêtements',
-  'Mode › Chaussures',
-  'Beauté › Soins',
-  'Maison › Déco',
-];
-/** V10 · Couleurs proposées. */
-export const PRODUCT_COLORS = ['Noir', 'Blanc', 'Bleu', 'Jaune', 'Rouge', 'Vert', 'Orange', 'Rose', 'Gris'];
+/** V9 · Catégorie du produit (US-02b) : « Univers › Catégorie », le type se choisit à part. */
+export const PRODUCT_CATEGORIES = sellerCategoryOptions();
+/** V10 · Couleurs proposées (mêmes noms que le filtre Couleur). */
+export const PRODUCT_COLORS = COLOR_NAMES;
 
 /** Photo: local require() (demo gallery) or a URI. */
 export type Photo = number | string;
@@ -74,6 +67,8 @@ export interface SellerProduct {
   compareAt?: FC;
   stock: number;
   colors: string[];
+  /** Pour qui, tailles, style, matière, état (US-02b). */
+  attributes?: ProductAttributes;
   status: ProductStatus;
   rating?: number;
   reviews?: number;
@@ -131,6 +126,7 @@ export interface ProductDraft {
   compareAt: string;
   stock: string;
   colors: string[];
+  attributes?: ProductAttributes;
 }
 
 /** "95 000" → 95000; anything else → NaN. */
@@ -140,12 +136,39 @@ export function parseAmount(input: string): number {
 }
 
 /** Step 1 (V9): photos and description. */
-export function productInfoError(d: Pick<ProductDraft, 'name' | 'category' | 'photos'>): string | null {
+export function productInfoError(d: Pick<ProductDraft, 'name' | 'category' | 'photos' | 'attributes'>): string | null {
   if (d.photos.length === 0) return 'Ajoute au moins une photo : la première sert de couverture.';
   if (d.photos.length > MAX_PHOTOS) return `${MAX_PHOTOS} photos maximum.`;
   if (d.name.trim().length < 3) return 'Indique le nom du produit.';
   if (!d.category) return 'Choisis une catégorie.';
+  return productDetailsError(d);
+}
+
+/**
+ * US-02b, règle 8 : en Mode, « Pour qui ? », la taille (si la catégorie en a)
+ * et l'état sont obligatoires, pour que les filtres des acheteurs trouvent l'article.
+ */
+export function productDetailsError(d: Pick<ProductDraft, 'category' | 'attributes'>): string | null {
+  const { universe, category } = splitPath(pathFromDbName(d.category));
+  if (!universe || !category || !getUniverse(universe).fashion) return null;
+  const a = d.attributes ?? {};
+  if (!a.for) return 'Indique pour qui est l’article (Femme, Homme…).';
+  if (category.sizes !== 'none' && !(a.sizes ?? []).length) return category.sizes === 'shoes' ? 'Coche les pointures disponibles.' : 'Coche les tailles disponibles.';
+  if (!a.condition) return 'Indique l’état : neuf ou seconde main.';
   return null;
+}
+
+/** Garde seulement les détails qui ont du sens pour la catégorie (pas de taille pour un sac, rien hors Mode sauf l'état). */
+export function cleanAttributes(category: string, a: ProductAttributes = {}): ProductAttributes {
+  const { universe, category: node } = splitPath(pathFromDbName(category));
+  const fashion = universe ? getUniverse(universe).fashion : false;
+  const out: ProductAttributes = { condition: a.condition ?? 'neuf' };
+  if (!fashion) return out;
+  if (a.for) out.for = a.for;
+  if (node && node.sizes !== 'none' && a.sizes?.length) out.sizes = a.sizes;
+  if (a.style) out.style = a.style;
+  if (a.material) out.material = a.material;
+  return out;
 }
 
 /** Step 2 (V10): price and stock. */
@@ -186,6 +209,7 @@ export function productFields(
       compareAt: d.compareAt.trim() && !incompleteDraft ? parseAmount(d.compareAt) : undefined,
       stock: d.stock.trim() ? parseAmount(d.stock) || 0 : 0,
       colors: d.colors,
+      attributes: cleanAttributes(d.category, d.attributes),
       status,
       updatedAt: at,
     },

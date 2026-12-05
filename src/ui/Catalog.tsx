@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { Headphones, Heart, House, Shirt, Smartphone, Sparkles, Star, Tag, Cable, type LucideIcon } from 'lucide-react-native';
+import { Heart, Star } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { getShop } from '@/domain/catalog';
 import { formatFC, formatUSD } from '@/domain/money';
-import { discountPercent, type CategoryId } from '@/domain/search';
+import { discountPercent } from '@/domain/search';
 import type { Product } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { duration, pressScale } from '@/theme/motion';
@@ -14,17 +14,6 @@ import { ProductImage } from './Commerce';
 import { useEnter } from './Feedback';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
-
-/** Category icons of E3 and of the B1 shortcuts. */
-export const categoryIcon: Record<CategoryId, LucideIcon> = {
-  electronique: Smartphone,
-  mode: Shirt,
-  beaute: Sparkles,
-  maison: House,
-  audio: Headphones,
-  accessoires: Cable,
-  promos: Tag,
-};
 
 /** Grid geometry shared by B2, B5 and E5: two columns, Figma screen padding, 12 px gutter. */
 export function gridCardWidth(screenWidth: number) {

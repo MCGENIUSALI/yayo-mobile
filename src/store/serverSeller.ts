@@ -14,6 +14,7 @@ import {
   type ShopProfile,
   type ShopStatus,
 } from '@/domain/seller';
+import { parseAttributes } from '@/domain/taxonomy';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -71,6 +72,7 @@ export interface SellerProductRow {
   rating: number | string;
   reviews: number;
   updated_at: string;
+  attributes?: unknown;
   categories: { name: string } | null;
   product_variants: { color: string }[];
   product_photos: { position: number; path: string }[];
@@ -96,6 +98,7 @@ export function toSellerProduct(r: SellerProductRow, publicUrl: (path: string) =
     compareAt: r.compare_at ?? undefined,
     stock: r.stock,
     colors: r.product_variants.map((v) => v.color).filter(Boolean),
+    attributes: parseAttributes(r.attributes),
     status: APP_STATUS[r.status] ?? 'draft',
     rating: Number(r.rating) || undefined,
     reviews: r.reviews || undefined,
@@ -187,7 +190,7 @@ const stamp = () => Date.now().toString(36);
 
 /* ---------- Read ---------- */
 
-const PRODUCT_COLUMNS = 'id, name, description, price, compare_at, stock, status, rating, reviews, updated_at, categories(name), product_variants(color), product_photos(position, path)';
+const PRODUCT_COLUMNS = 'id, name, description, price, compare_at, stock, status, rating, reviews, updated_at, attributes, categories(name), product_variants(color), product_photos(position, path)';
 
 /** The seller space of the account, or null if V1 was never saved. */
 export async function loadSellerSpace(accountId: string, c?: SupabaseClient | null): Promise<SellerSpace | null> {
@@ -341,6 +344,7 @@ export async function saveSellerProduct(
       stock: f.stock,
       status: DB_STATUS[f.status],
       category_id: cat.data?.id ?? null,
+      attributes: f.attributes ?? {},
     };
     let productId = id;
     if (productId) {

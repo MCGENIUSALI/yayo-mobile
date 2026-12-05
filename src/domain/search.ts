@@ -1,4 +1,5 @@
 import { getShop, products as catalogue } from './catalog';
+import { categoryTree, getUniverse, inPath, productPath, universes, splitPath, type Audience, type Condition, type FashionStyle, type Material } from './taxonomy';
 import type { Product, Shop } from './types';
 
 /**
@@ -6,48 +7,12 @@ import type { Product, Shop } from './types';
  * E4 · Recherche en cours, E5 · Aucun résultat). Pure functions, tested.
  */
 
-export type CategoryId = 'electronique' | 'audio' | 'accessoires' | 'mode' | 'beaute' | 'maison' | 'promos';
+/* ---------- Univers et catégories (E3, US-02b) ---------- */
 
-export interface Category {
-  id: CategoryId;
-  label: string;
-  /** Wording of the count on E3: "4 produits", "2 offres". */
-  unit: [singular: string, plural: string];
-}
-
-/** Order of E3 (grid) and of the chips on B2/B3. */
-export const categories: Category[] = [
-  { id: 'electronique', label: 'Électronique', unit: ['produit', 'produits'] },
-  { id: 'mode', label: 'Mode', unit: ['produit', 'produits'] },
-  { id: 'beaute', label: 'Beauté', unit: ['produit', 'produits'] },
-  { id: 'maison', label: 'Maison', unit: ['produit', 'produits'] },
-  { id: 'audio', label: 'Audio', unit: ['produit', 'produits'] },
-  { id: 'accessoires', label: 'Accessoires', unit: ['produit', 'produits'] },
-  { id: 'promos', label: 'Promos', unit: ['offre', 'offres'] },
-];
-
-const AUDIO = ['Enceintes', 'Casques', 'Écouteurs'];
-const ACCESSOIRES = ['Batteries'];
-
-export function isCategoryId(v: unknown): v is CategoryId {
-  return typeof v === 'string' && categories.some((c) => c.id === v);
-}
-
-export function getCategory(id: CategoryId): Category {
-  return categories.find((c) => c.id === id)!;
-}
-
-export function inCategory(p: Product, id: CategoryId): boolean {
-  switch (id) {
-    case 'audio':
-      return AUDIO.includes(p.family);
-    case 'accessoires':
-      return ACCESSOIRES.includes(p.family);
-    case 'promos':
-      return isOnSale(p);
-    default:
-      return p.department === id;
-  }
+/** Nombre affiché sous un univers ou une catégorie : « 1 240 produits », « Bientôt » à zéro. */
+export function countLabel(n: number): string {
+  if (n === 0) return 'Bientôt';
+  return `${n.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} produit${n > 1 ? 's' : ''}`;
 }
 
 export const isOnSale = (p: Product) => p.compareAt != null && p.compareAt > p.price;
@@ -57,8 +22,10 @@ export function discountPercent(p: Product): number {
   return isOnSale(p) ? Math.round((1 - p.price / p.compareAt!) * 100) : 0;
 }
 
-export function countLabel(c: Category, n: number): string {
-  return `${n.toLocaleString('fr-FR').replace(/ | /g, ' ')} ${n > 1 ? c.unit[1] : c.unit[0]}`;
+/** Libellé d'un chemin : « Robes », « Sneakers », « Mode ». */
+export function pathLabel(path: string | undefined): string {
+  const { universe, category, type } = splitPath(path);
+  return type?.label ?? category?.label ?? (universe ? getUniverse(universe).label : '');
 }
 
 /* ---------- Filters (B3) ---------- */
@@ -66,28 +33,79 @@ export function countLabel(c: Category, n: number): string {
 export type MinRating = 0 | 4 | 4.5;
 
 export interface SearchFilters {
-  category?: CategoryId;
+  /** Univers, catégorie ou type : « mode », « mode/robes », « mode/chaussures/sneakers ». */
+  path?: string;
   minPrice?: number;
   maxPrice?: number;
   minRating: MinRating;
   verifiedOnly: boolean;
   fastDelivery: boolean;
+  onSale: boolean;
+  condition?: Condition;
+  /* Filtres Mode : plusieurs choix possibles dans un groupe (OU), les groupes se cumulent (ET). */
+  audience: Audience[];
+  sizes: string[];
+  colors: string[];
+  styles: FashionStyle[];
+  materials: Material[];
 }
 
-export const noFilters: SearchFilters = { minRating: 0, verifiedOnly: false, fastDelivery: false };
+export const noFilters: SearchFilters = {
+  minRating: 0,
+  verifiedOnly: false,
+  fastDelivery: false,
+  onSale: false,
+  audience: [],
+  sizes: [],
+  colors: [],
+  styles: [],
+  materials: [],
+};
 
-/** Filters set in the sheet, the category chip excluded (it has its own row on B2). */
+/** Tranches de prix toutes faites (FC), en plus de Min et Max. */
+export const PRICE_PRESETS: { label: string; min?: number; max?: number }[] = [
+  { label: 'Moins de 20 000', max: 20_000 },
+  { label: '20 000 – 50 000', min: 20_000, max: 50_000 },
+  { label: '50 000 – 100 000', min: 50_000, max: 100_000 },
+  { label: 'Plus de 100 000', min: 100_000 },
+];
+
+/** Filtres de la feuille (le chemin a sa propre rangée de puces sur B2). */
 export function sheetFilterCount(f: SearchFilters): number {
   return (
     (f.minPrice != null || f.maxPrice != null ? 1 : 0) +
     (f.minRating > 0 ? 1 : 0) +
     (f.verifiedOnly ? 1 : 0) +
-    (f.fastDelivery ? 1 : 0)
+    (f.fastDelivery ? 1 : 0) +
+    (f.onSale ? 1 : 0) +
+    (f.condition ? 1 : 0) +
+    (f.audience.length ? 1 : 0) +
+    (f.sizes.length ? 1 : 0) +
+    (f.colors.length ? 1 : 0) +
+    (f.styles.length ? 1 : 0) +
+    (f.materials.length ? 1 : 0)
   );
 }
 
 export function hasAnyFilter(f: SearchFilters): boolean {
-  return f.category != null || sheetFilterCount(f) > 0;
+  return f.path != null || sheetFilterCount(f) > 0;
+}
+
+/** Changer de chemin garde les filtres communs ; ceux de la Mode tombent hors Mode, la taille dépend de la catégorie. */
+export function withPath(f: SearchFilters, path: string | undefined): SearchFilters {
+  const before = splitPath(f.path);
+  const after = splitPath(path);
+  const fashion = after.universe ? getUniverse(after.universe).fashion : false;
+  const sameCategory = before.category?.id === after.category?.id;
+  return {
+    ...f,
+    path,
+    audience: fashion ? f.audience : [],
+    styles: fashion ? f.styles : [],
+    materials: fashion ? f.materials : [],
+    colors: fashion ? f.colors : [],
+    sizes: fashion && sameCategory ? f.sizes : [],
+  };
 }
 
 /** Error shown under the price fields, or null. */
@@ -99,15 +117,40 @@ export function priceRangeError(f: Pick<SearchFilters, 'minPrice' | 'maxPrice'>)
 /** "24 h" lead times only: same-day or next-day delivery in Kinshasa. */
 export const deliversIn24h = (s: Shop) => s.deliveryLead === '24 h';
 
+/** « Bleu brut » compte comme Bleu ; un article Mixte répond à Femme comme à Homme. */
+function colorMatches(p: Product, wanted: string[]): boolean {
+  return p.colors.some((c) => wanted.some((w) => normalize(c.name).startsWith(normalize(w))));
+}
+
+function audienceMatches(p: Product, wanted: Audience[]): boolean {
+  const mine = p.attributes?.for;
+  if (!mine) return false;
+  if (wanted.includes(mine)) return true;
+  return mine === 'mixte' && wanted.some((w) => w === 'femme' || w === 'homme');
+}
+
 function passes(p: Product, f: SearchFilters): boolean {
   const shop = getShop(p.shopId);
-  if (f.category && !inCategory(p, f.category)) return false;
+  const a = p.attributes ?? {};
+  if (f.path && !inPath(p, f.path)) return false;
   if (f.minPrice != null && p.price < f.minPrice) return false;
   if (f.maxPrice != null && p.price > f.maxPrice) return false;
   if (p.rating < f.minRating) return false;
   if (f.verifiedOnly && !shop.verified) return false;
   if (f.fastDelivery && !deliversIn24h(shop)) return false;
+  if (f.onSale && !isOnSale(p)) return false;
+  if (f.condition && (a.condition ?? 'neuf') !== f.condition) return false;
+  if (f.audience.length && !audienceMatches(p, f.audience)) return false;
+  if (f.sizes.length && !(a.sizes ?? []).some((s) => f.sizes.includes(s))) return false;
+  if (f.colors.length && !colorMatches(p, f.colors)) return false;
+  if (f.styles.length && !(a.style && f.styles.includes(a.style))) return false;
+  if (f.materials.length && !(a.material && f.materials.includes(a.material))) return false;
   return true;
+}
+
+/** Nombre d'articles d'un chemin (E3, tuiles de catégorie). */
+export function countInPath(path: string, all: Product[] = Object.values(catalogue)): number {
+  return all.filter((p) => inPath(p, path)).length;
 }
 
 /* ---------- Text search ---------- */
@@ -136,7 +179,8 @@ interface Indexed {
 
 function index(p: Product): Indexed {
   const shop = getShop(p.shopId);
-  const cats = categories.filter((c) => inCategory(p, c.id)).map((c) => c.label);
+  const { universe, category, type } = splitPath(productPath(p));
+  const cats = [universe ? getUniverse(universe).label : '', category?.label ?? '', type?.label ?? ''];
   return {
     product: p,
     strong: tokens(`${p.name} ${p.shortName}`),
@@ -158,10 +202,11 @@ function score(ix: Indexed, query: string[]): number {
   return total;
 }
 
-export type SortKey = 'relevance' | 'price-asc' | 'price-desc' | 'rating';
+export type SortKey = 'relevance' | 'new' | 'price-asc' | 'price-desc' | 'rating';
 
 export const sortLabels: Record<SortKey, string> = {
   relevance: 'Pertinence',
+  new: 'Nouveautés',
   'price-asc': 'Prix croissant',
   'price-desc': 'Prix décroissant',
   rating: 'Mieux notés',
@@ -187,6 +232,9 @@ export function searchProducts(
         return b.p.price - a.p.price;
       case 'rating':
         return byRating(a.p, b.p);
+      case 'new':
+        // Le catalogue arrive du plus récent au plus ancien ; createdAt départage quand il est connu.
+        return a.p.createdAt && b.p.createdAt ? b.p.createdAt.localeCompare(a.p.createdAt) : 0;
       default:
         return b.s - a.s || byRating(a.p, b.p);
     }
@@ -197,7 +245,7 @@ export function searchProducts(
 /** Products shown under E5 so that "Aucun résultat" is never a dead end: same category first, then best rated. */
 export function nearbyProducts(filters: SearchFilters, limit = 4, all: Product[] = Object.values(catalogue)): Product[] {
   const inStock = all.filter((p) => p.stock > 0);
-  const same = filters.category ? inStock.filter((p) => inCategory(p, filters.category!)) : [];
+  const same = filters.path ? inStock.filter((p) => inPath(p, filters.path!)) : [];
   const rest = inStock.filter((p) => !same.includes(p)).sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
   return [...same, ...rest].slice(0, limit);
 }
@@ -215,7 +263,8 @@ export function suggestions(query: string, limit = 5, all: Product[] = Object.va
     pool.add(p.shortName);
     pool.add(getShop(p.shopId).name);
   }
-  for (const c of categories) pool.add(c.label);
+  for (const u of universes) pool.add(u.label);
+  for (const c of categoryTree) if (all.some((p) => inPath(p, c.id))) pool.add(c.label);
   const starts: string[] = [];
   const contains: string[] = [];
   for (const label of pool) {

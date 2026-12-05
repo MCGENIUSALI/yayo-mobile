@@ -2,7 +2,20 @@ import { Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { formatFC } from '@/domain/money';
-import { MAX_PHOTOS, parseAmount, payoutPreview, PRODUCT_CATEGORIES as CATEGORIES, PRODUCT_COLORS, type ProductDraft, type SellerProduct } from '@/domain/seller';
+import { MAX_PHOTOS, parseAmount, payoutPreview, PRODUCT_CATEGORIES as CATEGORIES, PRODUCT_COLORS, productDetailsError, type ProductDraft, type SellerProduct } from '@/domain/seller';
+import {
+  audiences,
+  conditions,
+  dbName,
+  getUniverse,
+  materials,
+  pathFromDbName,
+  sizeOptions,
+  sizeTitle,
+  splitPath,
+  styles as fashionStyles,
+  type ProductAttributes,
+} from '@/domain/taxonomy';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space, type as typeScale } from '@/theme/tokens';
 import { SelectField } from './Auth';
@@ -22,8 +35,12 @@ export function draftOf(p?: SellerProduct): ProductDraft {
     compareAt: p?.compareAt ? groupDigits(String(p.compareAt)) : '',
     stock: p ? String(p.stock) : '',
     colors: p?.colors ?? [],
+    attributes: p?.attributes ?? { condition: 'neuf' },
   };
 }
+
+const NO_TYPE = 'Sans précision';
+const SIZE_TITLES: Record<string, string> = { Pointure: 'Pointures disponibles *', Âge: 'Âges disponibles *', Taille: 'Tailles disponibles *' };
 
 /** "95000" → "95 000" while typing. */
 export function groupDigits(input: string): string {
@@ -72,14 +89,7 @@ export function InfoFields({ draft, set, errors }: { draft: ProductDraft; set: (
         placeholder="Ex. JBL Go 3 – Enceinte portable"
         error={errors && draft.name.trim().length < 3 ? 'Indique le nom du produit.' : undefined}
       />
-      <View style={{ gap: space.xs }}>
-        <SelectField label="Catégorie" value={draft.category || undefined} placeholder="Choisis une catégorie" options={CATEGORIES} onChange={(category) => set({ category })} />
-        {errors && !draft.category ? (
-          <Text variant="bodyS" color={color.text.danger}>
-            Choisis une catégorie.
-          </Text>
-        ) : null}
-      </View>
+      <CategoryFields draft={draft} set={set} errors={errors} />
       <View style={{ gap: space.xs }}>
         <Text variant="labelM">Description</Text>
         <TextInput
@@ -96,7 +106,115 @@ export function InfoFields({ draft, set, errors }: { draft: ProductDraft; set: (
           Décris l’état, les dimensions et ce qui est inclus.
         </Text>
       </View>
+      <DetailFields draft={draft} set={set} errors={errors} />
     </>
+  );
+}
+
+/** V9b · Catégorie puis type (Univers › Catégorie › Type, US-02b). */
+function CategoryFields({ draft, set, errors }: { draft: ProductDraft; set: (p: Partial<ProductDraft>) => void; errors: boolean }) {
+  const path = pathFromDbName(draft.category);
+  const { category, type } = splitPath(path);
+  // Un ancien nom (« Mode › Vêtements ») s'affiche tel quel jusqu'à ce que le vendeur choisisse une catégorie précise.
+  const categoryValue = category ? dbName(category.id) : draft.category || undefined;
+  return (
+    <>
+      <View style={{ gap: space.xs }}>
+        <SelectField
+          label="Catégorie"
+          value={categoryValue}
+          placeholder="Choisis une catégorie"
+          options={CATEGORIES}
+          onChange={(c) => set({ category: c, attributes: { ...draft.attributes, sizes: [] } })}
+        />
+        {errors && !category ? (
+          <Text variant="bodyS" color={color.text.danger}>
+            {draft.category ? 'Choisis une catégorie plus précise.' : 'Choisis une catégorie.'}
+          </Text>
+        ) : null}
+      </View>
+      {category?.types.length ? (
+        <View style={{ gap: space.xs }}>
+          <SelectField
+            label="Type (facultatif)"
+            value={type?.label}
+            placeholder="Choisis un type"
+            options={[...category.types.map((t) => t.label), NO_TYPE]}
+            onChange={(label) => {
+              const t = category.types.find((x) => x.label === label);
+              set({ category: dbName(t ? `${category.id}/${t.id}` : category.id) });
+            }}
+          />
+          <Text variant="bodyS" color={color.text.secondary}>
+            {category.types.map((t) => t.label).join(', ')}
+          </Text>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+/** V9b · Détails pour les filtres : Pour qui, tailles, style, matière (Mode) et état (partout). */
+function DetailFields({ draft, set, errors }: { draft: ProductDraft; set: (p: Partial<ProductDraft>) => void; errors: boolean }) {
+  const { universe, category } = splitPath(pathFromDbName(draft.category));
+  if (!universe) return null;
+  const fashion = getUniverse(universe).fashion;
+  const a = draft.attributes ?? {};
+  const put = (patch: Partial<ProductAttributes>) => set({ attributes: { ...a, ...patch } });
+  const sizes = fashion && category ? sizeOptions(category.id, a.for ? [a.for] : []) : [];
+  const error = errors ? productDetailsError(draft) : null;
+  return (
+    <View style={styles.details}>
+      <View style={{ gap: space.xs }}>
+        <Text variant="h4" accessibilityRole="header">
+          Détails pour les filtres
+        </Text>
+        <Text variant="bodyS" color={color.text.secondary}>
+          Les acheteurs filtrent par ces détails : un article bien rempli est trouvé plus souvent.
+        </Text>
+      </View>
+      {fashion ? (
+        <>
+          <ChipRow
+            title="Pour qui ? *"
+            options={audiences}
+            isOn={(id) => a.for === id}
+            onPress={(id) => put({ for: a.for === id ? undefined : (id as ProductAttributes['for']), sizes: [] })}
+          />
+          {sizes.length ? (
+            <ChipRow
+              title={SIZE_TITLES[sizeTitle(category?.id, a.for ? [a.for] : [])] ?? 'Tailles disponibles *'}
+              options={sizes.map((x) => ({ id: x, label: x }))}
+              isOn={(id) => (a.sizes ?? []).includes(id)}
+              onPress={(id) => put({ sizes: toggle(a.sizes ?? [], id) })}
+            />
+          ) : null}
+          <ChipRow title="Style" options={fashionStyles} isOn={(id) => a.style === id} onPress={(id) => put({ style: a.style === id ? undefined : (id as ProductAttributes['style']) })} />
+          <ChipRow title="Matière" options={materials} isOn={(id) => a.material === id} onPress={(id) => put({ material: a.material === id ? undefined : (id as ProductAttributes['material']) })} />
+        </>
+      ) : null}
+      <ChipRow title="État *" options={conditions} isOn={(id) => a.condition === id} onPress={(id) => put({ condition: id as ProductAttributes['condition'] })} />
+      {error ? (
+        <Text variant="bodyS" color={color.text.danger} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function ChipRow({ title, options, isOn, onPress }: { title: string; options: { id: string; label: string }[]; isOn: (id: string) => boolean; onPress: (id: string) => void }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      <Text variant="labelL">{title}</Text>
+      <View style={styles.colors} accessibilityRole="radiogroup">
+        {options.map((o) => (
+          <Chip key={o.id} label={o.label} selected={isOn(o.id)} onPress={() => onPress(o.id)} />
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -227,5 +345,6 @@ const styles = StyleSheet.create({
   previewTotal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, marginTop: space.xs },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   colors: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  details: { gap: space.xl, paddingTop: space.sm },
   addColor: { flexDirection: 'row', alignItems: 'center', gap: space.xs, height: 36, paddingHorizontal: space.md, borderRadius: radius.full, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.bg.surface },
 });

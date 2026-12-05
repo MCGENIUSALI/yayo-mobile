@@ -1,17 +1,15 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ChevronDown, ChevronRight, History, Search } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, History, Search, Tag, Truck, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { products, shops } from '@/domain/catalog';
 import {
-  categories,
+  countInPath,
   countLabel,
-  getCategory,
   hasAnyFilter,
-  inCategory,
-  isCategoryId,
+  isOnSale,
   nearbyProducts,
   noFilters,
   searchProducts,
@@ -19,15 +17,17 @@ import {
   shopsMatching,
   sortLabels,
   suggestions,
-  type CategoryId,
+  withPath,
   type SearchFilters,
   type SortKey,
 } from '@/domain/search';
+import { audiences, categoriesOf, getUniverse, splitPath, universes, type CategoryNode, type UniverseId } from '@/domain/taxonomy';
 import { useStore } from '@/store/AppStore';
 import { duration, pressScale } from '@/theme/motion';
 import { color, HIT, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
-import { categoryIcon, GridSkeleton, ProductGrid } from '@/ui/Catalog';
+import { GridSkeleton, ProductGrid } from '@/ui/Catalog';
+import { TaxonomyIcon } from '@/ui/categoryIcons';
 import { useEnter } from '@/ui/Feedback';
 import { PressableScale } from '@/ui/Pressable';
 import { FilterSheet, SearchField, SortSheet } from '@/ui/Search';
@@ -36,8 +36,8 @@ import { Text } from '@/ui/Text';
 
 /** Perceived search time (E2 skeleton) so that a new result set never pops in without feedback. */
 const SEARCH_LATENCY_MS = 350;
-/** Universes shown on E3, as in Figma (Accessoires is a chip on B2/B3 only). */
-const UNIVERSES = categories.filter((c) => c.id !== 'accessoires');
+/** A route path is valid when its universe exists: « mode », « mode/robes », « mode/chaussures/sneakers ». */
+const validPath = (v: string | undefined) => (v && splitPath(v).universe ? v : undefined);
 
 /**
  * Explorer tab: E3 · Catégories (idle), E4 · Recherche en cours (typing),
@@ -49,7 +49,7 @@ const UNIVERSES = categories.filter((c) => c.id !== 'accessoires');
 export default function ExplorerScreen() {
   const params = useLocalSearchParams<{ q?: string; cat?: string; focus?: string }>();
   const q = (params.q ?? '').trim();
-  const cat = isCategoryId(params.cat) ? params.cat : undefined;
+  const cat = validPath(params.cat);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { state, dispatch } = useStore();
@@ -63,9 +63,14 @@ export default function ExplorerScreen() {
   const [sortOpen, setSortOpen] = useState(false);
 
   // Follow param changes coming from other screens (B1 search pill, categories).
-  const [seen, setSeen] = useState({ q, focus: params.focus });
-  if (seen.q !== q || seen.focus !== params.focus) {
-    setSeen({ q, focus: params.focus });
+  const [seen, setSeen] = useState({ q, focus: params.focus, cat: params.cat });
+  if (seen.q !== q || seen.focus !== params.focus || seen.cat !== params.cat) {
+    setSeen({ q, focus: params.focus, cat: params.cat });
+    // « Promos » n'est plus un univers (US-02b) : le raccourci de l'accueil et la bannière ouvrent le filtre En promo.
+    if (params.cat === 'promos') {
+      setSheetFilters({ ...noFilters, onSale: true });
+      router.setParams({ cat: undefined });
+    }
     setText(q);
     if (params.focus && params.focus !== seen.focus) setEditing(true);
   }
@@ -74,7 +79,7 @@ export default function ExplorerScreen() {
     if (editing) inputRef.current?.focus();
   }, [editing]);
 
-  const filters = useMemo<SearchFilters>(() => ({ ...sheetFilters, category: cat }), [sheetFilters, cat]);
+  const filters = useMemo<SearchFilters>(() => ({ ...sheetFilters, path: cat }), [sheetFilters, cat]);
   const mode: 'browse' | 'typing' | 'results' = editing ? 'typing' : q || cat || sheetFilterCount(filters) ? 'results' : 'browse';
 
   const commit = (raw: string) => {
@@ -101,7 +106,12 @@ export default function ExplorerScreen() {
     router.setParams({ q: undefined, cat: undefined, focus: undefined });
   }, []);
 
-  const setCategory = (id: CategoryId | undefined) => router.setParams({ cat: id });
+  const setPath = (path: string | undefined) => {
+    // Hors Mode, les filtres Pour, Taille, Couleur, Style et Matière n'ont plus de sens.
+    const { path: _p, ...rest } = withPath(filters, path);
+    setSheetFilters({ ...noFilters, ...rest });
+    router.setParams({ cat: path });
+  };
 
   // Android back: leave typing, then results, before leaving the tab.
   useFocusEffect(
@@ -147,7 +157,7 @@ export default function ExplorerScreen() {
       </View>
 
       {mode === 'browse' ? (
-        <Browse onPick={setCategory} />
+        <Browse onPick={setPath} onPromos={() => setSheetFilters({ ...noFilters, onSale: true })} />
       ) : mode === 'typing' ? (
         <Typing
           text={text}
@@ -161,7 +171,9 @@ export default function ExplorerScreen() {
           filters={filters}
           sort={sort}
           width={width}
-          onCategory={setCategory}
+          onPath={setPath}
+          onOpenFilters={() => setFiltersOpen(true)}
+          onToggle24h={() => setSheetFilters((f) => ({ ...f, fastDelivery: !f.fastDelivery }))}
           onSort={() => setSortOpen(true)}
           onClearFilters={() => {
             setSheetFilters(noFilters);
@@ -176,10 +188,10 @@ export default function ExplorerScreen() {
         query={q}
         filters={filters}
         onClose={() => setFiltersOpen(false)}
-        onApply={({ category, ...rest }) => {
-          setSheetFilters({ ...rest });
+        onApply={({ path, ...rest }) => {
+          setSheetFilters({ ...noFilters, ...rest });
           setEditing(false);
-          router.setParams({ cat: category });
+          router.setParams({ cat: path });
         }}
       />
       <SortSheet visible={sortOpen} value={sort} onClose={() => setSortOpen(false)} onChange={setSort} />
@@ -187,50 +199,80 @@ export default function ExplorerScreen() {
   );
 }
 
-/* ---------- E3 · Catégories ---------- */
+/* ---------- E3 · Catégories (revue US-02b) ---------- */
 
-function Browse({ onPick }: { onPick: (id: CategoryId) => void }) {
-  const all = Object.values(products);
+function Browse({ onPick, onPromos }: { onPick: (path: string) => void; onPromos: () => void }) {
+  const { catalog } = useStore();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const all = useMemo(() => Object.values(products), [catalog.version]);
+  const promos = all.filter(isOnSale).length;
   return (
     <ScrollView contentContainerStyle={styles.browse} showsVerticalScrollIndicator={false}>
       <View style={styles.titleBlock}>
         <Text variant="bodyM" color={color.text.secondary}>
-          {UNIVERSES.length} univers
+          {universes.length} univers
         </Text>
         <Text variant="h1" accessibilityRole="header">
           Catégories
         </Text>
       </View>
       <View style={styles.catGrid}>
-        {UNIVERSES.map((c, i) => (
-          <CategoryCard key={c.id} id={c.id} index={i} count={all.filter((p) => inCategory(p, c.id)).length} onPress={() => onPick(c.id)} />
+        {promos ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`Promos du moment, ${promos} offre${promos > 1 ? 's' : ''}`}
+            onPress={onPromos}
+            haptic="selection"
+            scaleTo={pressScale.card}
+            style={styles.promoBanner}
+          >
+            <View style={styles.catIcon}>
+              <Tag size={24} color={color.icon.accent} strokeWidth={2} />
+            </View>
+            <View style={[styles.flex, { gap: space.xs }]}>
+              <Text variant="h4">Promos du moment</Text>
+              <Text variant="bodyS" color={color.text.secondary}>
+                {promos} offre{promos > 1 ? 's' : ''} · jusqu’à -{maxDiscount(all)} %
+              </Text>
+            </View>
+            <ChevronRight size={20} color={color.icon.primary} strokeWidth={2} />
+          </PressableScale>
+        ) : null}
+        {universes.map((u, i) => (
+          <UniverseCard key={u.id} id={u.id} index={i} count={countInPath(u.id, all)} onPress={() => onPick(u.id)} />
         ))}
       </View>
     </ScrollView>
   );
 }
 
-function CategoryCard({ id, count, index, onPress }: { id: CategoryId; count: number; index: number; onPress: () => void }) {
-  const c = getCategory(id);
-  const Icon = categoryIcon[id];
+const maxDiscount = (all: { price: number; compareAt?: number }[]) =>
+  Math.max(0, ...all.map((p) => (p.compareAt && p.compareAt > p.price ? Math.round((1 - p.price / p.compareAt) * 100) : 0)));
+
+/** Un univers vide reste visible, grisé, « Bientôt », et n’ouvre rien (règle 3 de US-02b). */
+function UniverseCard({ id, count, index, onPress }: { id: UniverseId; count: number; index: number; onPress: () => void }) {
+  const u = getUniverse(id);
   const entering = useEnter(index);
+  const soon = count === 0;
   return (
     <Animated.View entering={entering} style={styles.catCell}>
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={`${c.label}, ${countLabel(c, count)}`}
+        accessibilityLabel={`${u.label}, ${countLabel(count)}`}
+        accessibilityState={{ disabled: soon }}
+        disabled={soon}
         onPress={onPress}
         haptic="selection"
         scaleTo={pressScale.card}
-        style={styles.catCard}
+        style={[styles.catCard, soon && styles.soon]}
       >
         <View style={styles.catIcon}>
-          <Icon size={24} color={color.icon.accent} strokeWidth={2} />
+          <TaxonomyIcon name={u.icon} color={color.icon.accent} />
         </View>
         <View style={{ gap: space.xs }}>
-          <Text variant="h4">{c.label}</Text>
+          <Text variant="h4">{u.label}</Text>
           <Text variant="bodyS" color={color.text.secondary}>
-            {countLabel(c, count)}
+            {countLabel(count)}
           </Text>
         </View>
       </PressableScale>
@@ -312,7 +354,9 @@ function Results({
   filters,
   sort,
   width,
-  onCategory,
+  onPath,
+  onOpenFilters,
+  onToggle24h,
   onSort,
   onClearFilters,
   onReset,
@@ -321,7 +365,9 @@ function Results({
   filters: SearchFilters;
   sort: SortKey;
   width: number;
-  onCategory: (id: CategoryId | undefined) => void;
+  onPath: (path: string | undefined) => void;
+  onOpenFilters: () => void;
+  onToggle24h: () => void;
   onSort: () => void;
   onClearFilters: () => void;
   onReset: () => void;
@@ -333,6 +379,7 @@ function Results({
   const items = useMemo(() => searchProducts(query, filters, sort), [query, filters, sort, catalog.version]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const matchingShops = useMemo(() => shopsMatching(query, Object.values(shops)), [query, catalog.version]);
+  const { universe, category } = splitPath(filters.path);
 
   // E2: every new search shows the skeleton briefly, then the results.
   const key = JSON.stringify([query, filters, sort]);
@@ -343,52 +390,59 @@ function Results({
   }, [key]);
   const loading = shownKey !== key;
 
+  const head = (
+    <>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsBar} accessibilityRole="tablist">
+        <CategoryChip label="Tout" selected={!universe} onPress={() => onPath(undefined)} />
+        {universes.map((u) => (
+          <CategoryChip key={u.id} label={u.label} selected={universe === u.id} onPress={() => onPath(u.id)} />
+        ))}
+      </ScrollView>
+      {universe && !category ? <CategoryStrip universe={universe} onPick={onPath} /> : null}
+      {category ? <CategoryHead category={category} path={filters.path!} onPath={onPath} /> : null}
+      <QuickFilters filters={filters} onOpen={onOpenFilters} onToggle24h={onToggle24h} />
+    </>
+  );
+
   if (!loading && items.length === 0) {
     const filtered = hasAnyFilter(filters);
     return (
-      <ScrollView contentContainerStyle={styles.empty} showsVerticalScrollIndicator={false}>
-        <Animated.View entering={reduced ? undefined : FadeIn.duration(duration.base)} style={styles.emptyHead}>
-          <View style={styles.emptyIcon}>
-            <Search size={32} color={color.icon.secondary} strokeWidth={2} />
+      <ScrollView contentContainerStyle={styles.results} showsVerticalScrollIndicator={false}>
+        {head}
+        <View style={styles.empty}>
+          <Animated.View entering={reduced ? undefined : FadeIn.duration(duration.base)} style={styles.emptyHead}>
+            <View style={styles.emptyIcon}>
+              <Search size={32} color={color.icon.secondary} strokeWidth={2} />
+            </View>
+            <Text variant="h4" align="center" accessibilityRole="header" accessibilityLiveRegion="polite">
+              {query ? `Aucun résultat pour «\u00a0${query}\u00a0»` : 'Aucun article avec ces filtres'}
+            </Text>
+            <Text variant="bodyM" color={color.text.secondary} align="center">
+              {filtered ? 'Vérifie l’orthographe ou retire des filtres. Voici des produits proches.' : 'Vérifie l’orthographe ou essaie un autre mot. Voici des produits proches.'}
+            </Text>
+            {filtered ? (
+              <Button label="Retirer les filtres" size="M" onPress={onClearFilters} />
+            ) : (
+              <Button label="Voir les catégories" size="M" onPress={onReset} />
+            )}
+          </Animated.View>
+          <View style={{ gap: space.md }}>
+            <Text variant="h4" accessibilityRole="header">
+              Produits proches
+            </Text>
+            <ProductGrid items={nearbyProducts(filters)} width={width} />
           </View>
-          <Text variant="h4" align="center" accessibilityRole="header" accessibilityLiveRegion="polite">
-            {query ? `Aucun résultat pour «\u00a0${query}\u00a0»` : 'Aucun produit avec ces filtres'}
-          </Text>
-          <Text variant="bodyM" color={color.text.secondary} align="center">
-            {filtered ? 'Vérifie l’orthographe ou retire des filtres. Voici des produits proches.' : 'Vérifie l’orthographe ou essaie un autre mot. Voici des produits proches.'}
-          </Text>
-          {filtered ? (
-            <Button label="Retirer les filtres" size="M" onPress={onClearFilters} />
-          ) : (
-            <Button label="Voir les catégories" size="M" onPress={onReset} />
-          )}
-        </Animated.View>
-        <View style={{ gap: space.md }}>
-          <Text variant="h4" accessibilityRole="header">
-            Produits proches
-          </Text>
-          <ProductGrid items={nearbyProducts(filters)} width={width} />
         </View>
       </ScrollView>
     );
   }
 
   const n = items.length;
-  const summary = query
-    ? `${n} résultat${n > 1 ? 's' : ''} à Kinshasa`
-    : filters.category
-      ? countLabel(getCategory(filters.category), n)
-      : `${n} produit${n > 1 ? 's' : ''}`;
+  const summary = query ? `${n} résultat${n > 1 ? 's' : ''} à Kinshasa` : `${n} article${n > 1 ? 's' : ''}`;
 
   return (
     <ScrollView contentContainerStyle={styles.results} showsVerticalScrollIndicator={false} keyboardDismissMode="on-drag">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsBar} accessibilityRole="tablist">
-        <CategoryChip label="Tout" selected={!filters.category} onPress={() => onCategory(undefined)} />
-        {categories.map((c) => (
-          <CategoryChip key={c.id} label={c.label} selected={filters.category === c.id} onPress={() => onCategory(c.id)} />
-        ))}
-      </ScrollView>
-
+      {head}
       <View style={styles.inner}>
         {matchingShops.length && !loading ? (
           <View style={{ gap: space.sm }}>
@@ -432,6 +486,132 @@ function Results({
   );
 }
 
+/** B2c · Catégories de l’univers en grille de deux lignes qui défile, « Voir tout » la déplie. */
+function CategoryStrip({ universe, onPick }: { universe: UniverseId; onPick: (path: string) => void }) {
+  const [all, setAll] = useState(false);
+  const list = categoriesOf(universe);
+  const twoRows = list.length > 6 && !all;
+  const tiles = list.map((c) => <CategoryTile key={c.id} category={c} onPress={() => onPick(c.id)} />);
+  return (
+    <View style={styles.strip}>
+      <View style={styles.stripHead}>
+        <Text variant="h4" accessibilityRole="header">
+          Catégories {getUniverse(universe).label}
+        </Text>
+        {list.length > 6 ? (
+          <PressableScale accessibilityRole="button" onPress={() => setAll((v) => !v)} hitSlop={8} scaleTo={pressScale.icon}>
+            <Text variant="labelM" color={color.text.accent}>
+              {all ? 'Réduire' : 'Voir tout'}
+            </Text>
+          </PressableScale>
+        ) : null}
+      </View>
+      {twoRows ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripScroll}>
+          <View style={[styles.tileRows, { width: Math.ceil(list.length / 2) * (TILE + space.sm) }]}>{tiles}</View>
+        </ScrollView>
+      ) : (
+        <View style={[styles.tileRows, styles.tileWrap]}>{tiles}</View>
+      )}
+    </View>
+  );
+}
+
+const TILE = 72;
+
+function CategoryTile({ category, onPress }: { category: CategoryNode; onPress: () => void }) {
+  return (
+    <PressableScale accessibilityRole="button" accessibilityLabel={category.label} onPress={onPress} haptic="selection" scaleTo={pressScale.icon} style={styles.tile}>
+      <View style={styles.tileIcon}>
+        <TaxonomyIcon name={category.icon} color={color.icon.accent} />
+      </View>
+      <Text variant="caption" align="center" numberOfLines={2}>
+        {category.label}
+      </Text>
+    </PressableScale>
+  );
+}
+
+/** B2d · « Mode › » au-dessus du nom de la catégorie, ses types en puces. */
+function CategoryHead({ category, path, onPath }: { category: CategoryNode; path: string; onPath: (path: string | undefined) => void }) {
+  const u = getUniverse(category.universe);
+  return (
+    <View style={styles.catHead}>
+      <View style={styles.crumbRow}>
+        <View style={styles.flex}>
+          <PressableScale accessibilityRole="link" accessibilityLabel={`Retour à ${u.label}`} onPress={() => onPath(u.id)} hitSlop={8} scaleTo={pressScale.icon}>
+            <Text variant="bodyS" color={color.text.secondary}>
+              {u.label} ›
+            </Text>
+          </PressableScale>
+          <Text variant="h2" accessibilityRole="header">
+            {category.label}
+          </Text>
+        </View>
+        <PressableScale accessibilityRole="button" accessibilityLabel="Changer de catégorie" onPress={() => onPath(u.id)} hitSlop={8} scaleTo={pressScale.icon} style={styles.crumbClose}>
+          <X size={18} color={color.icon.primary} strokeWidth={2} />
+        </PressableScale>
+      </View>
+      {category.types.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeChips}>
+          <CategoryChip label="Tout" selected={path === category.id} onPress={() => onPath(category.id)} />
+          {category.types.map((t) => {
+            const id = `${category.id}/${t.id}`;
+            return <CategoryChip key={id} label={t.label} selected={path === id} onPress={() => onPath(path === id ? category.id : id)} />;
+          })}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+}
+
+/** Puces de filtres rapides : Pour, Taille, Prix ouvrent la feuille ; 24 h bascule tout de suite. */
+function QuickFilters({ filters, onOpen, onToggle24h }: { filters: SearchFilters; onOpen: () => void; onToggle24h: () => void }) {
+  const { universe, category } = splitPath(filters.path);
+  const fashion = universe ? getUniverse(universe).fashion : false;
+  const one = (list: string[], label: string) => (list.length === 1 ? list[0]! : list.length ? `${label} · ${list.length}` : label);
+  const audienceLabels = filters.audience.map((a) => audiences.find((x) => x.id === a)!.label);
+  const price =
+    filters.minPrice != null || filters.maxPrice != null
+      ? `${filters.minPrice != null ? fcShort(filters.minPrice) : '0'} – ${filters.maxPrice != null ? fcShort(filters.maxPrice) : '+'}`
+      : 'Prix';
+  const chips: { key: string; label: string; on: boolean; onPress: () => void; icon?: 'truck' }[] = [];
+  if (fashion) chips.push({ key: 'pour', label: one(audienceLabels, 'Pour'), on: filters.audience.length > 0, onPress: onOpen });
+  if (fashion && category && category.sizes !== 'none') chips.push({ key: 'taille', label: one(filters.sizes, category.sizes === 'shoes' ? 'Pointure' : 'Taille'), on: filters.sizes.length > 0, onPress: onOpen });
+  chips.push({ key: 'prix', label: price, on: price !== 'Prix', onPress: onOpen });
+  chips.push({ key: '24h', label: '24 h', on: filters.fastDelivery, onPress: onToggle24h, icon: 'truck' });
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick} style={styles.chipsBar}>
+      {chips.map((c) => (
+        <PressableScale
+          key={c.key}
+          accessibilityRole="button"
+          accessibilityState={{ selected: c.on }}
+          accessibilityLabel={c.key === '24h' ? 'Livraison en 24 h' : c.label}
+          onPress={c.onPress}
+          haptic="selection"
+          scaleTo={pressScale.icon}
+          style={[styles.chip, styles.quickChip, c.on ? styles.chipOn : styles.chipOff]}
+        >
+          {c.icon ? (
+            <Truck size={16} color={c.on ? color.icon.inverse : color.icon.primary} strokeWidth={2} />
+          ) : c.on ? (
+            <Check size={16} color={color.icon.inverse} strokeWidth={2.5} />
+          ) : (
+            <ChevronDown size={16} color={color.icon.primary} strokeWidth={2} />
+          )}
+          <Text variant="labelM" color={c.on ? color.text.inverse : color.text.primary}>
+            {c.label}
+          </Text>
+        </PressableScale>
+      ))}
+    </ScrollView>
+  );
+}
+
+/** 20000 → « 20 000 ». */
+const fcShort = (n: number) => n.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ');
+
 function CategoryChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
     <PressableScale
@@ -467,6 +647,36 @@ const styles = StyleSheet.create({
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, paddingHorizontal: space.screen, paddingTop: space.sm },
   catCell: { width: '48%', flexGrow: 1 },
   catCard: { backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md },
+  soon: { opacity: 0.55 },
+  promoBanner: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: color.bg.surface,
+    borderRadius: radius.lg,
+    padding: space.lg,
+  },
+  strip: { backgroundColor: color.bg.surface, paddingTop: space.sm, paddingBottom: space.md, gap: space.md },
+  stripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.screen },
+  stripScroll: { paddingHorizontal: space.screen },
+  tileRows: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.md },
+  tileWrap: { paddingHorizontal: space.screen },
+  tile: { width: TILE, alignItems: 'center', gap: 6 },
+  tileIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: color.bg.accentSubtle, alignItems: 'center', justifyContent: 'center' },
+  catHead: { backgroundColor: color.bg.surface, paddingTop: space.xs, paddingBottom: space.md, gap: space.md },
+  crumbRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.screen, gap: space.md },
+  crumbClose: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: color.bg.surfaceSunken,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  typeChips: { paddingHorizontal: space.screen, gap: space.sm },
+  quick: { paddingHorizontal: space.screen, paddingBottom: space.md, gap: space.sm },
+  quickChip: { flexDirection: 'row', gap: space.xs },
   catIcon: {
     width: 44,
     height: 44,
@@ -505,7 +715,7 @@ const styles = StyleSheet.create({
   },
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sort: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  empty: { paddingHorizontal: space.screen, paddingTop: 96, paddingBottom: space.screen, gap: 56 },
+  empty: { paddingHorizontal: space.screen, paddingTop: 48, paddingBottom: space.screen, gap: 56 },
   emptyHead: { alignItems: 'center', gap: space.md },
   emptyIcon: {
     width: 80,

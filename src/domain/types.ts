@@ -4,6 +4,8 @@
  * and the Figma components "Payment Status" / "Delivery Status".
  */
 
+import type { ProductAttributes } from './taxonomy';
+
 export type FC = number; // Congolese francs, always integers.
 
 /** « credit » : commande réglée avec les gains d'affiliation (US-34). */
@@ -79,6 +81,12 @@ export interface Product {
   department: Department;
   /** Product family, used for shop tabs (B5) and search, e.g. "Enceintes". */
   family: string;
+  /** Chemin de taxonomie (US-02b), ex. « mode/chaussures/sneakers » ; déduit de family s'il manque. */
+  category?: string;
+  /** Pour qui, tailles, style, matière, état (filtres Mode et filtre État). */
+  attributes?: ProductAttributes;
+  /** Mise en ligne (tri « Nouveautés »). */
+  createdAt?: string;
 }
 
 export interface CartLine {

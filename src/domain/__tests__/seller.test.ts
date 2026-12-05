@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { currentAccount, DEMO_PHONE_EXISTING, DEMO_PHONE_SELLER } from '../auth';
-import { orderNet, payoutPreview, pickupCodeFor, revenue, sellerNotices, type ProductDraft } from '../seller';
+import { cleanAttributes, orderNet, payoutPreview, pickupCodeFor, productInfoError, revenue, sellerNotices, type ProductDraft } from '../seller';
 import { activeSellerSpace, confirmedOrders, createInitialState, effectiveMode, reducer, restoreState, shopOrders, STATE_VERSION, type Action, type AppState } from '../state';
 
 const T0 = '2026-11-03T10:00:00.000Z';
@@ -189,5 +189,20 @@ describe('migration', () => {
     expect(restored.orders['YY-24790']!.buyerId).toBe('U-1');
     expect(restored.mode).toBe('buyer');
     expect(restored.auth.accounts['U-3']!.roles).toContain('seller');
+  });
+});
+
+describe('détails produit Mode (US-02b, règle 8)', () => {
+  const base = { name: 'Baskets cuir', description: '', photos: [1], price: '45 000', compareAt: '', stock: '4', colors: [] };
+  it('exige pour qui, la taille quand la catégorie en a, et l’état', () => {
+    expect(productInfoError({ ...base, category: 'Mode › Chaussures › Sneakers', attributes: {} })).toMatch(/pour qui/);
+    expect(productInfoError({ ...base, category: 'Mode › Chaussures', attributes: { for: 'homme' } })).toMatch(/pointures/);
+    expect(productInfoError({ ...base, category: 'Mode › Robes', attributes: { for: 'femme', sizes: ['M'] } })).toMatch(/état/);
+    expect(productInfoError({ ...base, category: 'Mode › Sacs', attributes: { for: 'femme', condition: 'neuf' } })).toBeNull();
+    expect(productInfoError({ ...base, category: 'Électronique › Audio', attributes: {} })).toBeNull();
+  });
+  it('nettoie les détails selon la catégorie', () => {
+    expect(cleanAttributes('Mode › Sacs', { for: 'femme', sizes: ['M'], material: 'cuir' })).toEqual({ condition: 'neuf', for: 'femme', material: 'cuir' });
+    expect(cleanAttributes('Électronique › Audio', { for: 'femme', condition: 'occasion' })).toEqual({ condition: 'occasion' });
   });
 });
