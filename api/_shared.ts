@@ -9,7 +9,7 @@
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://yllteyygjmetckkcxfxx.supabase.co';
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_pWzKFkZxxmaMchNE6nrrZw_ZATVLXnX';
 
-export type Kind = 'produit' | 'boutique' | 'lien' | 'ref';
+export type Kind = 'produit' | 'boutique' | 'lien' | 'ref' | 'publication';
 
 export interface Preview {
   kind: Kind;
@@ -22,6 +22,8 @@ export interface Preview {
   shop?: { name: string; logo: string | null; tagline: string | null; products?: number; cover?: string | null };
   /** Lien de paiement : quantité. */
   qty?: number;
+  /** Publication : sa légende, montrée sur la carte image. */
+  caption?: string;
 }
 
 export const mediaUrl = (path: string | null | undefined) => (path ? `${SUPABASE_URL}/storage/v1/object/public/media/${path.split('/').map(encodeURIComponent).join('/')}` : null);
@@ -90,6 +92,57 @@ export async function productPreview(id: string): Promise<Preview> {
   };
 }
 
+interface PostRow {
+  id: string;
+  kind: string;
+  caption: string;
+  media_paths: string[];
+  poster_path: string | null;
+  shop_id: string;
+  post_products: { position: number; product_id: string }[];
+}
+
+/**
+ * Publication du fil (photo ou vidéo) liée à un produit : l'aperçu montre la photo de la
+ * publication, sa légende, et le nom et le prix du produit lié.
+ */
+export async function postPreview(id: string): Promise<Preview> {
+  if (!UUID.test(id)) return GENERIC;
+  // La politique « publication : visible » ne laisse lire que les publications publiées.
+  const rows = await rest<PostRow[]>(`posts?id=eq.${id}&select=id,kind,caption,media_paths,poster_path,shop_id,post_products(position,product_id)`);
+  const post = rows?.[0];
+  if (!post) return GENERIC;
+  const linked = [...(post.post_products ?? [])].sort((a, b) => a.position - b.position)[0]?.product_id;
+  const caption = post.caption.replace(/\s+/g, ' ').trim();
+  const short = caption.length > 90 ? `${caption.slice(0, 88)}…` : caption;
+  const photo = mediaUrl(post.kind === 'video' ? (post.poster_path ?? post.media_paths[0]) : (post.media_paths[0] ?? post.poster_path));
+  const path = `/publication/${post.id}`;
+  if (linked) {
+    const p = await productPreview(linked);
+    if (p.kind === 'produit' && p.product) {
+      return {
+        ...p,
+        kind: 'publication',
+        description: `${short ? `« ${short} » · ` : ''}Chez ${p.shop?.name ?? 'YA YO'}. Paiement protégé : le vendeur n’est payé qu’après ta livraison.`,
+        path,
+        caption: short || undefined,
+        product: { ...p.product, photo: photo ?? p.product.photo },
+      };
+    }
+  }
+  const shop = await shopPreview(post.shop_id);
+  if (shop.kind !== 'boutique') return GENERIC;
+  return {
+    ...shop,
+    kind: 'publication',
+    title: short ? `${shop.shop!.name} : ${short}` : `${shop.shop!.name} sur YA YO`,
+    description: 'Publication sur YA YO. Paiement protégé jusqu’à la livraison.',
+    path,
+    caption: short || undefined,
+    shop: { ...shop.shop!, cover: photo ?? shop.shop!.cover },
+  };
+}
+
 interface ShopRow {
   id: string;
   name: string;
@@ -149,6 +202,7 @@ export async function previewFor(kind: string | null, id: string | null, product
   if (kind === 'produit') return productPreview(id);
   if (kind === 'boutique') return shopPreview(id);
   if (kind === 'lien') return payLinkPreview(id);
+  if (kind === 'publication') return postPreview(id);
   // Lien d'affilié « /r/CODE?p=PRODUIT » : l'aperçu du produit partagé.
   if (kind === 'ref' && product) return { ...(await productPreview(product)), path: `/r/${id}?p=${encodeURIComponent(product)}` };
   return { ...GENERIC, path: `/r/${id}` };
@@ -163,7 +217,7 @@ export function metaTags(p: Preview, origin: string, image: string): string {
     `<title>${esc(p.title)}</title>`,
     `<meta name="description" content="${esc(p.description)}" />`,
     `<meta property="og:site_name" content="YA YO!" />`,
-    `<meta property="og:type" content="${p.kind === 'produit' || p.kind === 'lien' ? 'product' : 'website'}" />`,
+    `<meta property="og:type" content="${p.kind === 'produit' || p.kind === 'lien' ? 'product' : p.kind === 'publication' ? 'article' : 'website'}" />`,
     `<meta property="og:locale" content="fr_FR" />`,
     `<meta property="og:title" content="${esc(p.title)}" />`,
     `<meta property="og:description" content="${esc(p.description)}" />`,

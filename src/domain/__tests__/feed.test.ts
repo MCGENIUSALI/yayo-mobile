@@ -56,7 +56,7 @@ describe('social state', () => {
     expect(s.events.at(-1)?.type).toBe('social.reposted.on');
   });
 
-  it('builds the Abonnements tab from followed shops, newest first', () => {
+  it('builds the Abonnements tab from followed shops, in the feed order', () => {
     const s0 = buyer();
     expect(followingFeed(videoPosts, s0.social.following)).toEqual([]);
     const s1 = run(s0, toggle('following', 'audio-plus-gombe'), toggle('following', 'bilokos2kin'));
