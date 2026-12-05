@@ -31,6 +31,9 @@ export default function SignIn() {
   const value = kind === 'phone' ? phone : email;
   const error = kind === 'phone' ? phoneError(phone) : emailError(email);
   const reason = state.auth.signedOutReason;
+  // Checked while typing: the number as soon as its 9 digits are in, the e-mail once the field is left.
+  const live = kind === 'phone' && phone.replace(/\D/g, '').length >= 9;
+  const shownError = (touched || live) && value ? (error ?? undefined) : undefined;
 
   const submit = () => {
     setTouched(true);
@@ -136,7 +139,7 @@ export default function SignIn() {
               textContentType="telephoneNumber"
               returnKeyType="send"
               onSubmitEditing={submit}
-              error={touched && value ? (error ?? undefined) : undefined}
+              error={shownError}
               autoFocus
             />
           ) : (
@@ -154,11 +157,12 @@ export default function SignIn() {
               autoCorrect={false}
               returnKeyType="send"
               onSubmitEditing={submit}
-              error={touched && value ? (error ?? undefined) : undefined}
+              error={shownError}
+              liveError={value ? (error ?? undefined) : undefined}
               autoFocus
             />
           )}
-          {kind === 'phone' && !(touched && value && error) ? (
+          {kind === 'phone' && !shownError ? (
             <Text variant="bodyS" color={color.text.tertiary}>
               Vodacom, Orange, Airtel ou Africell
             </Text>

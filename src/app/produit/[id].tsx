@@ -191,12 +191,13 @@ export default function ProductScreen() {
           <Button label="Produit indisponible" disabled fill style={{ flex: 1 }} />
         ) : (
           <>
-            <Button label="Au panier" variant="outline" leadingIcon={ShoppingCart} onPress={() => add('stay')} haptic="none" />
+            {/* Tighter side padding: both labels fit whole on a phone width. */}
+            <Button label="Au panier" variant="outline" leadingIcon={ShoppingCart} onPress={() => add('stay')} haptic="none" style={{ paddingHorizontal: space.lg }} />
             <Button
               label="Acheter maintenant"
               onPress={() => add('cart')}
               haptic="none"
-              style={{ flex: 1 }}
+              style={{ flex: 1, paddingHorizontal: space.md }}
             />
           </>
         )}

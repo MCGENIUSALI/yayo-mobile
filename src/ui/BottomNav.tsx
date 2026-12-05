@@ -34,7 +34,7 @@ function TabItem({ focused, label, Icon, onPress }: { focused: boolean; label: s
           <Icon size={22} strokeWidth={2} color={focused ? color.icon.accent : color.icon.secondary} />
         </View>
       </View>
-      <Text variant={focused ? 'labelS' : 'caption'} color={focused ? color.text.primary : color.text.tertiary} numberOfLines={1}>
+      <Text variant={focused ? 'labelS' : 'caption'} color={focused ? color.text.primary : color.text.tertiary} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
         {label}
       </Text>
     </PressableScale>

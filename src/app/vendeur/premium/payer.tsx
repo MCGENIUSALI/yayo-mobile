@@ -33,7 +33,7 @@ export default function PremiumPay() {
 
   const digits = msisdn.replace(/\D/g, '');
   const operator = detectOperator(digits);
-  const phoneError = !touched ? undefined : digits.length !== 9 ? 'Saisis un numéro à 9 chiffres.' : !operator ? 'Ce numéro n’est ni M-Pesa, ni Orange Money, ni Airtel Money.' : undefined;
+  const phoneError = !touched && digits.length < 9 ? undefined : digits.length !== 9 ? 'Saisis un numéro à 9 chiffres.' : !operator ? 'Ce numéro n’est ni M-Pesa, ni Orange Money, ni Airtel Money.' : undefined;
   const amount = plan === 'month' ? price.month : price.year;
 
   // Le vendeur valide sur son téléphone ; la base dit quand c'est payé.
