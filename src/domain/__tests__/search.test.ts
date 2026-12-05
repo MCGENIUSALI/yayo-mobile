@@ -1,11 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 import { getShop, products } from '../catalog';
 import {
-  categories,
+  countInPath,
   countLabel,
   discountPercent,
   filterShopTab,
-  inCategory,
   nearbyProducts,
   noFilters,
   normalize,
@@ -17,7 +16,9 @@ import {
   shopRating,
   shopTabs,
   suggestions,
+  withPath,
 } from '../search';
+import { categoryTree, dbName, inPath, parseAttributes, pathFromDbName, sizeOptions, universes } from '../taxonomy';
 import { createInitialState, reducer, restoreState, STATE_VERSION } from '../state';
 
 const T0 = '2026-11-03T10:00:00.000Z';
@@ -27,7 +28,8 @@ describe('catalogue integrity', () => {
   it('every product belongs to a known shop and at least one category', () => {
     for (const p of Object.values(products)) {
       expect(getShop(p.shopId).id).toBe(p.shopId);
-      expect(categories.some((c) => c.id !== 'promos' && inCategory(p, c.id))).toBe(true);
+      expect(universes.some((u) => inPath(p, u.id))).toBe(true);
+      expect(categoryTree.some((c) => inPath(p, c.id))).toBe(true);
     }
   });
 });
@@ -52,7 +54,7 @@ describe('text search (B2)', () => {
   });
 
   it('an empty query lists the whole category', () => {
-    const audio = searchProducts('', { ...noFilters, category: 'audio' });
+    const audio = searchProducts('', { ...noFilters, path: 'electronique/audio' });
     expect(audio.length).toBe(5);
     expect(audio.every((p) => ['Enceintes', 'Casques', 'Écouteurs'].includes(p.family))).toBe(true);
   });
@@ -77,17 +79,18 @@ describe('filters (B3)', () => {
 
   it('counts sheet filters and validates the price range', () => {
     expect(sheetFilterCount(noFilters)).toBe(0);
-    expect(sheetFilterCount({ ...noFilters, category: 'audio' })).toBe(0);
+    expect(sheetFilterCount({ ...noFilters, path: 'electronique/audio' })).toBe(0);
+    expect(sheetFilterCount({ ...noFilters, onSale: true, audience: ['femme', 'homme'], condition: 'neuf' })).toBe(3);
     expect(sheetFilterCount({ ...noFilters, minPrice: 1, maxPrice: 2, minRating: 4, verifiedOnly: true })).toBe(3);
     expect(priceRangeError({ minPrice: 200_000, maxPrice: 50_000 })).toBe('Le minimum dépasse le maximum.');
     expect(priceRangeError({ minPrice: 50_000 })).toBeNull();
   });
 
   it('never leaves "Aucun résultat" without products to show (E5)', () => {
-    const near = nearbyProducts({ ...noFilters, category: 'audio' });
+    const near = nearbyProducts({ ...noFilters, path: 'electronique/audio' });
     expect(near.length).toBe(4);
     expect(near.every((p) => p.stock > 0)).toBe(true);
-    expect(inCategory(near[0]!, 'audio')).toBe(true);
+    expect(inPath(near[0]!, 'electronique/audio')).toBe(true);
   });
 });
 
@@ -152,7 +155,68 @@ describe('shop page (B5)', () => {
   it('formats discounts and counts like Figma', () => {
     expect(discountPercent(products['jbl-go-3']!)).toBe(19);
     expect(discountPercent(products['jbl-charge-5']!)).toBe(0);
-    expect(countLabel(categories[0]!, 1240)).toBe('1 240 produits');
-    expect(countLabel(categories.at(-1)!, 1)).toBe('1 offre');
+    expect(countLabel(1240)).toBe('1 240 produits');
+    expect(countLabel(1)).toBe('1 produit');
+    expect(countLabel(0)).toBe('Bientôt');
+  });
+});
+
+describe('taxonomie et filtres Mode (US-02b)', () => {
+  it('Mode passe en premier, avec 13 catégories, et Audio est rangé dans Électronique', () => {
+    expect(universes.map((u) => u.id)).toEqual(['mode', 'electronique', 'beaute', 'maison']);
+    expect(categoryTree.filter((c) => c.universe === 'mode').length).toBe(13);
+    expect(countInPath('electronique/audio')).toBe(5);
+    expect(countInPath('mode')).toBe(2);
+  });
+
+  it('passe du nom en base au chemin et inversement, anciens noms compris', () => {
+    expect(dbName('mode/chaussures/sneakers')).toBe('Mode › Chaussures › Sneakers');
+    expect(pathFromDbName('Mode › Chaussures › Sneakers')).toBe('mode/chaussures/sneakers');
+    expect(pathFromDbName('Mode › Bijoux, montres et accessoires')).toBe('mode/accessoires');
+    expect(pathFromDbName('Mode › Vêtements')).toBe('mode');
+    expect(pathFromDbName('Électronique › Enceintes')).toBe('electronique/audio/enceintes');
+    expect(pathFromDbName('Inconnu')).toBeUndefined();
+    for (const c of categoryTree) {
+      expect(pathFromDbName(dbName(c.id))).toBe(c.id);
+      for (const t of c.types) expect(pathFromDbName(dbName(`${c.id}/${t.id}`))).toBe(`${c.id}/${t.id}`);
+    }
+  });
+
+  it('filtre par catégorie, type, pour qui, taille, couleur, style, matière et état', () => {
+    const mode = { ...noFilters, path: 'mode' };
+    expect(ids(searchProducts('', { ...mode, path: 'mode/chaussures' }))).toEqual(['chaussures-sport']);
+    expect(ids(searchProducts('', { ...mode, path: 'mode/chaussures/talons' }))).toEqual([]);
+    // Un article Mixte répond à Femme comme à Homme, pas à Fille.
+    expect(searchProducts('', { ...mode, audience: ['femme'] }).length).toBe(2);
+    expect(searchProducts('', { ...mode, audience: ['fille'] }).length).toBe(0);
+    expect(ids(searchProducts('', { ...mode, sizes: ['42'] }))).toEqual(['chaussures-sport']);
+    expect(ids(searchProducts('', { ...mode, colors: ['Bleu'] }))).toEqual(['veste-jean-brut']);
+    expect(ids(searchProducts('', { ...mode, styles: ['sport'] }))).toEqual(['chaussures-sport']);
+    expect(ids(searchProducts('', { ...mode, materials: ['jean'] }))).toEqual(['veste-jean-brut']);
+    expect(searchProducts('', { ...noFilters, condition: 'occasion' })).toEqual([]);
+    expect(searchProducts('', { ...noFilters, onSale: true }).every((p) => p.compareAt! > p.price)).toBe(true);
+  });
+
+  it('les filtres Mode tombent hors Mode, la taille dépend de la catégorie', () => {
+    const f = { ...noFilters, path: 'mode/chaussures', audience: ['homme' as const], sizes: ['42'], fastDelivery: true };
+    expect(withPath(f, 'mode/chaussures/sneakers').sizes).toEqual(['42']);
+    expect(withPath(f, 'mode/robes').sizes).toEqual([]);
+    const out = withPath(f, 'electronique');
+    expect(out.audience).toEqual([]);
+    expect(out.fastDelivery).toBe(true);
+  });
+
+  it('propose les tailles selon la catégorie et le public', () => {
+    expect(sizeOptions('mode/robes')).toEqual(['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL']);
+    expect(sizeOptions('mode/chaussures')[0]).toBe('36');
+    expect(sizeOptions('mode/chaussures', ['garcon'])[0]).toBe('18');
+    expect(sizeOptions('mode/robes', ['bebe'])).toEqual(['0-3 mois', '3-6 mois', '6-12 mois', '12-24 mois']);
+    expect(sizeOptions('mode/robes', ['fille'])).toContain('13-14 ans');
+    expect(sizeOptions('mode/sacs')).toEqual([]);
+  });
+
+  it('ne garde que les attributs connus venus du serveur', () => {
+    expect(parseAttributes({ for: 'femme', sizes: ['M', 3], style: 'x', condition: 'occasion' })).toEqual({ for: 'femme', sizes: ['M'], condition: 'occasion' });
+    expect(parseAttributes(null)).toEqual({});
   });
 });

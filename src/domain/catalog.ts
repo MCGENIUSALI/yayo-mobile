@@ -190,6 +190,8 @@ export const products: Record<string, Product> = {
     image: require('../../assets/feed/veste-jean.jpg') as number,
     department: 'mode',
     family: 'Vestes',
+    category: 'mode/vestes',
+    attributes: { for: 'mixte', sizes: ['S', 'M', 'L', 'XL'], style: 'decontracte', material: 'jean', condition: 'neuf' },
     description: 'Denim brut épais, col en velours côtelé, doublure écossaise. Coupe droite, tailles S à XL.',
   },
   'chaussures-sport': {
@@ -210,6 +212,8 @@ export const products: Record<string, Product> = {
     image: require('../../assets/products/chaussures-sport.jpg') as number,
     department: 'mode',
     family: 'Chaussures',
+    category: 'mode/chaussures/sneakers',
+    attributes: { for: 'mixte', sizes: ['38', '39', '40', '41', '42', '43', '44', '45'], style: 'sport', material: 'coton', condition: 'neuf' },
     description: 'Toile respirante, semelle caoutchouc antidérapante. Pointures 38 à 45, essayage à la livraison.',
   },
   'beurre-karite': {

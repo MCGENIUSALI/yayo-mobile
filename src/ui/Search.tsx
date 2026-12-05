@@ -1,16 +1,35 @@
-import { BadgeCheck, Check, Search, SlidersHorizontal, Truck, X, type LucideIcon } from 'lucide-react-native';
+import { BadgeCheck, Check, Search, SlidersHorizontal, Tag, Truck, X, type LucideIcon } from 'lucide-react-native';
 import { useState, type ComponentRef, type Ref } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import {
-  categories,
   noFilters,
+  PRICE_PRESETS,
   priceRangeError,
   searchProducts,
   sortLabels,
+  withPath,
   type MinRating,
   type SearchFilters,
   type SortKey,
 } from '@/domain/search';
+import {
+  audiences,
+  categoriesOf,
+  COLOR_HEX,
+  COLOR_NAMES,
+  conditions,
+  getUniverse,
+  materials,
+  sizeOptions,
+  sizeTitle,
+  splitPath,
+  styles as fashionStyles,
+  universes,
+  type Audience,
+  type Condition,
+  type FashionStyle,
+  type Material,
+} from '@/domain/taxonomy';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space, type as typeScale } from '@/theme/tokens';
 import { Button } from './Button';
@@ -87,13 +106,15 @@ export function SearchField({ value, onChangeText, onFilter, filterCount = 0, on
   );
 }
 
-/* ---------- B3 · Filtres ---------- */
+/* ---------- B3 · Filtres (US-02b : univers, catégorie, type, filtres Mode, filtres communs) ---------- */
 
 const RATINGS: { value: MinRating; label: string }[] = [
   { value: 0, label: 'Toutes' },
   { value: 4, label: '4★ et +' },
   { value: 4.5, label: '4,5★ et +' },
 ];
+
+const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 export function FilterSheet({
   visible,
@@ -116,8 +137,12 @@ export function FilterSheet({
     if (visible) setDraft(filters);
   }
   const set = (patch: Partial<SearchFilters>) => setDraft((d) => ({ ...d, ...patch }));
+  const goTo = (path: string | undefined) => setDraft((d) => withPath(d, path));
   const priceError = priceRangeError(draft);
   const count = priceError ? 0 : searchProducts(query, draft).length;
+  const { universe, category } = splitPath(draft.path);
+  const fashion = universe ? getUniverse(universe).fashion : false;
+  const sizes = fashion ? sizeOptions(category?.id, draft.audience) : [];
 
   return (
     <Sheet
@@ -128,7 +153,7 @@ export function FilterSheet({
         <>
           <Button label="Effacer" variant="outline" haptic="selection" onPress={() => setDraft(noFilters)} style={styles.clearBtn} />
           <Button
-            label={priceError ? 'Corrige le prix' : count ? `Voir ${count} résultat${count > 1 ? 's' : ''}` : 'Aucun résultat'}
+            label={priceError ? 'Corrige le prix' : count ? `Voir ${count} article${count > 1 ? 's' : ''}` : 'Aucun article'}
             disabled={!!priceError || count === 0}
             haptic="medium"
             onPress={() => {
@@ -141,22 +166,92 @@ export function FilterSheet({
       }
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
-        <View style={styles.group}>
-          <Text variant="labelL">Catégorie</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="radiogroup">
-            {categories.map((c) => (
-              <Chip
-                key={c.id}
-                label={c.label}
-                selected={draft.category === c.id}
-                onPress={() => set({ category: draft.category === c.id ? undefined : c.id })}
+        <ChipGroup
+          title="Univers"
+          options={universes.map((u) => ({ id: u.id, label: u.label }))}
+          isOn={(id) => universe === id}
+          onPress={(id) => goTo(universe === id ? undefined : id)}
+        />
+        {universe ? (
+          <ChipGroup
+            title={`Catégorie ${getUniverse(universe).label}`}
+            options={categoriesOf(universe).map((c) => ({ id: c.id, label: c.label }))}
+            isOn={(id) => category?.id === id}
+            onPress={(id) => goTo(category?.id === id ? universe : id)}
+          />
+        ) : null}
+        {category?.types.length ? (
+          <ChipGroup
+            title="Type"
+            options={category.types.map((t) => ({ id: `${category.id}/${t.id}`, label: t.label }))}
+            isOn={(id) => draft.path === id}
+            onPress={(id) => goTo(draft.path === id ? category.id : id)}
+          />
+        ) : null}
+
+        {fashion ? (
+          <>
+            <ChipGroup
+              title="Pour"
+              options={audiences}
+              isOn={(id) => draft.audience.includes(id as Audience)}
+              onPress={(id) => setDraft((d) => ({ ...d, audience: toggle(d.audience, id as Audience), sizes: [] }))}
+            />
+            {sizes.length ? (
+              <ChipGroup
+                title={sizeTitle(category?.id, draft.audience)}
+                options={sizes.map((s) => ({ id: s, label: s }))}
+                isOn={(id) => draft.sizes.includes(id)}
+                onPress={(id) => set({ sizes: toggle(draft.sizes, id) })}
               />
-            ))}
-          </ScrollView>
-        </View>
+            ) : category ? null : (
+              <Text variant="bodyS" color={color.text.secondary}>
+                Choisis une catégorie pour filtrer par taille.
+              </Text>
+            )}
+            <View style={styles.group}>
+              <Text variant="labelL">Couleur</Text>
+              <View style={styles.wrap}>
+                {COLOR_NAMES.map((name) => (
+                  <Swatch key={name} name={name} selected={draft.colors.includes(name)} onPress={() => set({ colors: toggle(draft.colors, name) })} />
+                ))}
+              </View>
+              {draft.colors.length ? (
+                <Text variant="bodyS" color={color.text.secondary}>
+                  {draft.colors.join(', ')}
+                </Text>
+              ) : null}
+            </View>
+            <ChipGroup
+              title="Style"
+              options={fashionStyles}
+              isOn={(id) => draft.styles.includes(id as FashionStyle)}
+              onPress={(id) => set({ styles: toggle(draft.styles, id as FashionStyle) })}
+            />
+            <ChipGroup
+              title="Matière"
+              options={materials}
+              isOn={(id) => draft.materials.includes(id as Material)}
+              onPress={(id) => set({ materials: toggle(draft.materials, id as Material) })}
+            />
+          </>
+        ) : null}
+
+        <ChipGroup
+          title="État"
+          options={conditions}
+          isOn={(id) => draft.condition === id}
+          onPress={(id) => set({ condition: draft.condition === id ? undefined : (id as Condition) })}
+        />
 
         <View style={styles.group}>
           <Text variant="labelL">Prix (FC)</Text>
+          <View style={styles.wrap} accessibilityRole="radiogroup">
+            {PRICE_PRESETS.map((p) => {
+              const on = draft.minPrice === p.min && draft.maxPrice === p.max;
+              return <Chip key={p.label} label={p.label} selected={on} onPress={() => set(on ? { minPrice: undefined, maxPrice: undefined } : { minPrice: p.min, maxPrice: p.max })} />;
+            })}
+          </View>
           <View style={styles.prices}>
             <PriceInput label="Min" value={draft.minPrice} onChange={(minPrice) => set({ minPrice })} invalid={!!priceError} />
             <PriceInput label="Max" value={draft.maxPrice} onChange={(maxPrice) => set({ maxPrice })} invalid={!!priceError} />
@@ -180,15 +275,64 @@ export function FilterSheet({
         <View style={styles.toggles}>
           <ToggleRow
             icon={BadgeCheck}
-            title="Vendeurs certifiés"
+            title="Vendeur vérifié"
             body="Boutiques vérifiées par YA YO"
             value={draft.verifiedOnly}
             onChange={(verifiedOnly) => set({ verifiedOnly })}
           />
           <ToggleRow icon={Truck} title="Livraison en 24 h" body="Disponible à Kinshasa" value={draft.fastDelivery} onChange={(fastDelivery) => set({ fastDelivery })} />
+          <ToggleRow icon={Tag} title="En promo" body="Articles avec un prix barré" value={draft.onSale} onChange={(onSale) => set({ onSale })} />
         </View>
       </ScrollView>
     </Sheet>
+  );
+}
+
+function ChipGroup({
+  title,
+  options,
+  isOn,
+  onPress,
+}: {
+  title: string;
+  options: { id: string; label: string }[];
+  isOn: (id: string) => boolean;
+  onPress: (id: string) => void;
+}) {
+  return (
+    <View style={styles.group}>
+      <Text variant="labelL">{title}</Text>
+      <View style={styles.wrap} accessibilityRole="radiogroup">
+        {options.map((o) => (
+          <Chip key={o.id} label={o.label} selected={isOn(o.id)} onPress={() => onPress(o.id)} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const MULTI = ['#fb7800', '#2e9b5b', '#2f7be5', '#d93b30'];
+
+/** Pastille de couleur ; « Multicolore » (wax) en quatre quarts. */
+export function Swatch({ name, selected, onPress, size = 32 }: { name: string; selected: boolean; onPress: () => void; size?: number }) {
+  const hex = COLOR_HEX[name] ?? '#c7c7cc';
+  return (
+    <PressableScale
+      accessibilityRole="checkbox"
+      accessibilityLabel={name}
+      accessibilityState={{ checked: selected }}
+      onPress={onPress}
+      haptic="selection"
+      scaleTo={pressScale.icon}
+      hitSlop={4}
+      style={[styles.swatchRing, { width: size + 8, height: size + 8, borderRadius: (size + 8) / 2 }, selected && styles.swatchOn]}
+    >
+      <View style={[styles.swatch, { width: size, height: size, borderRadius: size / 2, backgroundColor: hex === 'multi' ? undefined : hex }]}>
+        {hex === 'multi'
+          ? MULTI.map((c, i) => <View key={c} style={{ position: 'absolute', width: size / 2, height: size / 2, left: (i % 2) * (size / 2), top: Math.floor(i / 2) * (size / 2), backgroundColor: c }} />)
+          : null}
+      </View>
+    </PressableScale>
   );
 }
 
@@ -344,6 +488,10 @@ const styles = StyleSheet.create({
   sheetBody: { gap: space.xl, paddingBottom: space.xs },
   group: { gap: space.md },
   chips: { flexDirection: 'row', gap: space.sm },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  swatchRing: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  swatchOn: { borderColor: color.border.focus },
+  swatch: { overflow: 'hidden', borderWidth: 1, borderColor: color.border.default },
   prices: { flexDirection: 'row', gap: space.md },
   priceCol: { flex: 1, gap: space.sm },
   priceBox: {

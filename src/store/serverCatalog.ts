@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { colorHex, parseAttributes, pathFromDbName } from '@/domain/taxonomy';
 import type { Department, Product, Shop } from '@/domain/types';
 
 /**
@@ -36,22 +37,13 @@ export interface ProductRow {
   rating: number | string;
   reviews: number;
   categories: { name: string; department: Department } | null;
+  /** Pour qui, tailles, style, matière, état (US-02b) ; absent avant la migration. */
+  attributes?: unknown;
+  created_at?: string;
   product_variants: { color: string }[];
   product_photos: { position: number; path: string }[];
 }
 
-/** Couleurs proposées au vendeur (V10) ; une couleur inconnue s'affiche en gris neutre. */
-const COLOR_HEX: Record<string, string> = {
-  Noir: '#1c1c1e',
-  Blanc: '#f2f2f2',
-  Bleu: '#2f7be5',
-  Jaune: '#f2c230',
-  Rouge: '#d93b30',
-  Vert: '#2e9b5b',
-  Orange: '#fb7800',
-  Rose: '#ef7fb0',
-  Gris: '#8e8e93',
-};
 const NEUTRAL = '#c7c7cc';
 const PHOTO_TINT = '#ececf0';
 
@@ -98,12 +90,15 @@ export function toProduct(r: ProductRow, publicUrl: (path: string) => string): P
     stock: r.stock,
     rating: Number(r.rating) || 0,
     reviews: r.reviews,
-    colors: variants.filter((v) => v.color).map((v) => ({ name: v.color, hex: COLOR_HEX[v.color] ?? NEUTRAL })),
+    colors: variants.filter((v) => v.color).map((v) => ({ name: v.color, hex: colorHex(v.color) ?? NEUTRAL })),
     tint: PHOTO_TINT,
     image: photo ? publicUrl(photo.path) : undefined,
     description: r.description,
     department: r.categories?.department ?? 'maison',
     family: familyOf(r.categories?.name),
+    category: pathFromDbName(r.categories?.name) ?? r.categories?.department,
+    attributes: parseAttributes(r.attributes),
+    createdAt: r.created_at,
   };
 }
 
@@ -111,19 +106,21 @@ export type CatalogResult =
   | { ok: true; shops: Record<string, Shop>; products: Record<string, Product> }
   | { ok: false; message: string };
 
+const PRODUCT_COLUMNS =
+  'id, shop_id, name, short_name, description, price, compare_at, stock, rating, reviews, categories(name, department), product_variants(color), product_photos(position, path)';
+
 export async function fetchCatalog(c?: SupabaseClient | null): Promise<CatalogResult> {
   const db = c ?? supabase;
   if (!db) return { ok: false, message: 'Supabase non configuré' };
   try {
     const publicUrl = (path: string) => db.storage.from('media').getPublicUrl(path).data.publicUrl;
-    const [shopRes, productRes] = await Promise.all([
+    const productsQuery = (cols: string) => db.from('products').select(cols).eq('status', 'active').order('created_at', { ascending: false });
+    const [shopRes, firstRes] = await Promise.all([
       db.from('shops').select('id, name, handle, category, tagline, commune, avatar_path, prep_min_hours, prep_max_hours, accepts_cash, verified, affiliate_rate').eq('status', 'approved'),
-      db
-        .from('products')
-        .select('id, shop_id, name, short_name, description, price, compare_at, stock, rating, reviews, categories(name, department), product_variants(color), product_photos(position, path)')
-        .eq('status', 'active')
-        .order('created_at', { ascending: false }),
+      productsQuery(`${PRODUCT_COLUMNS}, attributes, created_at`),
     ]);
+    // Base pas encore migrée (colonne attributes absente) : le catalogue se charge sans les détails Mode.
+    const productRes = firstRes.error ? await productsQuery(PRODUCT_COLUMNS) : firstRes;
     if (shopRes.error || productRes.error) return { ok: false, message: 'Le catalogue YA YO n’a pas pu être chargé. Réessaie dans un instant.' };
     const shops = Object.fromEntries((shopRes.data as ShopRow[]).map((r) => [r.id, toShop(r, publicUrl)]));
     // A product whose shop is not visible (suspended, under review) is never listed.

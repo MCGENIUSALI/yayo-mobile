@@ -32,7 +32,6 @@ import { followingFeed, formatCount } from '@/domain/feed';
 import { formatDayTime } from '@/domain/format';
 import { formatFC, formatUSD } from '@/domain/money';
 import { socialCount, type SocialToggle } from '@/domain/state';
-import type { CategoryId } from '@/domain/search';
 import type { Post, Product } from '@/domain/types';
 import { useStore, type CatalogStatus } from '@/store/AppStore';
 import { duration, pressScale, spring } from '@/theme/motion';
@@ -49,7 +48,8 @@ import { CommentsSheet, ShareSheet, useFeed } from '@/ui/SocialSheets';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
 
-const CATEGORIES: { label: string; icon: LucideIcon; id: CategoryId }[] = [
+/** B1 : univers (Mode d'abord) puis Promo, qui ouvre le filtre « En promo » dans Explorer. */
+const CATEGORIES: { label: string; icon: LucideIcon; id: string }[] = [
   { label: 'Mode', icon: Shirt, id: 'mode' },
   { label: 'Électro', icon: Smartphone, id: 'electronique' },
   { label: 'Beauté', icon: Sparkles, id: 'beaute' },
