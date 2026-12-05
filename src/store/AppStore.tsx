@@ -10,6 +10,10 @@ import { loadAddresses, loadOrders } from './serverOrders';
 import { loadAccount, signOutServer } from './serverAuth';
 import { loadContent } from './serverContent';
 import { isContentAction, planContentSync } from './contentSync';
+import { useRealtime } from './realtime';
+import { buyerNotices } from '@/domain/notices';
+import { sellerNotices } from '@/domain/seller';
+import { activeSellerSpace, shopOrders } from '@/domain/state';
 import { useToast } from '@/ui/Feedback';
 import { createInitialState, reducer, restoreState, type Action, type AppState } from '@/domain/state';
 
@@ -107,6 +111,12 @@ function StoreRuntime({ initial, children }: { initial: AppState; children: Reac
 
   useServerSellerSpace(accountId, rawDispatch);
   const server = useServerOrders(accountId, accountId ? state.seller[accountId]?.shopId : undefined, rawDispatch);
+  useRealtime(accountId, {
+    orders: () => void server.reloadOrders(),
+    content: () => void reloadContent(),
+    catalog: catalog.reload,
+  });
+  useLiveToasts(state, accountId, toast);
   const value = useMemo(() => ({ state, dispatch, catalog, server }), [state, dispatch, catalog, server]);
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -356,6 +366,40 @@ function useServerContent(accountId: string | undefined, catalogVersion: number,
     if (supabase && catalogVersion > 0) void reload();
   }, [reload, catalogVersion]);
   return reload;
+}
+
+/**
+ * Server mode: an alert that arrives while the app is open (order paid, ready,
+ * on its way, delivered; new order for the seller) is announced by a toast.
+ * What was already there at sign-in or at launch is not announced again.
+ */
+function useLiveToasts(state: AppState, accountId: string | undefined, toast: (message: string) => void) {
+  const known = useRef<{ account?: string; ids?: Set<string> }>({});
+  const space = activeSellerSpace(state);
+  const titles = useMemo(() => {
+    if (!supabase || !accountId) return [];
+    const now = new Date().toISOString();
+    const seller = space?.status === 'verified' ? sellerNotices(shopOrders(state, space.shopId), space.products, now).filter((n) => n.kind !== 'stock') : [];
+    return [...buyerNotices(state, accountId), ...seller];
+    // Only orders, checkouts and the journal move alerts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.orders, state.checkouts, state.events, accountId, space]);
+
+  useEffect(() => {
+    if (!supabase || !accountId) {
+      known.current = {};
+      return;
+    }
+    const ids = new Set(titles.map((n) => n.id));
+    const prev = known.current;
+    known.current = { account: accountId, ids };
+    // First list for this account: the baseline, nothing is announced.
+    if (prev.account !== accountId || !prev.ids) return;
+    const fresh = titles.filter((n) => !prev.ids!.has(n.id) && Date.now() - new Date(n.at).getTime() < 10 * 60_000);
+    if (fresh.length === 0) return;
+    const latest = fresh.reduce((a, b) => (a.at >= b.at ? a : b));
+    toast(fresh.length > 1 ? `${latest.title} · +${fresh.length - 1}` : latest.title);
+  }, [titles, accountId, toast]);
 }
 
 /** Re-checks the session (idle/absolute expiry, suspension) at launch and on each return to the foreground. */

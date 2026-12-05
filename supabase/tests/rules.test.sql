@@ -691,3 +691,17 @@ set role authenticated;
 select pg_temp.ok(public.my_payout_phone() = '+243812345678', 'la vendeuse relit son numéro de versement');
 select pg_temp.expect($$select payout_phone from public.shops limit 1$$, '42501');
 reset role;
+
+/* ---------- Temps réel : journal des paiements (alerte « Paiement sécurisé ») ---------- */
+reset role;
+create temp table paiements_b as select c.id from public.checkouts c where c.buyer_id = :B;
+grant select on paiements_b to authenticated;
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.ok(exists (select 1 from public.order_events where order_id is null and type = 'payment.held_in_escrow'), 'l''acheteur lit le séquestre de son paiement');
+select pg_temp.act(:X);
+select pg_temp.ok(not exists (select 1 from public.order_events where order_id is null and checkout_id in (select id from paiements_b)), 'un intrus ne lit pas les paiements de l''acheteur');
+select pg_temp.act(:S);
+select pg_temp.ok(not exists (select 1 from public.order_events where order_id is null and checkout_id in (select id from paiements_b)), 'la vendeuse ne lit pas les paiements de l''acheteur');
+reset role;
+select pg_temp.ok((select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and tablename in ('orders', 'checkouts', 'order_events', 'posts', 'comments', 'products')) = 6, 'tables diffusées en temps réel');
