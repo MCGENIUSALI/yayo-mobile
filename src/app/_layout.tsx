@@ -173,6 +173,7 @@ function RootStack() {
         <Stack.Screen name="livreur/incident/[id]" />
         <Stack.Screen name="panier" />
         <Stack.Screen name="achat/livraison" />
+        <Stack.Screen name="achat/carte" />
         <Stack.Screen name="achat/paiement" />
         <Stack.Screen name="achat/validation" options={{ gestureEnabled: false }} />
         {/* Terminal states: no swipe-back into a settled payment. */}
