@@ -125,6 +125,8 @@ export type Action =
   | { type: 'catalog/loaded'; at: string }
   /** Server mode: the seller space as stored by Supabase (null: no shop yet). Read notifications stay on the device. */
   | { type: 'sellerServer/loaded'; accountId: string; space: SellerSpace | null; at: string }
+  /** Server mode: the courier file of the account (null: never sent, a local L1 draft is kept). */
+  | { type: 'courierServer/loaded'; accountId: string; space: CourierSpace | null; at: string }
   /** Server mode: the account's delivery addresses as stored by Supabase. */
   | { type: 'addressServer/loaded'; accountId: string; book: AddressBook; selectId?: string; at: string }
   /** Server mode: every order the account may see (buyer and seller) replaces the local ones. */
@@ -388,6 +390,13 @@ export function reducer(state: AppState, action: Action): AppState {
       if (action.space) seller[action.accountId] = { ...action.space, readNotifications: state.seller[action.accountId]?.readNotifications ?? [] };
       else delete seller[action.accountId];
       return { ...state, seller, lastError: undefined };
+    }
+    case 'courierServer/loaded': {
+      const courier = { ...state.courier };
+      const local = state.courier[action.accountId];
+      if (action.space) courier[action.accountId] = { ...action.space, remittances: local?.remittances ?? [] };
+      else if (local && local.status !== 'draft') delete courier[action.accountId];
+      return { ...state, courier, lastError: undefined };
     }
     case 'contentServer/loaded': {
       // A guest has no follows, likes or saves on the server.

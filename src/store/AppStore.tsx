@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { replaceCatalog } from '@/domain/catalog';
 import { fetchCatalog } from './serverCatalog';
 import { loadSellerSpace } from './serverSeller';
+import { loadCourierSpace, saveCourierProfile, setCourierOnline, submitCourierDocs } from './serverCourier';
 import { loadAddresses, loadOrders } from './serverOrders';
 import { loadAccount, signOutServer } from './serverAuth';
 import { loadContent } from './serverContent';
@@ -67,11 +68,12 @@ function StoreRuntime({ initial, children }: { initial: AppState; children: Reac
   const accountId = state.auth.session?.accountId;
   const catalog = useServerCatalog(rawDispatch);
   const reloadContent = useServerContent(accountId, catalog.version, rawDispatch);
-  const sync = useRef({ toast, reloadContent });
+  const reloadCourier = useServerCourierSpace(accountId, rawDispatch);
+  const sync = useRef({ toast, reloadContent, reloadCourier });
   // Actions come from taps, after the commit: they always see the state on screen.
   useLayoutEffect(() => {
     stateRef.current = state;
-    sync.current = { toast, reloadContent };
+    sync.current = { toast, reloadContent, reloadCourier };
   });
 
   const dispatch = useCallback((action: StoreAction) => {
@@ -98,6 +100,30 @@ function StoreRuntime({ initial, children }: { initial: AppState; children: Reac
         });
         return;
       }
+    }
+    if (supabase && isCourierSpaceAction(timed)) {
+      const before = stateRef.current;
+      const me = before.auth.session?.accountId;
+      const later = (message: string) => setTimeout(() => sync.current.toast(message, 'danger'), 60);
+      // YA YO valide les dossiers depuis sa console : l'app ne valide rien.
+      if (timed.type === 'courier/demoApprove') return void later('YA YO étudie ton dossier : tu seras prévenu dès qu’il est validé.');
+      // The app's rules answer first (same messages as the demo); only an accepted action is written.
+      const next = reducer(before, timed);
+      rawDispatch(timed);
+      if (!me || (next.lastError && next.lastError.at === timed.at && next.lastError !== before.lastError)) return;
+      const space = before.courier[me];
+      const after = next.courier[me];
+      let write: Promise<{ ok: boolean; message?: string }> | null = null;
+      // L1 alone stays a draft on the phone; the file is created with the documents (L2).
+      if (timed.type === 'courier/saveProfile' && space && space.status !== 'draft' && after) write = saveCourierProfile(me, after.profile);
+      if (timed.type === 'courier/submitDocs' && space) write = submitCourierDocs(me, space.profile, timed.docs, space.docs, space.status !== 'draft');
+      if (timed.type === 'courier/setAvailable') write = setCourierOnline(me, timed.available);
+      if (write)
+        void write.then((r) => {
+          if (!r.ok && r.message) later(r.message);
+          void sync.current.reloadCourier();
+        });
+      return;
     }
     rawDispatch(timed);
   }, []);
@@ -309,6 +335,35 @@ function useServerSellerSpace(accountId: string | undefined, dispatch: (a: Actio
       cancelled = true;
     };
   }, [accountId, dispatch]);
+}
+
+const COURIER_SPACE_ACTIONS = new Set(['courier/saveProfile', 'courier/submitDocs', 'courier/demoApprove', 'courier/setAvailable']);
+type CourierSpaceAction = Extract<Action, { type: 'courier/saveProfile' | 'courier/submitDocs' | 'courier/demoApprove' | 'courier/setAvailable' }>;
+const isCourierSpaceAction = (a: Action): a is CourierSpaceAction => COURIER_SPACE_ACTIONS.has(a.type);
+
+/**
+ * Server mode: the courier file of the account (L1 à L3), read at sign-in, on each
+ * return to the foreground and after each write. The courier role follows its review.
+ */
+function useServerCourierSpace(accountId: string | undefined, dispatch: (a: Action) => void) {
+  const reload = useCallback(async () => {
+    if (!supabase || !accountId) return;
+    const space = await loadCourierSpace(accountId).catch(() => undefined);
+    // Offline: the space stays as last loaded.
+    if (space === undefined) return;
+    dispatch({ type: 'courierServer/loaded', accountId, space, at: new Date().toISOString() });
+    const fresh = await loadAccount(accountId).catch(() => null);
+    if (fresh) dispatch({ type: 'auth/serverRestored', account: fresh, at: new Date().toISOString() });
+  }, [accountId, dispatch]);
+  useEffect(() => {
+    if (!supabase || !accountId) return;
+    void reload();
+    const sub = RNAppState.addEventListener('change', (st) => {
+      if (st === 'active') void reload();
+    });
+    return () => sub.remove();
+  }, [accountId, reload]);
+  return reload;
 }
 
 /**

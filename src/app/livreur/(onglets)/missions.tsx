@@ -4,21 +4,19 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { missionStage, missionTab, type MissionTab } from '@/domain/courier';
 import { formatTime } from '@/domain/format';
-import { useCourier, openMission } from '@/store/useCourier';
+import { useCourier, openMission, useProposalActions } from '@/store/useCourier';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ActiveMissionCard, HistoryRow, MissionRow, ProposalCard } from '@/ui/Courier';
-import { useToast } from '@/ui/Feedback';
 import { Segmented } from '@/ui/Form';
-import { haptic } from '@/ui/Pressable';
 import { EmptyState } from '@/ui/Seller';
 import { Text } from '@/ui/Text';
 import { LargeTitleBar } from '@/ui/TopAppBar';
 
 /** L13 · Mes missions: en cours, proposées, terminées. */
 export default function Missions() {
-  const { space: courier, missions, pickup, dispatch } = useCourier();
-  const toast = useToast();
+  const { space: courier, missions, pickup } = useCourier();
+  const { accept, decline } = useProposalActions();
   const [tab, setTab] = useState<MissionTab>('active');
   const by = (t: MissionTab) => missions.filter((o) => missionTab(o) === t);
   const active = by('active');
@@ -83,15 +81,8 @@ export default function Missions() {
                 order={o}
                 pickup={pickup(o)}
                 onOpen={() => openMission(o)}
-                onDecline={() => {
-                  dispatch({ type: 'courier/decline', orderId: o.id });
-                  toast('Mission refusée : elle est proposée à un autre livreur.');
-                }}
-                onAccept={() => {
-                  dispatch({ type: 'courier/orderEvent', orderId: o.id, event: { type: 'courier.accept' } });
-                  haptic('success');
-                  router.push({ pathname: '/livreur/mission/[id]', params: { id: o.id } });
-                }}
+                onDecline={() => decline(o)}
+                onAccept={() => accept(o)}
               />
             ))
           ) : (
