@@ -3,6 +3,7 @@ import { BadgeCheck, Clock, FileCheck, FlaskConical, Send, ShieldCheck, UserChec
 import { StyleSheet, View } from 'react-native';
 import { requiredDocs } from '@/domain/courier';
 import { formatDay } from '@/domain/format';
+import { isServerMode } from '@/lib/supabase';
 import { useCourier } from '@/store/useCourier';
 import { useSwitchMode } from '@/store/useSwitchMode';
 import { color, radius, space } from '@/theme/tokens';
@@ -68,8 +69,9 @@ export default function CourierStatus() {
           <>
             <Alert tone="warning" icon={Clock} title="Document refusé ?" body="Si une pièce est illisible, tu pourras la remplacer depuis cet écran." />
             <Button label="Remplacer un document" variant="ghost" size="M" onPress={() => router.push('/livreur/documents')} />
-            <View style={styles.demo}>
-              <View style={styles.demoTitle}>
+            {isServerMode() ? null : (
+              <View style={styles.demo}>
+                <View style={styles.demoTitle}>
                 <FlaskConical size={16} color={color.icon.secondary} strokeWidth={2} />
                 <Text variant="labelS" color={color.text.secondary}>
                   Mode démo · l’équipe YA YO valide les dossiers
@@ -86,7 +88,8 @@ export default function CourierStatus() {
                 }}
                 fill
               />
-            </View>
+              </View>
+            )}
           </>
         ) : null}
       </Content>

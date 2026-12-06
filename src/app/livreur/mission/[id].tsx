@@ -7,7 +7,7 @@ import { dropoffLine, etaMinutes, incidentLabel, missionPay, missionStage, parce
 import { formatDayTime, plural } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { pickupCodeFor } from '@/domain/seller';
-import { useCourier } from '@/store/useCourier';
+import { useCourier, useMissionSteps, type MissionStep } from '@/store/useCourier';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { SummaryRow } from '@/ui/Commerce';
@@ -32,6 +32,10 @@ export default function MissionScreen() {
   const [code, setCode] = useState('');
   const [tried, setTried] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
+  const steps = useMissionSteps();
+  const [busy, setBusy] = useState(false);
+  /** Server mode: the base's answer to the last pick-up code typed. */
+  const [serverError, setServerError] = useState<{ code: string; message: string } | null>(null);
   const order = missions.find((o) => o.id === id);
 
   if (!order) {
@@ -51,7 +55,22 @@ export default function MissionScreen() {
   const stage = missionStage(order);
   const shop = getShop(order.shopId);
   const m = order.mission!;
-  const wrongCode = tried !== null && state.lastError?.at === tried && state.lastError.code === 'WRONG_PICKUP_CODE';
+  const wrongCode = steps.server
+    ? serverError?.code === 'WRONG_PICKUP_CODE'
+    : tried !== null && state.lastError?.at === tried && state.lastError.code === 'WRONG_PICKUP_CODE';
+
+  /** Server mode: the base checks the step, the screen follows the mission read again. */
+  const serverStep = async (step: MissionStep) => {
+    setBusy(true);
+    const r = await steps.run(order, step);
+    setBusy(false);
+    if (!r.ok) {
+      haptic('warning');
+      if (r.code === 'WRONG_PICKUP_CODE') setServerError(r);
+      else toast(r.message, 'danger');
+    }
+    return r.ok;
+  };
 
   const header = (
     <TopAppBar
@@ -61,13 +80,27 @@ export default function MissionScreen() {
     />
   );
 
-  const accept = () => {
+  const accept = async () => {
+    if (steps.server) {
+      if (!(await serverStep({ type: 'courier.accept' }))) return;
+      haptic('success');
+      toast('Mission acceptée. Rends-toi chez le vendeur.', 'success');
+      return;
+    }
     dispatch({ type: 'courier/orderEvent', orderId: order.id, event: { type: 'courier.accept' } });
     haptic('success');
     toast('Mission acceptée. Rends-toi chez le vendeur.', 'success');
   };
 
-  const collect = () => {
+  const collect = async () => {
+    if (steps.server) {
+      setServerError(null);
+      if (!(await serverStep({ type: 'courier.collect', code }))) return;
+      haptic('success');
+      toast('Collecte confirmée. En route vers le client.', 'success');
+      setCode('');
+      return;
+    }
     const at = new Date().toISOString();
     setTried(at);
     dispatch({ type: 'courier/orderEvent', orderId: order.id, event: { type: 'courier.collect', code }, at });
@@ -81,7 +114,13 @@ export default function MissionScreen() {
     }
   };
 
-  const arrive = () => {
+  const arrive = async () => {
+    if (steps.server) {
+      if (!(await serverStep({ type: 'courier.arrive' }))) return;
+      haptic('medium');
+      router.push({ pathname: '/livreur/remise/[id]', params: { id: order.id } });
+      return;
+    }
     dispatch({ type: 'courier/orderEvent', orderId: order.id, event: { type: 'courier.arrive' } });
     haptic('medium');
     router.push({ pathname: '/livreur/remise/[id]', params: { id: order.id } });
@@ -114,13 +153,16 @@ export default function MissionScreen() {
         <Button
           label="Refuser"
           variant="secondary"
-          onPress={() => {
-            dispatch({ type: 'courier/decline', orderId: order.id });
+          disabled={busy}
+          onPress={async () => {
+            if (steps.server) {
+              if (!(await serverStep({ type: 'courier.decline' }))) return;
+            } else dispatch({ type: 'courier/decline', orderId: order.id });
             toast('Mission refusée : elle est proposée à un autre livreur.');
             toMissions();
           }}
         />
-        <Button label="Accepter la mission" variant="accent" haptic="success" onPress={accept} style={styles.flex} />
+        <Button label="Accepter la mission" variant="accent" haptic="success" loading={busy} onPress={accept} style={styles.flex} />
       </BottomBar>
     );
   } else if (stage === 'pickup') {
@@ -139,24 +181,34 @@ export default function MissionScreen() {
           <Text variant="labelM" align="center">
             Code de remise donné par le vendeur
           </Text>
-          <CodeInput length={4} kind="alnum" value={code} onChange={setCode} error={wrongCode} label="Code de remise à 4 caractères" />
+          <CodeInput
+            length={4}
+            kind="alnum"
+            value={code}
+            onChange={(v) => {
+              setCode(v);
+              setServerError(null);
+            }}
+            error={wrongCode} label="Code de remise à 4 caractères" />
           {wrongCode ? (
             <Text variant="bodyS" color={color.text.danger} align="center" accessibilityLiveRegion="polite">
               Code incorrect. Demande au vendeur le code affiché sur son écran.
             </Text>
           ) : null}
         </View>
-        <View style={styles.demo}>
-          <FlaskConical size={16} color={color.icon.secondary} strokeWidth={2} />
-          <Text variant="bodyS" color={color.text.secondary} style={styles.flex}>
-            Mode démo · le vendeur te donne le code {pickupCodeFor(order.id)} (il le voit dans son app, écran « Remise au livreur »).
-          </Text>
-        </View>
+        {steps.server ? null : (
+          <View style={styles.demo}>
+            <FlaskConical size={16} color={color.icon.secondary} strokeWidth={2} />
+            <Text variant="bodyS" color={color.text.secondary} style={styles.flex}>
+              Mode démo · le vendeur te donne le code {pickupCodeFor(order.id)} (il le voit dans son app, écran « Remise au livreur »).
+            </Text>
+          </View>
+        )}
       </>
     );
     footer = (
       <BottomBar>
-        <Button label="Confirmer la collecte" haptic="medium" disabled={code.length < 4} onPress={collect} fill />
+        <Button label="Confirmer la collecte" haptic="medium" disabled={code.length < 4} loading={busy} onPress={collect} fill />
         <Button label="Signaler un problème" variant="ghost" size="M" leadingIcon={TriangleAlert} onPress={() => setHelp(true)} fill />
       </BottomBar>
     );
@@ -192,6 +244,7 @@ export default function MissionScreen() {
         <Button
           label={stage === 'handover' ? 'Continuer la remise' : 'Je suis arrivé'}
           haptic="medium"
+          loading={busy}
           onPress={stage === 'handover' ? () => router.push({ pathname: '/livreur/remise/[id]', params: { id: order.id } }) : arrive}
           fill
         />

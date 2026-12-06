@@ -724,3 +724,33 @@ reset role;
 set role anon;
 select pg_temp.expect($$select public.estimate_delivery_quotes(gen_random_uuid(), array[gen_random_uuid()])$$, '42501');
 reset role;
+/* ---------- App livreur branchée (20261215000000) ---------- */
+update public.profiles set name = 'Patrick Kabongo' where id = :C;
+select id as corder from public.orders where courier_id = :C limit 1 \gset
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.ok((select name from public.order_courier_cards(array[:'corder'::uuid])) = 'Patrick K.', 'carte du livreur lue par l’acheteur');
+select pg_temp.ok((select vehicle from public.order_courier_cards(array[:'corder'::uuid])) = 'Moto', 'véhicule du livreur');
+select pg_temp.act(:X);
+select pg_temp.ok((select count(*) from public.order_courier_cards(array[:'corder'::uuid])) = 0, 'carte invisible pour un intrus');
+select pg_temp.expect($$select public.courier_set_online(true)$$, 'NOT_COURIER');
+select pg_temp.act(:C);
+update public.couriers set registration_path = :'C' || '/kyc/carte-grise.jpg', selfie_path = :'C' || '/kyc/selfie.jpg' where user_id = auth.uid();
+select public.courier_set_online(false);
+select pg_temp.ok(not (select online from public.couriers where user_id = auth.uid()), 'hors ligne');
+select public.courier_set_online(true);
+select pg_temp.ok((select online from public.couriers where user_id = auth.uid()), 'en ligne');
+reset role;
+-- Une mission proposée à un livreur qui passe hors ligne repart ; sans autre livreur, elle attend.
+update public.couriers set online = false where user_id <> :C;
+update public.orders set seller = 'ready', delivery = 'assigned', courier_id = :C, cancelled_at = null, declined_by = '{}' where id = :'corder';
+set role authenticated;
+select pg_temp.act(:C);
+select public.courier_set_online(false);
+reset role;
+select pg_temp.ok((select courier_id is null and delivery = 'unassigned' from public.orders where id = :'corder'), 'proposition rendue en passant hors ligne');
+set role authenticated;
+select pg_temp.act(:C);
+select public.courier_set_online(true);
+reset role;
+select pg_temp.ok((select courier_id = :C and delivery = 'assigned' from public.orders where id = :'corder'), 'commande en attente proposée dès la mise en ligne');

@@ -172,7 +172,7 @@ function contentType(uri: string): string {
 }
 
 /** Uploads a photo picked on the phone; demo pictures (bundled images) are refused. */
-async function upload(db: SupabaseClient, bucket: 'media' | 'private', path: string, photo: Photo): Promise<string | SellerFailure> {
+export async function upload(db: SupabaseClient, bucket: 'media' | 'private', path: string, photo: Photo): Promise<string | SellerFailure> {
   if (typeof photo !== 'string') return DEMO_PHOTO;
   try {
     const body = await (await fetch(photo)).arrayBuffer();
@@ -185,7 +185,7 @@ async function upload(db: SupabaseClient, bucket: 'media' | 'private', path: str
   }
 }
 
-const isFailure = (x: unknown): x is SellerFailure => typeof x === 'object' && x !== null && (x as { ok?: boolean }).ok === false;
+export const isFailure = (x: unknown): x is SellerFailure => typeof x === 'object' && x !== null && (x as { ok?: boolean }).ok === false;
 const stamp = () => Date.now().toString(36);
 
 /* ---------- Read ---------- */
