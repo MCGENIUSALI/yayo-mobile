@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { AppState as RNAppState } from 'react-native';
 import { decidePayment } from '@/domain/paymentProvider';
-import { supabase } from '@/lib/supabase';
+import { isServerMode, supabase } from '@/lib/supabase';
 import { replaceCatalog } from '@/domain/catalog';
 import { fetchCatalog } from './serverCatalog';
 import { loadSellerSpace } from './serverSeller';
@@ -164,7 +164,8 @@ function usePersistence(state: AppState) {
  * On restore, an overdue result is applied immediately.
  */
 function usePaymentProvider(state: AppState, dispatch: (a: Action) => void) {
-  const ck = state.activeCheckoutId ? state.checkouts[state.activeCheckoutId] : undefined;
+  // Serveur : seul pawaPay (rappel ou relecture) décide. Le simulateur ne doit jamais conclure un vrai paiement.
+  const ck = !isServerMode() && state.activeCheckoutId ? state.checkouts[state.activeCheckoutId] : undefined;
   const pendingKey = ck?.status === 'pending' ? `${ck.id}#${ck.attempt}` : null;
   const [foregroundTick, setForegroundTick] = useState(0);
 
