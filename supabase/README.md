@@ -24,7 +24,7 @@ Règles chiffrées (fonction `rules()`) : livraison 5 000 FC par vendeur, commis
    npx supabase link --project-ref <ref du projet>
    npx supabase db push --remote
    ```
-3. **Authentication → Providers → Phone** : active-le et branche un fournisseur de SMS (Twilio, Vonage, MessageBird ou Textlocal). Vérifie qu'il livre en RDC avant d'ouvrir l'app.
+3. **Codes par SMS (Infobip)** : voir « Connexion par téléphone » plus bas.
 4. **Database → Extensions** : active `pg_cron`, puis dans l'éditeur SQL :
    ```sql
    select cron.schedule('yayo-paiements', '* * * * *', 'select public.expire_payments()');
@@ -46,3 +46,22 @@ Règles chiffrées (fonction `rules()`) : livraison 5 000 FC par vendeur, commis
 - **Back-office** : validation des boutiques et des livreurs, décisions de litige, modération (`posts.status = 'masked'`).
 - **Notifications** : rien d'envoyé pour l'instant.
 - **Brancher les écrans** de l'app sur Supabase, écran par écran, à la place du mode démo.
+
+## Connexion par téléphone (Infobip)
+
+Supabase génère le code (6 chiffres, 10 min), puis appelle la fonction `send-sms-infobip` (Send SMS Hook), qui l'envoie par Infobip. Seuls les numéros mobiles +243 sont servis. L'e-mail reste disponible.
+
+1. Chez Infobip : l'URL de base du compte (`xxxxx.api.infobip.com`), une clé d'API avec le droit `sms:message:send`, et un expéditeur (par ex. `YAYO`) autorisé pour la RDC. Un compte d'essai n'envoie qu'au numéro vérifié du compte.
+2. Déployer la fonction et ses secrets, depuis le dossier `yayo-mobile` :
+   ```bash
+   npx supabase functions deploy send-sms-infobip --no-verify-jwt --project-ref <ref>
+   npx supabase secrets set --project-ref <ref> INFOBIP_BASE_URL=https://xxxxx.api.infobip.com INFOBIP_API_KEY=<clé> INFOBIP_SENDER=YAYO
+   ```
+3. **Authentication → Sign In / Providers → Phone** : activer, longueur du code 6, expiration 600 s.
+4. **Authentication → Hooks → Send SMS hook** : type HTTPS, URL `https://<ref>.supabase.co/functions/v1/send-sms-infobip`, générer le secret, puis :
+   ```bash
+   npx supabase secrets set --project-ref <ref> SEND_SMS_HOOK_SECRET='v1,whsec_…'
+   ```
+5. **Authentication → Rate Limits** : « SMS sent per hour » (30 par défaut) à ajuster au lancement.
+
+Les erreurs d'Infobip sont dans les journaux de la fonction (numéro masqué) ; l'app affiche « Le SMS n'a pas pu partir… » et propose l'e-mail.

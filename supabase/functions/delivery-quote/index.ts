@@ -9,12 +9,16 @@ import { admin, cors, json, projectKey, UUID } from '../_shared/pawapay.ts';
 
 const ORS = 'https://api.openrouteservice.org';
 
-/** Adresse texte → [longitude, latitude], limitée à la RD Congo. */
+/** Adresse texte → [longitude, latitude], limitée à Kinshasa (seule ville couverte). */
 async function geocode(key: string, text: string): Promise<[number, number] | null> {
   const u = new URL(`${ORS}/geocode/search`);
   u.searchParams.set('api_key', key);
   u.searchParams.set('text', text);
   u.searchParams.set('boundary.country', 'CD');
+  u.searchParams.set('boundary.rect.min_lat', '-5.1');
+  u.searchParams.set('boundary.rect.max_lat', '-3.9');
+  u.searchParams.set('boundary.rect.min_lon', '15.0');
+  u.searchParams.set('boundary.rect.max_lon', '16.7');
   u.searchParams.set('size', '1');
   const r = await fetch(u).catch(() => null);
   if (!r || !r.ok) throw new Error(`geocode ${r?.status ?? 'réseau'}`);
@@ -44,22 +48,33 @@ Deno.serve(async (req) => {
   if (!key) return json({ code: 'DISTANCE_CLOSED', message: 'Le calcul à la distance n’est pas encore ouvert.' }, 503);
 
   const db = admin();
-  const { data: addr } = await db.from('addresses').select('id, user_id, street, commune, city').eq('id', addressId).maybeSingle();
+  const { data: addr } = await db.from('addresses').select('id, user_id, street, commune, city, lat, lng').eq('id', addressId).maybeSingle();
   if (!addr || addr.user_id !== who.user.id) return json({ code: 'NO_ADDRESS', message: 'Choisis une adresse de livraison.' }, 404);
   const ids = [...new Set(shopIds as string[])];
-  const { data: shops } = await db.from('shops').select('id, pickup_address, commune, city, status').in('id', ids);
+  const { data: shops } = await db.from('shops').select('id, pickup_address, commune, city, status, lat, lng').in('id', ids);
   if (!shops || shops.length !== ids.length || shops.some((s) => s.status !== 'approved')) return json({ code: 'UNAVAILABLE', message: 'Une boutique de ton panier n’est plus disponible.' }, 404);
 
   const place = (parts: (string | null | undefined)[]) => [...parts.filter(Boolean), 'RD Congo'].join(', ');
+  // Centre de chaque commune (table communes) : repli sûr quand le géocodage ne trouve rien.
+  const { data: communes } = await db.from('communes').select('name, lat, lng');
+  const centre = (commune?: string | null): [number, number] | null => {
+    const c = communes?.find((x) => x.name.toLowerCase() === (commune ?? '').trim().toLowerCase());
+    return c ? [Number(c.lng), Number(c.lat)] : null;
+  };
+  const pinned = (p: { lat?: number | null; lng?: number | null }): [number, number] | null => (p.lat != null && p.lng != null ? [Number(p.lng), Number(p.lat)] : null);
   let durations: (number | null)[][];
   let distances: (number | null)[][];
   try {
-    const to = await geocode(key, place([addr.street, addr.commune, addr.city]))
-      ?? await geocode(key, place([addr.commune, addr.city]));
+    // Le point placé sur la carte (C2b) d'abord, puis la rue, puis le centre de la commune.
+    const to = pinned(addr)
+      ?? await geocode(key, place([addr.street, addr.commune, addr.city])).catch(() => null)
+      ?? centre(addr.commune);
     if (!to) return json({ code: 'NO_ROUTE', message: 'Adresse introuvable pour le livreur. Vérifie la rue et la commune.' }, 422);
     const from: [number, number][] = [];
     for (const s of shops) {
-      const p = (s.pickup_address ? await geocode(key, place([s.pickup_address, s.commune, s.city])) : null) ?? await geocode(key, place([s.commune, s.city]));
+      const p = pinned(s)
+        ?? (s.pickup_address ? await geocode(key, place([s.pickup_address, s.commune, s.city])).catch(() => null) : null)
+        ?? centre(s.commune);
       if (!p) return json({ code: 'NO_ROUTE', message: 'Adresse d’une boutique introuvable. Réessaie plus tard.' }, 422);
       from.push(p);
     }
@@ -68,6 +83,7 @@ Deno.serve(async (req) => {
       headers: { 'Content-Type': 'application/json', Authorization: key },
       body: JSON.stringify({ locations: [...from, to], sources: from.map((_, i) => i), destinations: [from.length], metrics: ['distance', 'duration'], units: 'km' }),
     });
+    // Hors route (point dans une parcelle) ou service saturé : l'app passe alors au devis estimé (estimate_delivery_quotes).
     if (!r.ok) throw new Error(`matrix ${r.status} ${await r.text().catch(() => '')}`);
     const m = await r.json();
     durations = m.durations;

@@ -18,6 +18,10 @@
       "destination": "/api/meta?kind=boutique&id=:id"
     },
     {
+      "source": "/publication/:id",
+      "destination": "/api/meta?kind=publication&id=:id"
+    },
+    {
       "source": "/p/:code",
       "destination": "/api/meta?kind=lien&id=:code"
     },

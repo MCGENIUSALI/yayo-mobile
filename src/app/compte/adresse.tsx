@@ -6,6 +6,7 @@ import { addressError, type AddressField, type AddressInput } from '@/domain/acc
 import { CITIES, currentAccount } from '@/domain/auth';
 import { buyerAddresses, defaultAddressId } from '@/domain/state';
 import { useStore } from '@/store/AppStore';
+import { useCommunes } from '@/store/serverCommunes';
 import { useAddressActions } from '@/store/useAddresses';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -34,12 +35,14 @@ export default function AddressFormScreen() {
 
   const [form, setForm] = useState<AddressInput>(() => ({
     label: existing?.label ?? '',
-    city: existing?.city ?? account?.city ?? 'Kinshasa',
+    // YA YO ne livre qu'à Kinshasa : une ancienne ville hors liste repasse à Kinshasa.
+    city: [existing?.city, account?.city].find((c) => c && CITIES[c]) ?? 'Kinshasa',
     commune: existing?.commune ?? account?.commune ?? '',
     street: existing?.street ?? '',
     landmark: existing?.landmark ?? '',
     phone: localPhone(existing?.phone ?? (account?.phone ? `+243 ${account.phone.slice(4)}` : '')),
   }));
+  const communes = useCommunes();
   const [makeDefault, setMakeDefault] = useState(isDefault || firstAddress);
   const [error, setError] = useState<{ field: AddressField; message: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -122,7 +125,7 @@ export default function AddressFormScreen() {
             label="Commune"
             value={form.commune || undefined}
             placeholder="Choisis la commune"
-            options={CITIES[form.city] ?? []}
+            options={communes}
             onChange={(commune) => set({ commune })}
           />
           {fieldError('commune') ? (

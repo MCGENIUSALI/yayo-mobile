@@ -109,6 +109,8 @@ export interface Address {
   street?: string;
   /** "En face de la pharmacie" (D14 "Repère pour le livreur"). */
   landmark?: string;
+  /** Point placé sur la carte (C2b « Point placé sur la carte »), pour le livreur et le prix à la distance. */
+  point?: { lat: number; lng: number; accuracy?: number };
 }
 
 /** D18 · Pourquoi annules-tu ? */

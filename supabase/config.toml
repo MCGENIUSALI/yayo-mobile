@@ -289,6 +289,13 @@ max_frequency = "5s"
 # enabled = true
 # uri = "pg-functions://<database>/<schema>/<hook_name>"
 
+# Codes de connexion par SMS envoyés par Infobip (fonction send-sms-infobip).
+# En ligne : Authentication → Hooks → Send SMS hook, et Phone activé dans Providers.
+# [auth.hook.send_sms]
+# enabled = true
+# uri = "https://<ref>.supabase.co/functions/v1/send-sms-infobip"
+# secrets = "env(SEND_SMS_HOOK_SECRET)"
+
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
 [auth.sms.twilio]
 enabled = false
@@ -423,4 +430,8 @@ enabled = true
 
 # pawaPay appelle ce rappel sans jeton Supabase : le statut est revérifié chez pawaPay.
 [functions.pawapay-callback]
+verify_jwt = false
+
+# Appelée par Supabase Auth (signature Standard Webhooks), pas par l'app.
+[functions.send-sms-infobip]
 verify_jwt = false

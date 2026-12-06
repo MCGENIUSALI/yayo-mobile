@@ -23,8 +23,14 @@ export function authErrorMessage(code: string | undefined, kind: IdentifierKind)
     case 'over_request_rate_limit':
       return { ok: false, code: 'RATE_LIMITED', message: 'Trop de codes demandés. Réessaie dans une heure ou contacte le support.' };
     case 'phone_provider_disabled':
-    case 'sms_send_failed':
       return { ok: false, code: 'SMS_UNAVAILABLE', message: 'L’envoi de SMS n’est pas encore ouvert. Connecte-toi avec ton e-mail.' };
+    // Le SMS est parti chez Infobip mais a été refusé, ou le hook n'a pas répondu à temps.
+    case 'sms_send_failed':
+    case 'hook_timeout':
+    case 'hook_timeout_after_retry':
+    case 'hook_payload_invalid_content_type':
+    case 'hook_payload_over_size_limit':
+      return { ok: false, code: 'SMS_FAILED', message: 'Le SMS n’a pas pu partir. Réessaie dans un instant, ou connecte-toi avec ton e-mail.' };
     case 'email_provider_disabled':
     case 'email_address_invalid':
       return { ok: false, code: 'EMAIL_UNAVAILABLE', message: kind === 'email' ? 'Cette adresse e-mail n’est pas acceptée.' : 'Connexion impossible pour l’instant.' };

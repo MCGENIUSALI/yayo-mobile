@@ -116,6 +116,7 @@ function RootStack() {
         {/* Liens publics (produit partagé, lien de parrainage) : ouverts aussi aux invités. */}
         <Stack.Screen name="p/[code]" />
         <Stack.Screen name="r/[code]" />
+        <Stack.Screen name="publication/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="vendeur/creer" />
@@ -172,6 +173,7 @@ function RootStack() {
         <Stack.Screen name="livreur/incident/[id]" />
         <Stack.Screen name="panier" />
         <Stack.Screen name="achat/livraison" />
+        <Stack.Screen name="achat/carte" />
         <Stack.Screen name="achat/paiement" />
         <Stack.Screen name="achat/validation" options={{ gestureEnabled: false }} />
         {/* Terminal states: no swipe-back into a settled payment. */}

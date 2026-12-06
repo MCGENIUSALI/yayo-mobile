@@ -691,3 +691,23 @@ set role authenticated;
 select pg_temp.ok(public.my_payout_phone() = '+243812345678', 'la vendeuse relit son numéro de versement');
 select pg_temp.expect($$select payout_phone from public.shops limit 1$$, '42501');
 reset role;
+
+/* ---------- Communes, point sur la carte, devis de secours (20261214010000) ---------- */
+select pg_temp.ok((select count(*) from public.communes where city = 'Kinshasa') = 24, '24 communes de Kinshasa');
+select pg_temp.ok(exists (select 1 from public.communes where name = 'Mont-Ngafula'), 'Mont-Ngafula présente');
+select id as baddr from public.addresses where user_id = :B limit 1 \gset
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.ok((select count(*) from public.communes) = 24, 'liste lisible par l’app');
+select pg_temp.expect($$update public.addresses set lat = 48.85, lng = 2.35 where user_id = auth.uid()$$, '23514');
+select (public.estimate_delivery_quotes((select id from public.addresses where user_id = :B limit 1), array[(select id from public.shops limit 1)])).fee as fee_commune \gset
+select pg_temp.ok(:fee_commune >= 1500, 'devis de secours au centre de la commune');
+update public.addresses set lat = -4.44, lng = 15.27 where user_id = auth.uid();
+select pg_temp.ok((select (public.estimate_delivery_quotes((select id from public.addresses where user_id = :B limit 1), array[(select id from public.shops limit 1)])).distance_km) > 0, 'devis de secours depuis le point placé');
+select pg_temp.expect($$select public.estimate_delivery_quotes((select id from public.addresses limit 1), array['00000000-0000-0000-0000-00000000dead']::uuid[])$$, 'UNAVAILABLE');
+select pg_temp.act(:X);
+select pg_temp.expect(format($$select public.estimate_delivery_quotes('%s', array[(select id from public.shops limit 1)])$$, :'baddr'), 'NO_ADDRESS');
+reset role;
+set role anon;
+select pg_temp.expect($$select public.estimate_delivery_quotes(gen_random_uuid(), array[gen_random_uuid()])$$, '42501');
+reset role;

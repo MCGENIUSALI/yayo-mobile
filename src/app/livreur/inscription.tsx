@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CITIES } from '@/domain/auth';
 import { docsError, isMotorised, normalizePlate, profileError, TRANSPORTS, type CourierProfile, type Transport } from '@/domain/courier';
 import { useCourier } from '@/store/useCourier';
+import { useCommunes } from '@/store/serverCommunes';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { MultiSelectField } from '@/ui/Courier';
@@ -32,7 +32,7 @@ export default function BecomeCourier() {
 
   const profile: CourierProfile = { transport, plate, zones, payoutPhone: phone };
   const error = profileError(profile);
-  const communes = CITIES[account?.city ?? 'Kinshasa'] ?? CITIES.Kinshasa!;
+  const communes = useCommunes();
   const plateError = touched && isMotorised(transport) && error?.includes('plaque') ? error : undefined;
   const phoneError = (touched || phone.replace(/\D/g, '').length >= 9) && error && /numéro|M-Pesa/.test(error) ? error : undefined;
 
