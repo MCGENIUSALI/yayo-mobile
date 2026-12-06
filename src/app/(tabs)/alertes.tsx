@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { Ban, Bell, CircleX, PackageCheck, Scale, ShieldCheck, Store, TriangleAlert, Truck, Undo2, type LucideIcon } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { formatDayTime } from '@/domain/format';
-import type { AppState } from '@/domain/state';
+import { buyerNotices, type NoticeKind } from '@/domain/notices';
 import { useStore } from '@/store/AppStore';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
@@ -13,70 +13,17 @@ import { GuestPrompt } from '@/ui/Guest';
 import { Text } from '@/ui/Text';
 import { LargeTitleBar } from '@/ui/TopAppBar';
 
-interface Notice {
-  id: string;
-  at: string;
-  title: string;
-  body: string;
-  icon: LucideIcon;
-  tint: string;
-  orderId?: string;
-}
-
-/** Buyer notifications (D6), derived from the domain event log. */
-function notices(state: AppState): Notice[] {
-  const out: Notice[] = [];
-  for (const e of state.events) {
-    const order = e.orderId ? state.orders[e.orderId] : undefined;
-    const ref = order ? `#${order.id}` : '';
-    switch (e.type) {
-      case 'payment.held_in_escrow':
-        out.push({ id: e.id, at: e.at, title: 'Paiement sécurisé', body: 'YA YO garde tes fonds jusqu’à la livraison.', icon: ShieldCheck, tint: color.icon.success, orderId: e.checkoutId ? state.checkouts[e.checkoutId]?.orderIds[0] : undefined });
-        break;
-      case 'payment.failed':
-        out.push({ id: e.id, at: e.at, title: 'Paiement non abouti', body: 'Aucun montant n’a été débité. Tu peux réessayer.', icon: CircleX, tint: color.icon.danger });
-        break;
-      case 'seller.mark_ready':
-        out.push({ id: e.id, at: e.at, title: `Commande ${ref} prête`, body: 'Le vendeur a préparé ton colis. Un livreur arrive.', icon: Store, tint: color.icon.accent, orderId: e.orderId });
-        break;
-      case 'courier.collect':
-        out.push({ id: e.id, at: e.at, title: `Commande ${ref} en route`, body: 'Prépare ton code de réception.', icon: Truck, tint: color.icon.info, orderId: e.orderId });
-        break;
-      case 'buyer.cancel':
-        out.push({
-          id: e.id,
-          at: e.at,
-          title: `Commande ${ref} annulée`,
-          body: 'YA YO a lancé ton remboursement.',
-          icon: Ban,
-          tint: color.icon.secondary,
-          orderId: e.orderId,
-        });
-        break;
-      case 'buyer.dispute':
-        out.push({ id: e.id, at: e.at, title: `Litige ouvert sur ${ref}`, body: 'Les fonds restent bloqués. Décision de YA YO sous 72 h.', icon: TriangleAlert, tint: color.icon.danger, orderId: e.orderId });
-        break;
-      case 'dispute.decide':
-        out.push({
-          id: e.id,
-          at: e.at,
-          title: `Litige de ${ref} tranché`,
-          body: order?.dispute?.decision?.outcome === 'refund' ? 'Tu es remboursé.' : 'YA YO a payé le vendeur.',
-          icon: Scale,
-          tint: color.icon.info,
-          orderId: e.orderId,
-        });
-        break;
-      case 'refund.received':
-        out.push({ id: e.id, at: e.at, title: `Remboursement de ${ref} reçu`, body: 'Le montant est revenu sur ton moyen de paiement.', icon: Undo2, tint: color.icon.success, orderId: e.orderId });
-        break;
-      case 'courier.confirm_delivery':
-        out.push({ id: e.id, at: e.at, title: `Commande ${ref} livrée`, body: 'Le vendeur a été payé par YA YO.', icon: PackageCheck, tint: color.icon.success, orderId: e.orderId });
-        break;
-    }
-  }
-  return out.reverse();
-}
+const LOOK: Record<NoticeKind, { icon: LucideIcon; tint: string }> = {
+  secured: { icon: ShieldCheck, tint: color.icon.success },
+  payment_failed: { icon: CircleX, tint: color.icon.danger },
+  ready: { icon: Store, tint: color.icon.accent },
+  on_the_way: { icon: Truck, tint: color.icon.info },
+  cancelled: { icon: Ban, tint: color.icon.secondary },
+  dispute: { icon: TriangleAlert, tint: color.icon.danger },
+  dispute_decided: { icon: Scale, tint: color.icon.info },
+  refund: { icon: Undo2, tint: color.icon.success },
+  delivered: { icon: PackageCheck, tint: color.icon.success },
+};
 
 export default function AlertsTab() {
   const { state } = useStore();
@@ -91,8 +38,15 @@ export default function AlertsTab() {
 }
 
 function AlertsScreen() {
-  const { state } = useStore();
-  const list = useMemo(() => notices(state), [state]);
+  const { state, dispatch } = useStore();
+  const accountId = state.auth.session?.accountId;
+  const list = useMemo(() => buyerNotices(state, accountId), [state, accountId]);
+  const focused = useIsFocused();
+  const newest = list[0]?.at;
+  // Opened, or on screen while a new alert arrives in real time: everything shown is read.
+  useEffect(() => {
+    if (focused && accountId) dispatch({ type: 'alerts/seen', accountId, at: newest && newest > new Date().toISOString() ? newest : new Date().toISOString() });
+  }, [focused, accountId, newest, dispatch]);
   return (
     <View style={styles.screen}>
       <LargeTitleBar title="Alertes" />
@@ -118,7 +72,7 @@ function AlertsScreen() {
             style={styles.row}
           >
             <View style={styles.icon}>
-              <item.icon size={20} color={item.tint} strokeWidth={2} />
+              <NoticeIcon kind={item.kind} />
             </View>
             <View style={styles.flex}>
               <Text variant="labelM">{item.title}</Text>
@@ -134,6 +88,11 @@ function AlertsScreen() {
       />
     </View>
   );
+}
+
+function NoticeIcon({ kind }: { kind: NoticeKind }) {
+  const { icon: Icon, tint } = LOOK[kind];
+  return <Icon size={20} color={tint} strokeWidth={2} />;
 }
 
 const styles = StyleSheet.create({
