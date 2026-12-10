@@ -79,7 +79,7 @@ export function familyOf(category: string | undefined): string {
 
 export function toProduct(r: ProductRow, publicUrl: (path: string) => string): Product {
   const variants = [...r.product_variants].sort((a, b) => a.color.localeCompare(b.color, 'fr'));
-  const photo = [...r.product_photos].sort((a, b) => a.position - b.position)[0];
+  const photos = [...r.product_photos].sort((a, b) => a.position - b.position).map((p) => publicUrl(p.path));
   return {
     id: r.id,
     shopId: r.shop_id,
@@ -92,7 +92,8 @@ export function toProduct(r: ProductRow, publicUrl: (path: string) => string): P
     reviews: r.reviews,
     colors: variants.filter((v) => v.color).map((v) => ({ name: v.color, hex: colorHex(v.color) ?? NEUTRAL })),
     tint: PHOTO_TINT,
-    image: photo ? publicUrl(photo.path) : undefined,
+    image: photos[0],
+    images: photos,
     description: r.description,
     department: r.categories?.department ?? 'maison',
     family: familyOf(r.categories?.name),

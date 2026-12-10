@@ -77,6 +77,8 @@ export interface Product {
   tint: string;
   /** Local require() or remote URI. Optional until real catalogue photos are provided. */
   image?: number | string;
+  /** Toutes les photos du produit, dans l'ordre du vendeur (la 1re = image). Absent = une seule photo. */
+  images?: (number | string)[];
   description: string;
   department: Department;
   /** Product family, used for shop tabs (B5) and search, e.g. "Enceintes". */
