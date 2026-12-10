@@ -361,9 +361,10 @@ function FeedPost({
     haptic('light');
     if (!reduced) burst.set(withSequence(withSpring(1, spring.select), withTiming(0, { duration: duration.slow })));
   };
+  // maxDistance : un doigt qui glisse (défilement) n'est jamais un toucher, donc n'ouvre pas la vidéo.
   const taps = Gesture.Exclusive(
-    Gesture.Tap().numberOfTaps(2).runOnJS(true).onEnd(like),
-    Gesture.Tap().runOnJS(true).onEnd(open),
+    Gesture.Tap().numberOfTaps(2).maxDistance(10).runOnJS(true).onEnd(like),
+    Gesture.Tap().maxDistance(10).runOnJS(true).onEnd(open),
   );
 
   return (

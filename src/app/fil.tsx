@@ -236,10 +236,12 @@ function VideoPage({
     haptic('light');
     if (!reduced) burst.set(withSequence(withSpring(1, spring.select), withTiming(0, { duration: duration.slow })));
   }, [state.social.liked, post.id, dispatch, reduced, burst]);
+  // maxDistance : glisser pour passer à la vidéo suivante ne met pas en pause.
   const single = Gesture.Tap()
+    .maxDistance(10)
     .runOnJS(true)
     .onEnd(onTogglePause);
-  const double = Gesture.Tap().numberOfTaps(2).runOnJS(true).onEnd(like);
+  const double = Gesture.Tap().numberOfTaps(2).maxDistance(10).runOnJS(true).onEnd(like);
   const taps = Gesture.Exclusive(double, single);
 
   return (
