@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FlatList, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -392,7 +392,8 @@ function FeedPost({
         </PressableScale>
       </View>
 
-      <GestureDetector gesture={taps}>
+      {/* Web : touchAction laisse le navigateur faire défiler le fil (vertical) et le carrousel (horizontal) quand le doigt part d'une publication ; sans lui, gesture-handler pose touch-action: none. */}
+      <GestureDetector gesture={taps} touchAction="manipulation">
         <View
           style={[styles.media, { height: mediaH }]}
           accessible={post.kind === 'video'}
@@ -404,7 +405,8 @@ function FeedPost({
             data={pages}
             horizontal
             pagingEnabled
-            scrollEnabled={pages.length > 1}
+            // Web : scrollEnabled={false} pose touch-action: none (react-native-web) et bloque le défilement du fil depuis une photo seule.
+            scrollEnabled={pages.length > 1 || Platform.OS === 'web'}
             showsHorizontalScrollIndicator={false}
             keyExtractor={(_, i) => String(i)}
             onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}

@@ -244,7 +244,8 @@ function VideoPage({
 
   return (
     <View style={{ height, backgroundColor: '#000' }}>
-      <GestureDetector gesture={taps}>
+      {/* Web : laisse le navigateur faire défiler le fil vidéo quand le doigt part de la vidéo (sinon touch-action: none). */}
+      <GestureDetector gesture={taps} touchAction="pan-y">
         <View style={StyleSheet.absoluteFill} accessible accessibilityLabel={`Vidéo de ${shop.name}. ${post.caption}`} accessibilityHint="Touche pour mettre en pause, touche deux fois pour aimer">
           <Image source={post.poster ?? post.media[0]} style={StyleSheet.absoluteFill} contentFit="cover" />
           {preload ? (
