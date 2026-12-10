@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Gift, Share2, ShoppingCart } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image } from 'expo-image';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getShop, products } from '@/domain/catalog';
+import type { Product } from '@/domain/types';
 import { formatFC } from '@/domain/money';
 import { addToCartError } from '@/domain/state';
 import { isServerMode } from '@/lib/supabase';
@@ -49,6 +51,8 @@ export default function ProductScreen() {
   // Server mode: the product can arrive after the screen opened; its first color is then preselected.
   const colorName = picked || product?.colors[0]?.name || '';
   const [qty, setQty] = useState(1);
+  // Galerie : une page par photo ; les points n'apparaissent que s'il y a plusieurs photos.
+  const [photo, setPhoto] = useState(0);
 
   if (!product) {
     return (
@@ -62,6 +66,7 @@ export default function ProductScreen() {
   }
 
   const shop = getShop(product.shopId);
+  const photoCount = productPhotos(product).length;
   const out = product.stock <= 0;
   const discount = product.compareAt ? Math.round((1 - product.price / product.compareAt) * 100) : 0;
 
@@ -84,7 +89,7 @@ export default function ProductScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.lg }}>
         <View style={{ paddingTop: insets.top, backgroundColor: product.tint }}>
           <View style={styles.gallery}>
-            <ProductImage product={product} rounded={0} style={StyleSheet.absoluteFill} />
+            <ProductGallery product={product} onIndex={setPhoto} index={photo} />
             <View style={styles.galleryTop}>
               <IconButton icon={ArrowLeft} label="Retour" onPress={() => router.back()} />
               <View style={styles.row}>
@@ -101,9 +106,11 @@ export default function ProductScreen() {
                 <Badge label={`-${discount} %`} tone="accent" />
               </View>
             ) : null}
-            <View style={styles.pager}>
-              <PageIndicator count={3} index={0} />
-            </View>
+            {photoCount > 1 ? (
+              <View style={styles.pager}>
+                <PageIndicator count={photoCount} index={photo} label="Photo" />
+              </View>
+            ) : null}
           </View>
         </View>
 
@@ -203,6 +210,61 @@ export default function ProductScreen() {
       </BottomBar>
       <ShareEarnDialog product={sharing ? product : null} visible={sharing} onClose={() => setSharing(false)} />
     </Screen>
+  );
+}
+
+/** Les photos du produit, dans l'ordre (au moins l'image principale si elle existe). */
+function productPhotos(product: Product): (number | string)[] {
+  if (product.images && product.images.length > 0) return product.images;
+  return product.image ? [product.image] : [];
+}
+
+/** Carrousel de la fiche produit : défile page par page s'il y a plusieurs photos, image fixe sinon. */
+function ProductGallery({
+  product,
+  index,
+  onIndex,
+}: {
+  product: Product;
+  index: number;
+  onIndex: (i: number) => void;
+}) {
+  const photos = productPhotos(product);
+  const [width, setWidth] = useState(0);
+  const scroller = useRef<ScrollViewInstance>(null);
+  if (photos.length <= 1) {
+    return <ProductImage product={product} rounded={0} style={StyleSheet.absoluteFill} />;
+  }
+  const settle = (x: number) => {
+    if (!width) return;
+    const i = Math.max(0, Math.min(photos.length - 1, Math.round(x / width)));
+    if (i !== index) onIndex(i);
+  };
+  return (
+    <View style={StyleSheet.absoluteFill} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <ScrollView
+        ref={scroller}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => settle(e.nativeEvent.contentOffset.x)}
+        onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.x)}
+        style={StyleSheet.absoluteFill}
+      >
+        {photos.map((src, i) => (
+          <Pressable
+            key={`${i}-${typeof src === 'string' ? src : String(src)}`}
+            accessibilityLabel={`Photo ${i + 1} sur ${photos.length} : ${product.shortName}`}
+            // Sur ordinateur (pas de glissé au doigt), un clic passe à la photo suivante.
+            onPress={() => scroller.current?.scrollTo({ x: ((i + 1) % photos.length) * width, animated: true })}
+            style={{ width: width || '100%', height: '100%', backgroundColor: product.tint }}
+          >
+            <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} />
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
