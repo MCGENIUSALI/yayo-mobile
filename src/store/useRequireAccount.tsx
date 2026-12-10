@@ -5,10 +5,10 @@ import { View } from 'react-native';
 import { getProduct } from '@/domain/catalog';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
-import { useToast } from '@/ui/Feedback';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { useStore } from './AppStore';
+import { useGoogleSignIn } from './useGoogleSignIn';
 
 /**
  * Guest browsing (US-01, A9–A10). A visitor without an account browses freely;
@@ -39,7 +39,7 @@ const GateContext = createContext<Ask | null>(null);
 /** Hosts the A9 sheet for every screen. */
 export function AccountGateProvider({ children }: { children: ReactNode }) {
   const [asking, setAsking] = useState<Intent | null>(null);
-  const toast = useToast();
+  const google = useGoogleSignIn();
   const ask = useCallback<Ask>((intent) => {
     pending = intent;
     setAsking(intent);
@@ -69,7 +69,12 @@ export function AccountGateProvider({ children }: { children: ReactNode }) {
               label="Continuer avec Google"
               variant="outline"
               leadingIcon={Globe}
-              onPress={() => toast('La connexion Google arrive avec le serveur YA YO. Utilise ton numéro ou ton e-mail.')}
+              loading={google.busy}
+              onPress={() => {
+                // The pending action stays: it resumes once Google has signed the account in.
+                setAsking(null);
+                google.start();
+              }}
               fill
             />
             <Button label="Plus tard" variant="ghost" onPress={close} fill />

@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { authGate } from '@/domain/auth';
 import { effectiveMode } from '@/domain/state';
 import { AppStoreProvider, useStore } from '@/store/AppStore';
+import { useGoogleReturn } from '@/store/useGoogleSignIn';
 import { AccountGateProvider, clearPendingIntent, runIntent, takePendingIntent } from '@/store/useRequireAccount';
 import { color } from '@/theme/tokens';
 import { Splash } from '@/ui/Auth';
@@ -85,6 +86,7 @@ function RootStack() {
   const signedIn = gate === 'app';
   const browsing = gate === 'app' || gate === 'guest';
   useResumeAfterSignIn(gate, state.auth.signedOutReason);
+  useGoogleReturn();
   return (
     <Stack
       screenOptions={{

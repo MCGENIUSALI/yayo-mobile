@@ -65,3 +65,23 @@ Supabase génère le code (6 chiffres, 10 min), puis appelle la fonction `send-s
 5. **Authentication → Rate Limits** : « SMS sent per hour » (30 par défaut) à ajuster au lancement.
 
 Les erreurs d'Infobip sont dans les journaux de la fonction (numéro masqué) ; l'app affiche « Le SMS n'a pas pu partir… » et propose l'e-mail.
+
+## Connexion avec Google
+
+L'app appelle `signInWithOAuth({ provider: 'google' })` ; Supabase fait l'échange avec Google.
+Un compte Google dont l'e-mail existe déjà chez YA YO (connexion par e-mail) retrouve le même compte.
+
+1. **Google Cloud** (console.cloud.google.com) : *API et services › Écran de consentement OAuth* :
+   type Externe, nom « YA YO », e-mail d'assistance, domaine autorisé `supabase.co`,
+   champs `email`, `profile`, `openid`. Publier l'application (sinon seuls les testeurs ajoutés peuvent se connecter).
+2. *Identifiants › Créer des identifiants › ID client OAuth* : type **Application Web**.
+   - Origines JavaScript autorisées : `https://yayo-mobile.vercel.app`
+   - URI de redirection autorisés : `https://yllteyygjmetckkcxfxx.supabase.co/auth/v1/callback`
+3. **Supabase** › *Authentication › Sign In / Providers › Google* : activer, coller l'ID client et le code secret.
+4. **Supabase** › *Authentication › URL Configuration* :
+   - Site URL : `https://yayo-mobile.vercel.app`
+   - Redirect URLs : `https://yayo-mobile.vercel.app/**`, `yayo://**`, `exp://**` (Expo Go), `http://localhost:8081/**` (tests).
+
+Sur téléphone, Google s'ouvre dans une fenêtre du navigateur (expo-web-browser) qui revient sur `yayo://`
+(ou `exp://…` dans Expo Go). Sur le web, la page part chez Google puis revient sur la page d'origine ;
+les jetons du retour sont lus au lancement (`useGoogleReturn`). Un nouveau compte passe par A7, nom prérempli.
