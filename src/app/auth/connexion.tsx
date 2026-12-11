@@ -8,6 +8,7 @@ import { useStore } from '@/store/AppStore';
 import { isServerMode } from '@/lib/supabase';
 import { demoOtpCode } from '@/store/otpProvider';
 import { sendCode } from '@/store/serverAuth';
+import { useGoogleSignIn } from '@/store/useGoogleSignIn';
 import { color, space } from '@/theme/tokens';
 import { Logo, OrDivider } from '@/ui/Auth';
 import { Button } from '@/ui/Button';
@@ -27,6 +28,7 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [touched, setTouched] = useState(false);
   const [sending, setSending] = useState(false);
+  const google = useGoogleSignIn();
 
   const value = kind === 'phone' ? phone : email;
   const error = kind === 'phone' ? phoneError(phone) : emailError(email);
@@ -171,7 +173,8 @@ export default function SignIn() {
           label="Continuer avec Google"
           variant="outline"
           leadingIcon={Globe}
-          onPress={() => toast('La connexion Google arrive avec le serveur YA YO. Utilise ton numéro ou ton e-mail.')}
+          loading={google.busy}
+          onPress={google.start}
           fill
         />
 
