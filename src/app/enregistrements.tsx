@@ -52,6 +52,7 @@ export default function SavedPosts() {
       <TopAppBar title="Enregistrés" />
       <Content gap={space.lg}>
         <Segmented
+          fit
           value={tab}
           onChange={(t) => {
             setTab(t);

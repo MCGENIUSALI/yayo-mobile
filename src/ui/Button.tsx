@@ -98,7 +98,8 @@ export function Button({
       ) : (
         <View style={styles.row}>
           {Leading ? <Leading size={s.icon} color={p.fg} strokeWidth={2} /> : null}
-          <Text variant={s.text} color={p.fg} numberOfLines={1}>
+          {/* A long label shrinks a little, then ends with « … », instead of spilling out of the button. */}
+          <Text variant={s.text} color={p.fg} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.label}>
             {label}
           </Text>
           {Trailing ? <Trailing size={s.icon} color={p.fg} strokeWidth={2} /> : null}
@@ -111,5 +112,6 @@ export function Button({
 const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center' },
   fill: { alignSelf: 'stretch' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, maxWidth: '100%', minWidth: 0 },
+  label: { flexShrink: 1, minWidth: 0 },
 });

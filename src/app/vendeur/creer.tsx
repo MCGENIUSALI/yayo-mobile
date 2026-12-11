@@ -94,6 +94,7 @@ export default function CreateShop() {
           placeholder="Ex. JBL Store Kin"
           autoCapitalize="words"
           error={touched && name.trim().length < 2 ? 'Indique le nom de ta boutique.' : undefined}
+          liveError={name.trim().length < 2 ? 'Indique le nom de ta boutique.' : undefined}
         />
         <View style={{ gap: space.xs }}>
           <SelectField label="Catégorie principale" value={category} placeholder="Choisis une catégorie" options={SHOP_CATEGORIES} onChange={setCategory} />
@@ -110,6 +111,7 @@ export default function CreateShop() {
             onChangeText={setAddress}
             placeholder="Avenue, numéro, quartier"
             error={touched && address.trim().length < 5 ? 'Indique l’adresse où le livreur récupère les colis.' : undefined}
+            liveError={address.trim().length < 5 ? 'Indique l’adresse où le livreur récupère les colis.' : undefined}
           />
           <View style={styles.hint}>
             <Navigation size={14} color={color.icon.secondary} strokeWidth={2} />

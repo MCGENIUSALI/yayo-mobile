@@ -34,7 +34,7 @@ export default function BecomeCourier() {
   const error = profileError(profile);
   const communes = useCommunes();
   const plateError = touched && isMotorised(transport) && error?.includes('plaque') ? error : undefined;
-  const phoneError = touched && error && /numéro|M-Pesa/.test(error) ? error : undefined;
+  const phoneError = (touched || phone.replace(/\D/g, '').length >= 9) && error && /numéro|M-Pesa/.test(error) ? error : undefined;
 
   const submit = () => {
     setTouched(true);

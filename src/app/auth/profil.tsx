@@ -107,6 +107,7 @@ export default function CreateProfile() {
           textContentType="name"
           autoCapitalize="words"
           error={touched && name.trim().length < 2 ? 'Indique ton nom complet.' : undefined}
+          liveError={name.trim().length < 2 ? 'Indique ton nom complet.' : undefined}
         />
         <SelectField
           label="Ville"

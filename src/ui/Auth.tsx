@@ -163,7 +163,7 @@ export function SelectField({
         <ChevronDown size={20} color={color.icon.secondary} strokeWidth={2} />
       </PressableScale>
       <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
-        <ScrollView style={{ maxHeight: 420 }} accessibilityRole="radiogroup">
+        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 420 }} accessibilityRole="radiogroup">
           {options.map((o) => (
             <PressableScale
               key={o}

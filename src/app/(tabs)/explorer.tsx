@@ -452,7 +452,7 @@ function Results({
   const summary = query ? `${n} résultat${n > 1 ? 's' : ''} à Kinshasa` : `${n} article${n > 1 ? 's' : ''}`;
 
   return (
-    <ScrollView contentContainerStyle={styles.results} showsVerticalScrollIndicator={false} keyboardDismissMode="on-drag">
+    <ScrollView contentContainerStyle={styles.results} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       {head}
       <View style={styles.inner}>
         {matchingShops.length && !loading ? (

@@ -45,7 +45,8 @@ export function TrendPill({ value, suffix, tone }: { value: string; suffix?: str
   return (
     <View style={[styles.trend, { backgroundColor: t.bg }]}>
       {t.Icon ? <t.Icon size={14} color={t.fg} strokeWidth={2} /> : null}
-      <Text variant="labelS" color={t.fg} numberOfLines={1} style={{ flexShrink: 1 }}>
+      {/* Narrow tiles: the comparison goes on two lines instead of being cut (« +826 % vs … »). */}
+      <Text variant="labelS" color={t.fg} numberOfLines={2} style={{ flexShrink: 1 }}>
         {value}
         {suffix ? ` ${suffix}` : ''}
       </Text>

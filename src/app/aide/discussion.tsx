@@ -56,6 +56,7 @@ export default function SupportChat() {
         </View>
       </View>
       <FlatList
+        keyboardShouldPersistTaps="handled"
         ref={list}
         data={thread}
         keyExtractor={(m) => m.id}
@@ -153,7 +154,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     justifyContent: 'center',
   },
-  input: { color: color.text.primary, paddingVertical: space.sm },
+  input: { color: color.text.primary, paddingVertical: space.sm, minHeight: HIT - 2, textAlignVertical: 'center' },
   send: { width: HIT, height: HIT, borderRadius: radius.full, backgroundColor: color.bg.accent, alignItems: 'center', justifyContent: 'center' },
   sendOff: { backgroundColor: color.bg.surfaceSunken },
 });
