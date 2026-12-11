@@ -51,6 +51,7 @@ Deno.serve(async (req) => {
       row = again.data;
     } else row = ins.data;
   }
+  if (row.status === 'accepted') return json({ ok: true, depositId: row.deposit_id, status: await recheck(db, row) });
   if (row.status !== 'initiating') return json({ ok: true, depositId: row.deposit_id, status: row.status });
 
   let res: Response;
@@ -122,6 +123,7 @@ async function premium(db: ReturnType<typeof admin>, userId: string, paymentId: 
       row = again.data;
     } else row = ins.data;
   }
+  if (row.status === 'accepted') return json({ ok: true, depositId: row.deposit_id, status: await recheck(db, row) });
   if (row.status !== 'initiating') return json({ ok: true, depositId: row.deposit_id, status: row.status });
 
   let res: Response;
@@ -152,4 +154,19 @@ async function premium(db: ReturnType<typeof admin>, userId: string, paymentId: 
     return json({ ok: false, code, message: REJECTED_MESSAGE(code) }, 200);
   }
   return json({ ok: false, code: 'PROVIDER_ERROR', message: 'Le paiement n’a pas pu être lancé. Réessaie dans un instant.' }, 502);
+}
+
+/**
+ * Demande déjà acceptée : l'app la relit pendant l'attente (C4). Si le rappel de pawaPay
+ * n'est pas arrivé, le statut est lu chez pawaPay et appliqué, comme le ferait le rappel.
+ */
+async function recheck(db: ReturnType<typeof admin>, row: Parameters<typeof settle>[1]): Promise<string> {
+  try {
+    const d = await fetchDeposit(row.deposit_id);
+    if (!d) return 'accepted';
+    const s = await settle(db, row, d);
+    return s === 'waiting' ? 'accepted' : s;
+  } catch {
+    return 'accepted';
+  }
 }

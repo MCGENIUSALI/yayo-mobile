@@ -43,7 +43,12 @@ export default function PaymentValidation() {
   useEffect(() => {
     if (!serverMode || !pending || !ckId) return;
     const t = setInterval(() => void server.reloadOrders(ckId), 3000);
-    return () => clearInterval(t);
+    // Toutes les 9 s, le serveur relit aussi le statut chez pawaPay (au cas où le rappel tarde).
+    const v = setInterval(() => void requestDeposit(ckId).then(() => server.reloadOrders(ckId)), 9000);
+    return () => {
+      clearInterval(t);
+      clearInterval(v);
+    };
   }, [serverMode, pending, ckId, server]);
   const { label: remaining } = useCountdown(ck?.status === 'pending' ? ck.expiresAt : undefined);
   const settled = useRef(false);
