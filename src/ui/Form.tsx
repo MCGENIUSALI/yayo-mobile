@@ -229,9 +229,9 @@ function Dot({ active }: { active: boolean }) {
   return <Animated.View style={[styles.dot, style]} />;
 }
 
-export function PageIndicator({ count, index }: { count: number; index: number }) {
+export function PageIndicator({ count, index, label = 'Étape' }: { count: number; index: number; label?: string }) {
   return (
-    <View style={styles.dots} accessibilityLabel={`Étape ${index + 1} sur ${count}`}>
+    <View style={styles.dots} accessibilityLabel={`${label} ${index + 1} sur ${count}`}>
       {Array.from({ length: count }, (_, i) => (
         <Dot key={i} active={i === index} />
       ))}

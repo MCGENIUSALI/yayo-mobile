@@ -20,7 +20,7 @@ export default function CreateProfile() {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const signup = state.auth.signup;
-  const [name, setName] = useState('');
+  const [name, setName] = useState(signup?.name ?? '');
   const [city, setCity] = useState('Kinshasa');
   const communes = useCommunes();
   const [commune, setCommune] = useState<string | undefined>(undefined);

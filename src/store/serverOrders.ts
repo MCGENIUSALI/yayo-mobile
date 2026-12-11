@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addressError, toAddress, type AddressBook, type AddressInput } from '@/domain/account';
 import { normalizePhone } from '@/domain/auth';
-import type { CartLine, Checkout, Order, PaymentMethod } from '@/domain/types';
+import type { CartLine, Checkout, DomainEvent, Order, PaymentMethod } from '@/domain/types';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -232,6 +232,15 @@ export interface OrderRow {
   released_at: string | null;
   disputed_at: string | null;
   cancelled_at: string | null;
+  /** Mission du livreur (L4 à L9) ; absentes si la colonne n'est pas lue. */
+  courier_id?: string | null;
+  mission_number?: string | null;
+  distance_km?: number | string | null;
+  proposed_at?: string | null;
+  declined_by?: string[] | null;
+  incident_reason?: string | null;
+  incident_photo_path?: string | null;
+  incident_at?: string | null;
   order_lines: { product_id: string | null; name: string; color: string; qty: number; unit_price: number }[];
 }
 
@@ -251,7 +260,45 @@ export interface CheckoutRow {
 
 const opt = <T>(v: T | null): T | undefined => (v === null ? undefined : v);
 
-export function toOrder(r: OrderRow, codes: { receipt?: string; pickup?: string } = {}): Order {
+/** Carte du livreur (order_courier_cards) : prénom + initiale, véhicule, note ; jamais son téléphone. */
+export interface CourierCardRow {
+  order_id: string;
+  name: string;
+  vehicle: string;
+  rating: number | string | null;
+}
+
+export interface OrderExtras {
+  receipt?: string;
+  pickup?: string;
+  /** Carte du livreur assigné, quand la base l'a donnée. */
+  courier?: CourierCardRow;
+  /** Compte connecté : ses missions de livreur ont une carte même sans order_courier_cards. */
+  me?: string;
+  /** Adresse de collecte de la boutique (missions du livreur). */
+  pickupAddress?: string;
+}
+
+const initialsOf = (name: string) =>
+  name
+    .replace(/\./g, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+
+function courierOf(r: OrderRow, x: OrderExtras): Order['courier'] {
+  if (!r.courier_id) return undefined;
+  if (x.courier) {
+    const rating = Number(x.courier.rating ?? 0);
+    return { id: r.courier_id, name: x.courier.name, initials: initialsOf(x.courier.name) || 'YY', vehicle: x.courier.vehicle, rating: rating > 0 ? rating : 0 };
+  }
+  // Sans la carte (base pas encore à jour), seul le livreur lui-même reconnaît ses missions.
+  return r.courier_id === x.me ? { id: r.courier_id, name: 'Livreur YA YO', initials: 'YY', vehicle: '', rating: 0 } : undefined;
+}
+
+export function toOrder(r: OrderRow, codes: OrderExtras = {}): Order {
   return {
     id: r.number,
     serverId: r.id,
@@ -276,6 +323,15 @@ export function toOrder(r: OrderRow, codes: { receipt?: string; pickup?: string 
     slotId: r.slot_id ?? 'asap',
     courierNote: opt(r.courier_note),
     cashCollected: opt(r.cash_collected),
+    courier: courierOf(r, codes),
+    mission: r.mission_number
+      ? { id: r.mission_number, distanceKm: Number(r.distance_km ?? 0), proposedAt: r.proposed_at ?? r.prepared_at ?? r.created_at, declinedBy: r.declined_by ?? [] }
+      : undefined,
+    incident:
+      r.incident_at && r.incident_reason
+        ? { reason: r.incident_reason as NonNullable<Order['incident']>['reason'], photo: r.incident_photo_path ?? '', at: r.incident_at }
+        : undefined,
+    pickupAddress: codes.pickupAddress,
     cancellation:
       r.cancelled_at && r.cancel_reason
         ? {
@@ -296,6 +352,7 @@ export function toOrder(r: OrderRow, codes: { receipt?: string; pickup?: string 
       releasedAt: opt(r.released_at),
       disputedAt: opt(r.disputed_at),
       cancelledAt: opt(r.cancelled_at),
+      failedAt: r.delivery === 'failed' ? opt(r.incident_at ?? null) : undefined,
     },
   };
 }
@@ -320,10 +377,47 @@ export function toCheckout(r: CheckoutRow, orderIds: string[]): Checkout {
 export interface ServerOrders {
   orders: Record<string, Order>;
   checkouts: Record<string, Checkout>;
+  /** Journal des commandes visibles (alertes D6), du plus ancien au plus récent ; absent s'il n'a pas pu être lu. */
+  events?: DomainEvent[];
+}
+
+export interface OrderEventRow {
+  id: number;
+  order_id: string | null;
+  checkout_id: string | null;
+  actor: string;
+  type: string;
+  detail: string | null;
+  at: string;
+}
+
+const ACTORS = new Set<DomainEvent['actor']>(['buyer', 'seller', 'courier', 'system', 'payment_provider']);
+
+/** order_events → journal de l'app : la commande est nommée par son numéro (« YY-… »), comme partout dans l'app. */
+export function toEvents(rows: OrderEventRow[], numberOf: (orderUuid: string) => string | undefined): DomainEvent[] {
+  return [...rows]
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id - b.id))
+    .map((r) => ({
+      id: `SE-${r.id}`,
+      at: r.at,
+      actor: ACTORS.has(r.actor as DomainEvent['actor']) ? (r.actor as DomainEvent['actor']) : 'system',
+      type: r.type,
+      orderId: r.order_id ? numberOf(r.order_id) : undefined,
+      checkoutId: r.checkout_id ?? undefined,
+      detail: r.detail ?? undefined,
+    }));
+}
+
+/** Les 150 derniers événements lisibles par le compte (la base filtre : ses commandes, ses paiements). */
+async function loadEvents(db: SupabaseClient, numberOf: (orderUuid: string) => string | undefined): Promise<DomainEvent[] | undefined> {
+  const { data, error } = await db.from('order_events').select('id, order_id, checkout_id, actor, type, detail, at').order('at', { ascending: false }).limit(150);
+  // Sans journal, les commandes restent à jour ; les alertes gardent la dernière copie.
+  if (error) return undefined;
+  return toEvents((data ?? []) as OrderEventRow[], numberOf);
 }
 
 const ORDER_COLUMNS =
-  'id, number, checkout_id, buyer_id, shop_id, items_total, delivery_fee, discount, total, method, payment, seller, delivery, address_id, dropoff, buyer_label, buyer_commune, slot_id, courier_note, cash_collected, cancel_reason, cancel_note, refund, created_at, paid_at, prepared_at, accepted_at, picked_up_at, arrived_at, delivered_at, released_at, disputed_at, cancelled_at, order_lines(product_id, name, color, qty, unit_price)';
+  'id, number, checkout_id, buyer_id, shop_id, items_total, delivery_fee, discount, total, method, payment, seller, delivery, address_id, dropoff, buyer_label, buyer_commune, slot_id, courier_note, cash_collected, cancel_reason, cancel_note, refund, created_at, paid_at, prepared_at, accepted_at, picked_up_at, arrived_at, delivered_at, released_at, disputed_at, cancelled_at, courier_id, mission_number, distance_km, proposed_at, declined_by, incident_reason, incident_photo_path, incident_at, order_lines(product_id, name, color, qty, unit_price)';
 
 /** Every order the account may see (as buyer and as seller), with the codes it is allowed to read. */
 export async function loadOrders(userId: string, shopId: string | undefined, c?: SupabaseClient | null): Promise<ServerOrders> {
@@ -352,9 +446,27 @@ export async function loadOrders(userId: string, shopId: string | undefined, c?:
     }),
   );
 
+  // Livreur assigné : sa carte (acheteur D2, vendeur V6/V7) ; ses missions : l'adresse de collecte.
+  const withCourier = rows.filter((r) => r.courier_id);
+  const cards = new Map<string, CourierCardRow>();
+  if (withCourier.length) {
+    const { data: cardData } = await db.rpc('order_courier_cards', { p_orders: withCourier.map((r) => r.id) });
+    for (const c of (cardData ?? []) as CourierCardRow[]) cards.set(c.order_id, c);
+  }
+  const pickups = new Map<string, string>();
+  const missionShops = [...new Set(rows.filter((r) => r.courier_id === userId).map((r) => r.shop_id))];
+  if (missionShops.length) {
+    const { data: shopData } = await db.from('shops').select('id, pickup_address, commune').in('id', missionShops);
+    for (const sh of (shopData ?? []) as { id: string; pickup_address: string | null; commune: string | null }[]) {
+      const line = [sh.pickup_address, sh.commune].filter(Boolean).join(', ');
+      if (line) pickups.set(sh.id, line);
+    }
+  }
+
   const orders: Record<string, Order> = {};
   rows.forEach((r, i) => {
-    orders[r.number] = toOrder(r, codes[i]);
+    const mine = r.courier_id === userId;
+    orders[r.number] = toOrder(r, { ...codes[i], courier: cards.get(r.id), me: userId, pickupAddress: mine ? pickups.get(r.shop_id) : undefined });
   });
   const checkouts: Record<string, Checkout> = {};
   for (const ck of (ckData ?? []) as CheckoutRow[]) {
@@ -375,7 +487,9 @@ export async function loadOrders(userId: string, shopId: string | undefined, c?:
         attempt: 1,
       };
   }
-  return { orders, checkouts };
+  const numbers = new Map(rows.map((r) => [r.id, r.number]));
+  const events = await loadEvents(db, (uuid) => numbers.get(uuid));
+  return { orders, checkouts, events };
 }
 
 /* ---------- Vendeur (V5 à V7) et annulation (D18) ---------- */
@@ -393,5 +507,26 @@ async function call(fn: string, args: Record<string, unknown>, c?: SupabaseClien
 
 export const sellerStartPreparing = (orderUuid: string, c?: SupabaseClient | null) => call('seller_start_preparing', { p_order: orderUuid }, c);
 export const sellerMarkReady = (orderUuid: string, c?: SupabaseClient | null) => call('seller_mark_ready', { p_order: orderUuid }, c);
+/* ---------- Livreur (L4 à L9) ---------- */
+
+export const courierAccept = (orderUuid: string, c?: SupabaseClient | null) => call('courier_accept', { p_order: orderUuid }, c);
+export const courierDecline = (orderUuid: string, c?: SupabaseClient | null) => call('courier_decline', { p_order: orderUuid }, c);
+export const courierCollect = (orderUuid: string, code: string, c?: SupabaseClient | null) =>
+  call('courier_collect', { p_order: orderUuid, p_code: code.trim().toUpperCase() }, c);
+export const courierArrive = (orderUuid: string, c?: SupabaseClient | null) => call('courier_arrive', { p_order: orderUuid }, c);
+export const courierReportIncident = (orderUuid: string, reason: string, photoPath: string, c?: SupabaseClient | null) =>
+  call('courier_report_incident', { p_order: orderUuid, p_reason: reason, p_photo_path: photoPath }, c);
+
+/** L7 · Code de réception : la base garde les essais ratés et rend false au lieu d'échouer. */
+export async function courierConfirmDelivery(orderUuid: string, code: string, c?: SupabaseClient | null): Promise<OrderWrite> {
+  try {
+    const { data, error } = await client(c).rpc('courier_confirm_delivery', { p_order: orderUuid, p_code: code.trim(), p_cash_collected: false });
+    if (error) return rpcFailure(error);
+    return data === false ? fail('WRONG_RECEIPT_CODE', 'Code incorrect. Vérifie avec le client le code affiché dans son app.') : { ok: true };
+  } catch {
+    return NETWORK;
+  }
+}
+
 export const buyerCancel = (orderUuid: string, reason: string, note: string | undefined, c?: SupabaseClient | null) =>
   call('buyer_cancel', { p_order: orderUuid, p_reason: reason, p_note: note ?? null }, c);

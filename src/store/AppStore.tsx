@@ -2,14 +2,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { AppState as RNAppState } from 'react-native';
 import { decidePayment } from '@/domain/paymentProvider';
-import { supabase } from '@/lib/supabase';
+import { isServerMode, supabase } from '@/lib/supabase';
 import { replaceCatalog } from '@/domain/catalog';
 import { fetchCatalog } from './serverCatalog';
 import { loadSellerSpace } from './serverSeller';
+import { loadCourierSpace, saveCourierProfile, setCourierOnline, submitCourierDocs } from './serverCourier';
 import { loadAddresses, loadOrders } from './serverOrders';
 import { loadAccount, signOutServer } from './serverAuth';
 import { loadContent } from './serverContent';
 import { isContentAction, planContentSync } from './contentSync';
+import { useRealtime } from './realtime';
+import { buyerNotices } from '@/domain/notices';
+import { sellerNotices } from '@/domain/seller';
+import { activeSellerSpace, shopOrders } from '@/domain/state';
 import { useToast } from '@/ui/Feedback';
 import { createInitialState, reducer, restoreState, type Action, type AppState } from '@/domain/state';
 
@@ -63,11 +68,12 @@ function StoreRuntime({ initial, children }: { initial: AppState; children: Reac
   const accountId = state.auth.session?.accountId;
   const catalog = useServerCatalog(rawDispatch);
   const reloadContent = useServerContent(accountId, catalog.version, rawDispatch);
-  const sync = useRef({ toast, reloadContent });
+  const reloadCourier = useServerCourierSpace(accountId, rawDispatch);
+  const sync = useRef({ toast, reloadContent, reloadCourier });
   // Actions come from taps, after the commit: they always see the state on screen.
   useLayoutEffect(() => {
     stateRef.current = state;
-    sync.current = { toast, reloadContent };
+    sync.current = { toast, reloadContent, reloadCourier };
   });
 
   const dispatch = useCallback((action: StoreAction) => {
@@ -95,6 +101,30 @@ function StoreRuntime({ initial, children }: { initial: AppState; children: Reac
         return;
       }
     }
+    if (supabase && isCourierSpaceAction(timed)) {
+      const before = stateRef.current;
+      const me = before.auth.session?.accountId;
+      const later = (message: string) => setTimeout(() => sync.current.toast(message, 'danger'), 60);
+      // YA YO valide les dossiers depuis sa console : l'app ne valide rien.
+      if (timed.type === 'courier/demoApprove') return void later('YA YO étudie ton dossier : tu seras prévenu dès qu’il est validé.');
+      // The app's rules answer first (same messages as the demo); only an accepted action is written.
+      const next = reducer(before, timed);
+      rawDispatch(timed);
+      if (!me || (next.lastError && next.lastError.at === timed.at && next.lastError !== before.lastError)) return;
+      const space = before.courier[me];
+      const after = next.courier[me];
+      let write: Promise<{ ok: boolean; message?: string }> | null = null;
+      // L1 alone stays a draft on the phone; the file is created with the documents (L2).
+      if (timed.type === 'courier/saveProfile' && space && space.status !== 'draft' && after) write = saveCourierProfile(me, after.profile);
+      if (timed.type === 'courier/submitDocs' && space) write = submitCourierDocs(me, space.profile, timed.docs, space.docs, space.status !== 'draft');
+      if (timed.type === 'courier/setAvailable') write = setCourierOnline(me, timed.available);
+      if (write)
+        void write.then((r) => {
+          if (!r.ok && r.message) later(r.message);
+          void sync.current.reloadCourier();
+        });
+      return;
+    }
     rawDispatch(timed);
   }, []);
 
@@ -107,6 +137,12 @@ function StoreRuntime({ initial, children }: { initial: AppState; children: Reac
 
   useServerSellerSpace(accountId, rawDispatch);
   const server = useServerOrders(accountId, accountId ? state.seller[accountId]?.shopId : undefined, rawDispatch);
+  useRealtime(accountId, {
+    orders: () => void server.reloadOrders(),
+    content: () => void reloadContent(),
+    catalog: catalog.reload,
+  });
+  useLiveToasts(state, accountId, toast);
   const value = useMemo(() => ({ state, dispatch, catalog, server }), [state, dispatch, catalog, server]);
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -128,7 +164,8 @@ function usePersistence(state: AppState) {
  * On restore, an overdue result is applied immediately.
  */
 function usePaymentProvider(state: AppState, dispatch: (a: Action) => void) {
-  const ck = state.activeCheckoutId ? state.checkouts[state.activeCheckoutId] : undefined;
+  // Serveur : seul pawaPay (rappel ou relecture) décide. Le simulateur ne doit jamais conclure un vrai paiement.
+  const ck = !isServerMode() && state.activeCheckoutId ? state.checkouts[state.activeCheckoutId] : undefined;
   const pendingKey = ck?.status === 'pending' ? `${ck.id}#${ck.attempt}` : null;
   const [foregroundTick, setForegroundTick] = useState(0);
 
@@ -301,6 +338,35 @@ function useServerSellerSpace(accountId: string | undefined, dispatch: (a: Actio
   }, [accountId, dispatch]);
 }
 
+const COURIER_SPACE_ACTIONS = new Set(['courier/saveProfile', 'courier/submitDocs', 'courier/demoApprove', 'courier/setAvailable']);
+type CourierSpaceAction = Extract<Action, { type: 'courier/saveProfile' | 'courier/submitDocs' | 'courier/demoApprove' | 'courier/setAvailable' }>;
+const isCourierSpaceAction = (a: Action): a is CourierSpaceAction => COURIER_SPACE_ACTIONS.has(a.type);
+
+/**
+ * Server mode: the courier file of the account (L1 à L3), read at sign-in, on each
+ * return to the foreground and after each write. The courier role follows its review.
+ */
+function useServerCourierSpace(accountId: string | undefined, dispatch: (a: Action) => void) {
+  const reload = useCallback(async () => {
+    if (!supabase || !accountId) return;
+    const space = await loadCourierSpace(accountId).catch(() => undefined);
+    // Offline: the space stays as last loaded.
+    if (space === undefined) return;
+    dispatch({ type: 'courierServer/loaded', accountId, space, at: new Date().toISOString() });
+    const fresh = await loadAccount(accountId).catch(() => null);
+    if (fresh) dispatch({ type: 'auth/serverRestored', account: fresh, at: new Date().toISOString() });
+  }, [accountId, dispatch]);
+  useEffect(() => {
+    if (!supabase || !accountId) return;
+    void reload();
+    const sub = RNAppState.addEventListener('change', (st) => {
+      if (st === 'active') void reload();
+    });
+    return () => sub.remove();
+  }, [accountId, reload]);
+  return reload;
+}
+
 /**
  * Server mode: the account's addresses and orders (as buyer and as seller) are
  * read from Supabase once signed in, on each return to the foreground and after
@@ -356,6 +422,40 @@ function useServerContent(accountId: string | undefined, catalogVersion: number,
     if (supabase && catalogVersion > 0) void reload();
   }, [reload, catalogVersion]);
   return reload;
+}
+
+/**
+ * Server mode: an alert that arrives while the app is open (order paid, ready,
+ * on its way, delivered; new order for the seller) is announced by a toast.
+ * What was already there at sign-in or at launch is not announced again.
+ */
+function useLiveToasts(state: AppState, accountId: string | undefined, toast: (message: string) => void) {
+  const known = useRef<{ account?: string; ids?: Set<string> }>({});
+  const space = activeSellerSpace(state);
+  const titles = useMemo(() => {
+    if (!supabase || !accountId) return [];
+    const now = new Date().toISOString();
+    const seller = space?.status === 'verified' ? sellerNotices(shopOrders(state, space.shopId), space.products, now).filter((n) => n.kind !== 'stock') : [];
+    return [...buyerNotices(state, accountId), ...seller];
+    // Only orders, checkouts and the journal move alerts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.orders, state.checkouts, state.events, accountId, space]);
+
+  useEffect(() => {
+    if (!supabase || !accountId) {
+      known.current = {};
+      return;
+    }
+    const ids = new Set(titles.map((n) => n.id));
+    const prev = known.current;
+    known.current = { account: accountId, ids };
+    // First list for this account: the baseline, nothing is announced.
+    if (prev.account !== accountId || !prev.ids) return;
+    const fresh = titles.filter((n) => !prev.ids!.has(n.id) && Date.now() - new Date(n.at).getTime() < 10 * 60_000);
+    if (fresh.length === 0) return;
+    const latest = fresh.reduce((a, b) => (a.at >= b.at ? a : b));
+    toast(fresh.length > 1 ? `${latest.title} · +${fresh.length - 1}` : latest.title);
+  }, [titles, accountId, toast]);
 }
 
 /** Re-checks the session (idle/absolute expiry, suspension) at launch and on each return to the foreground. */

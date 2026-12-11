@@ -111,6 +111,8 @@ export interface AppState {
   support: Record<string, SupportMessage[]>;
   /** US-24 à US-32 (sellers' contents) and SC4 (comments). */
   content: ContentState;
+  /** D6 : dernière ouverture de l'onglet Alertes, par compte (pastille des alertes non lues). */
+  alertsSeen?: Record<string, string>;
   /** Last rejected action, for UI feedback. Never persisted as business state. */
   lastError?: { code: string; message: string; at: string };
 }
@@ -123,10 +125,14 @@ export type Action =
   | { type: 'catalog/loaded'; at: string }
   /** Server mode: the seller space as stored by Supabase (null: no shop yet). Read notifications stay on the device. */
   | { type: 'sellerServer/loaded'; accountId: string; space: SellerSpace | null; at: string }
+  /** Server mode: the courier file of the account (null: never sent, a local L1 draft is kept). */
+  | { type: 'courierServer/loaded'; accountId: string; space: CourierSpace | null; at: string }
   /** Server mode: the account's delivery addresses as stored by Supabase. */
   | { type: 'addressServer/loaded'; accountId: string; book: AddressBook; selectId?: string; at: string }
   /** Server mode: every order the account may see (buyer and seller) replaces the local ones. */
-  | { type: 'ordersServer/loaded'; orders: Record<string, Order>; checkouts: Record<string, Checkout>; activeCheckoutId?: string; at: string }
+  | { type: 'ordersServer/loaded'; orders: Record<string, Order>; checkouts: Record<string, Checkout>; events?: DomainEvent[]; activeCheckoutId?: string; at: string }
+  /** D6: the Alertes tab was opened (or is on screen while new alerts arrive). */
+  | { type: 'alerts/seen'; accountId: string; at: string }
   /** Server mode: the posts, comments and the account's follows, likes and saves replace the local ones. */
   | { type: 'contentServer/loaded'; content: Omit<ContentState, 'seq'>; social?: Pick<SocialState, 'following' | 'liked' | 'saved' | 'folders'>; at: string }
   | { type: 'draft/update'; patch: Partial<CheckoutDraft> }
@@ -385,6 +391,13 @@ export function reducer(state: AppState, action: Action): AppState {
       else delete seller[action.accountId];
       return { ...state, seller, lastError: undefined };
     }
+    case 'courierServer/loaded': {
+      const courier = { ...state.courier };
+      const local = state.courier[action.accountId];
+      if (action.space) courier[action.accountId] = { ...action.space, remittances: local?.remittances ?? [] };
+      else if (local && local.status !== 'draft') delete courier[action.accountId];
+      return { ...state, courier, lastError: undefined };
+    }
     case 'contentServer/loaded': {
       // A guest has no follows, likes or saves on the server.
       const mine = action.social ?? { following: [], liked: [], saved: [], folders: {} };
@@ -411,11 +424,18 @@ export function reducer(state: AppState, action: Action): AppState {
         ...state,
         orders: action.orders,
         checkouts: action.checkouts,
+        // Server mode: the order journal of the base replaces the local one (alerts D6).
+        events: action.events ?? state.events,
         cart,
         promoCode,
         activeCheckoutId: action.activeCheckoutId ?? state.activeCheckoutId,
         lastError: undefined,
       };
+    }
+    case 'alerts/seen': {
+      const prev = state.alertsSeen?.[action.accountId];
+      if (prev && prev >= action.at) return state;
+      return { ...state, alertsSeen: { ...state.alertsSeen, [action.accountId]: action.at } };
     }
     case 'catalog/loaded': {
       const known = (id: string) => !!catalogProducts[id];

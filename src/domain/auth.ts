@@ -69,7 +69,7 @@ export interface AuthState {
   accounts: Record<string, Account>;
   challenge?: OtpChallenge;
   /** Identity proven by OTP but no account yet (A7). */
-  signup?: { kind: IdentifierKind; target: string; verifiedAt: string; userId?: string };
+  signup?: { kind: IdentifierKind; target: string; verifiedAt: string; userId?: string; name?: string };
   session?: Session;
   /** A8 still to answer after creating the account. */
   needsRoleChoice: boolean;
@@ -282,7 +282,8 @@ export type AuthAction =
   /** The server refused the code: the screen counts the attempt like in the demo (E8). */
   | { type: 'auth/serverWrongCode'; at: string }
   /** Code accepted. `account` is null for a new account (A7 follows). */
-  | { type: 'auth/serverVerified'; userId: string; account: Account | null; at: string }
+  /** `via`: identity proven without a code (Google), with the name Google gave to prefill A7. */
+  | { type: 'auth/serverVerified'; userId: string; account: Account | null; at: string; via?: { kind: IdentifierKind; target: string; name?: string } }
   /** A7 saved on the server. */
   | { type: 'auth/serverProfileSaved'; account: Account; at: string }
   /** A session kept by the server (app reopened): the account is loaded again. */
@@ -388,8 +389,10 @@ export function authReduce(auth: AuthState, a: AuthAction): AuthResult {
       const c = auth.challenge;
       const base: AuthState = { ...auth, challenge: undefined };
       if (!a.account) {
-        if (!c) return fail('NO_CHALLENGE', 'Demande d’abord un code.');
-        return ok({ ...base, signup: { kind: c.kind, target: c.target, verifiedAt: a.at, userId: a.userId } }, 'auth.otp.verified.new');
+        const id = a.via ?? c;
+        if (!id) return fail('NO_CHALLENGE', 'Demande d’abord un code.');
+        const name = a.via?.name?.trim() || undefined;
+        return ok({ ...base, signup: { kind: id.kind, target: id.target, verifiedAt: a.at, userId: a.userId, name } }, 'auth.otp.verified.new');
       }
       const accounts = { ...auth.accounts, [a.account.id]: a.account };
       if (a.account.status === 'suspended') return ok({ ...base, accounts, blocked: { accountId: a.account.id, at: a.at } }, 'auth.login.suspended');

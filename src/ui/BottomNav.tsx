@@ -10,7 +10,7 @@ import { Text } from './Text';
 
 export type TabSpec = Record<string, { label: string; icon: LucideIcon }>;
 
-function TabItem({ focused, label, Icon, onPress }: { focused: boolean; label: string; Icon: LucideIcon; onPress: () => void }) {
+function TabItem({ focused, label, Icon, badge, onPress }: { focused: boolean; label: string; Icon: LucideIcon; badge?: number; onPress: () => void }) {
   const reduced = useReducedMotion();
   const pill = useAnimatedStyle(() => ({
     backgroundColor: color.bg.accentSubtle,
@@ -21,7 +21,7 @@ function TabItem({ focused, label, Icon, onPress }: { focused: boolean; label: s
     <PressableScale
       accessibilityRole="tab"
       accessibilityState={{ selected: focused }}
-      accessibilityLabel={label}
+      accessibilityLabel={badge ? `${label}, ${badge} non lue${badge > 1 ? 's' : ''}` : label}
       onPress={onPress}
       haptic="selection"
       scaleTo={0.94}
@@ -33,6 +33,14 @@ function TabItem({ focused, label, Icon, onPress }: { focused: boolean; label: s
         <View style={styles.icon}>
           <Icon size={22} strokeWidth={2} color={focused ? color.icon.accent : color.icon.secondary} />
         </View>
+        {/* Same counter as the seller's bell (V1). */}
+        {badge ? (
+          <View style={styles.badge}>
+            <Text variant="caption" color={color.text.inverse}>
+              {badge > 9 ? '9+' : badge}
+            </Text>
+          </View>
+        ) : null}
       </View>
       <Text variant={focused ? 'labelS' : 'caption'} color={focused ? color.text.primary : color.text.tertiary} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
         {label}
@@ -42,7 +50,7 @@ function TabItem({ focused, label, Icon, onPress }: { focused: boolean; label: s
 }
 
 /** Bottom Navigation (Figma 998:437), shared by the buyer and seller apps. */
-export function BottomNavigation({ state, navigateToTab, tabs }: BottomTabBarProps & { tabs: TabSpec }) {
+export function BottomNavigation({ state, navigateToTab, tabs, badges }: BottomTabBarProps & { tabs: TabSpec; badges?: Record<string, number> }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bar, { paddingBottom: insets.bottom }]}>
@@ -56,6 +64,7 @@ export function BottomNavigation({ state, navigateToTab, tabs }: BottomTabBarPro
             focused={focused}
             label={tab.label}
             Icon={tab.icon}
+            badge={badges?.[route.name]}
             onPress={() => {
               if (!focused) navigateToTab(route.key);
             }}
@@ -80,4 +89,19 @@ const styles = StyleSheet.create({
   indicator: { width: 52, height: 30, alignItems: 'center', justifyContent: 'center' },
   icon: { zIndex: 1 },
   pill: { borderRadius: radius.full },
+  badge: {
+    position: 'absolute',
+    zIndex: 2,
+    top: -4,
+    left: 28,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: color.bg.accent,
+    borderWidth: 1.5,
+    borderColor: color.bg.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

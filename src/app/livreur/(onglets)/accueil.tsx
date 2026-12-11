@@ -3,14 +3,14 @@ import { Bike, ChevronRight, Clock, PackageCheck, Power, Wallet } from 'lucide-r
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { earnings, missionStage, missionTab } from '@/domain/courier';
 import { formatFC } from '@/domain/money';
-import { useCourier, openMission } from '@/store/useCourier';
+import { useCourier, openMission, useProposalActions } from '@/store/useCourier';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ActiveMissionCard, AvailabilityCard, ProposalCard, SectionHead } from '@/ui/Courier';
 import { Alert, useToast } from '@/ui/Feedback';
 import { BottomBar } from '@/ui/Layout';
-import { haptic, PressableScale } from '@/ui/Pressable';
+import { PressableScale } from '@/ui/Pressable';
 import { EmptyState, StatTile } from '@/ui/Seller';
 import { Text } from '@/ui/Text';
 import { LargeTitleBar } from '@/ui/TopAppBar';
@@ -19,6 +19,7 @@ import { LargeTitleBar } from '@/ui/TopAppBar';
 export default function CourierHome() {
   const { account, space, missions, pickup, dispatch } = useCourier();
   const toast = useToast();
+  const { accept, decline } = useProposalActions();
   const now = new Date().toISOString();
   const firstName = account?.name.split(' ')[0] ?? '';
   const verified = space?.status === 'verified';
@@ -141,15 +142,8 @@ export default function CourierHome() {
             order={offer}
             pickup={pickup(offer)}
             onOpen={() => openMission(offer)}
-            onDecline={() => {
-              dispatch({ type: 'courier/decline', orderId: offer.id });
-              toast('Mission refusée : elle est proposée à un autre livreur.');
-            }}
-            onAccept={() => {
-              dispatch({ type: 'courier/orderEvent', orderId: offer.id, event: { type: 'courier.accept' } });
-              haptic('success');
-              router.push({ pathname: '/livreur/mission/[id]', params: { id: offer.id } });
-            }}
+            onDecline={() => decline(offer)}
+            onAccept={() => accept(offer)}
           />
         ) : (
           <View style={styles.quiet}>

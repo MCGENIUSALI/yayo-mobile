@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { INCIDENT_REASONS, missionStage } from '@/domain/courier';
 import type { Photo } from '@/domain/seller';
 import type { IncidentReason } from '@/domain/types';
-import { useCourier } from '@/store/useCourier';
+import { useCourier, useMissionSteps } from '@/store/useCourier';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -24,6 +24,8 @@ export default function DeliveryIncident() {
   const toast = useToast();
   const [reason, setReason] = useState<IncidentReason>('absent');
   const [photo, setPhoto] = useState<Photo | undefined>(undefined);
+  const steps = useMissionSteps();
+  const [busy, setBusy] = useState(false);
   const order = missions.find((o) => o.id === id);
   const stage = order ? missionStage(order) : undefined;
 
@@ -41,13 +43,22 @@ export default function DeliveryIncident() {
     );
   }
 
-  const submit = () => {
+  const submit = async () => {
     if (!photo) {
       haptic('warning');
       toast('Ajoute une photo du lieu comme preuve de passage.', 'danger');
       return;
     }
-    dispatch({ type: 'courier/orderEvent', orderId: order.id, event: { type: 'courier.report_incident', reason, photo } });
+    if (steps.server) {
+      setBusy(true);
+      const r = await steps.run(order, { type: 'courier.report_incident', reason, photo });
+      setBusy(false);
+      if (!r.ok) {
+        haptic('warning');
+        toast(r.message, 'danger');
+        return;
+      }
+    } else dispatch({ type: 'courier/orderEvent', orderId: order.id, event: { type: 'courier.report_incident', reason, photo } });
     haptic('warning');
     toast('Échec déclaré. YA YO prévient le client.', 'success');
     if (router.canDismiss()) router.dismissAll();
@@ -91,7 +102,7 @@ export default function DeliveryIncident() {
         <Alert tone="info" icon={Info} title="Et ensuite ?" body="YA YO prévient le client. Selon le cas : nouvelle tentative, retour au vendeur ou remboursement. Garde le colis jusqu’à la consigne de YA YO." />
       </Content>
       <BottomBar>
-        <Button label="Déclarer l’échec" variant="destructive" haptic="warning" onPress={submit} fill />
+        <Button label="Déclarer l’échec" variant="destructive" haptic="warning" loading={busy} onPress={submit} fill />
       </BottomBar>
     </Screen>
   );

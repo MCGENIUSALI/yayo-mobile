@@ -77,6 +77,8 @@ export interface Product {
   tint: string;
   /** Local require() or remote URI. Optional until real catalogue photos are provided. */
   image?: number | string;
+  /** Toutes les photos du produit, dans l'ordre du vendeur (la 1re = image). Absent = une seule photo. */
+  images?: (number | string)[];
   description: string;
   department: Department;
   /** Product family, used for shop tabs (B5) and search, e.g. "Enceintes". */
@@ -214,6 +216,8 @@ export interface Order {
   courier?: Courier;
   /** Courier mission, created when the parcel is ready and a courier is dispatched (L4). */
   mission?: Mission;
+  /** Server mode: the shop's pick-up address, read for the courier's own missions. */
+  pickupAddress?: string;
   /** Drop-off address of a buyer outside the demo account (the demo buyer uses `addressId`). */
   dropoff?: string;
   /** L9 · Incident declared by the courier; YA YO decides what happens next. */

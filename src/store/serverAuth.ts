@@ -172,3 +172,78 @@ export async function signOutServer(c?: SupabaseClient | null): Promise<void> {
     // Already signed out or offline: the local session is closed anyway.
   }
 }
+
+/* ───────────────────────── Continuer avec Google ───────────────────────── */
+
+export type GoogleResult =
+  | { ok: true; userId: string; email: string; name: string; account: Account | null }
+  | { ok: false; code: 'CANCELLED' | 'GOOGLE_UNAVAILABLE' | 'NETWORK' | 'SERVER' | 'REDIRECTING'; message: string };
+
+const GOOGLE_FAILED = 'La connexion Google n’a pas abouti. Réessaie, ou connecte-toi avec ton numéro ou ton e-mail.';
+
+/** Lit le retour de Google (jetons dans le « # » du flux implicite, ou `code` du flux PKCE). */
+export function oauthReturn(url: string): { accessToken: string; refreshToken: string } | { code: string } | { error: string } | null {
+  const params = new URLSearchParams();
+  const q = url.indexOf('?');
+  const h = url.indexOf('#');
+  if (q >= 0) new URLSearchParams(url.slice(q + 1, h > q ? h : undefined)).forEach((v, k) => params.set(k, v));
+  if (h >= 0) new URLSearchParams(url.slice(h + 1)).forEach((v, k) => params.set(k, v));
+  const err = params.get('error_description') ?? params.get('error');
+  if (err) return { error: err };
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  if (accessToken && refreshToken) return { accessToken, refreshToken };
+  const code = params.get('code');
+  return code ? { code } : null;
+}
+
+/** Ouvre la session Supabase à partir du retour de Google, puis charge le compte (null s'il reste A7). */
+export async function finishGoogle(url: string, c?: SupabaseClient | null): Promise<GoogleResult | null> {
+  const back = oauthReturn(url);
+  if (!back) return null;
+  if ('error' in back) {
+    const cancelled = /access_denied|cancel/i.test(back.error);
+    return { ok: false, code: cancelled ? 'CANCELLED' : 'GOOGLE_UNAVAILABLE', message: cancelled ? '' : GOOGLE_FAILED };
+  }
+  try {
+    const auth = client(c).auth;
+    const { data, error } =
+      'code' in back ? await auth.exchangeCodeForSession(back.code) : await auth.setSession({ access_token: back.accessToken, refresh_token: back.refreshToken });
+    const user = data.session?.user;
+    if (error || !user) return { ok: false, code: 'SERVER', message: GOOGLE_FAILED };
+    const meta = (user.user_metadata ?? {}) as { full_name?: string; name?: string };
+    const account = await loadAccount(user.id, c);
+    return { ok: true, userId: user.id, email: user.email ?? '', name: (meta.full_name ?? meta.name ?? '').trim(), account };
+  } catch (e) {
+    return { ok: false, code: codeOf(e) === 'network' ? 'NETWORK' : 'SERVER', message: codeOf(e) === 'network' ? NETWORK : GOOGLE_FAILED };
+  }
+}
+
+/**
+ * « Continuer avec Google » (A5, A9). Supabase Auth fait l'échange avec Google.
+ * - Web : la page part chez Google puis revient sur l'app (`returnTo`) ; le retour est lu au lancement.
+ * - iPhone / Android : Google s'ouvre dans une fenêtre du navigateur, qui revient sur le lien yayo:// (ou exp:// dans Expo Go).
+ */
+export async function signInWithGoogle(
+  returnTo: string,
+  openAuthSession: ((url: string, returnTo: string) => Promise<{ type: string; url?: string }>) | null,
+  c?: SupabaseClient | null,
+): Promise<GoogleResult> {
+  try {
+    const { data, error } = await client(c).auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: returnTo, skipBrowserRedirect: !!openAuthSession, queryParams: { prompt: 'select_account' } },
+    });
+    if (error || !data.url) {
+      const provider = codeOf(error) === 'validation_failed' || /provider is not enabled/i.test(error?.message ?? '');
+      return { ok: false, code: provider ? 'GOOGLE_UNAVAILABLE' : 'SERVER', message: provider ? 'La connexion Google n’est pas encore ouverte. Utilise ton numéro ou ton e-mail.' : GOOGLE_FAILED };
+    }
+    // Web : le navigateur est déjà parti chez Google.
+    if (!openAuthSession) return { ok: false, code: 'REDIRECTING', message: '' };
+    const res = await openAuthSession(data.url, returnTo);
+    if (res.type !== 'success' || !res.url) return { ok: false, code: 'CANCELLED', message: '' };
+    return (await finishGoogle(res.url, c)) ?? { ok: false, code: 'SERVER', message: GOOGLE_FAILED };
+  } catch (e) {
+    return { ok: false, code: codeOf(e) === 'network' ? 'NETWORK' : 'SERVER', message: codeOf(e) === 'network' ? NETWORK : GOOGLE_FAILED };
+  }
+}
