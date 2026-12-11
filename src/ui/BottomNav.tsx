@@ -42,7 +42,7 @@ function TabItem({ focused, label, Icon, badge, onPress }: { focused: boolean; l
           </View>
         ) : null}
       </View>
-      <Text variant={focused ? 'labelS' : 'caption'} color={focused ? color.text.primary : color.text.tertiary} numberOfLines={1}>
+      <Text variant={focused ? 'labelS' : 'caption'} color={focused ? color.text.primary : color.text.tertiary} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
         {label}
       </Text>
     </PressableScale>

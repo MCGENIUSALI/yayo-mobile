@@ -1,6 +1,6 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import { useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 import { duration, pressScale, spring } from '@/theme/motion';
 import { color, radius, space, type as typeScale } from '@/theme/tokens';
@@ -123,23 +123,51 @@ export function TextField({
   label,
   prefix,
   error,
+  liveError,
   muted = false,
+  ref,
   ...input
-}: TextInputProps & { label: string; prefix?: 'phone-cd'; error?: string; muted?: boolean }) {
+}: TextInputProps & {
+  label: string;
+  prefix?: 'phone-cd';
+  error?: string;
+  /**
+   * Error checked while typing: shown as soon as the person has left the field once
+   * (or filled it to maxLength), then updated on every keystroke.
+   */
+  liveError?: string;
+  muted?: boolean;
+  ref?: Ref<ComponentRef<typeof TextInput>>;
+}) {
+  const inner = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
-  const borderColor = error ? color.text.danger : focused ? color.border.focus : muted ? color.border.subtle : color.border.default;
+  const [left, setLeft] = useState(false);
+  const full = input.maxLength != null && (input.value ?? '').length >= input.maxLength;
+  const shown = error ?? (left || full ? liveError : undefined);
+  const multiline = !!input.multiline;
+  const borderColor = shown ? color.text.danger : focused ? color.border.focus : muted ? color.border.subtle : color.border.default;
+  const setRef = (node: ComponentRef<typeof TextInput> | null) => {
+    inner.current = node;
+    if (typeof ref === 'function') ref(node);
+    else if (ref) (ref as { current: typeof node }).current = node;
+  };
   return (
     <View style={{ gap: space.xs }}>
       <Text variant="labelM">{label}</Text>
-      <View
+      {/* The whole box takes the tap, not only the line of text: one tap is enough to type. */}
+      <Pressable
+        accessible={false}
+        onPress={() => inner.current?.focus()}
+        disabled={input.editable === false}
         style={[
           styles.field,
+          multiline && styles.fieldMulti,
           {
             borderColor,
-            borderWidth: focused || error ? 1.5 : 1,
+            borderWidth: focused || shown ? 1.5 : 1,
             backgroundColor: muted && !focused ? color.bg.surfaceMuted : color.bg.surface,
           },
-          focused && !error ? styles.focusRing : null,
+          focused && !shown ? styles.focusRing : null,
         ]}
       >
         {prefix === 'phone-cd' ? (
@@ -153,6 +181,7 @@ export function TextField({
           </>
         ) : null}
         <TextInput
+          ref={setRef}
           accessibilityLabel={label}
           placeholderTextColor={color.text.tertiary}
           selectionColor={color.bg.accent}
@@ -163,18 +192,30 @@ export function TextField({
           }}
           onBlur={(e) => {
             setFocused(false);
+            setLeft(true);
             input.onBlur?.(e);
           }}
-          style={[typeScale.bodyL, styles.input, noWebOutline]}
+          textAlignVertical={multiline ? 'top' : 'center'}
+          style={[multiline ? typeScale.bodyL : singleLine(typeScale.bodyL), styles.input, multiline ? styles.inputMulti : styles.inputSingle, noWebOutline]}
         />
-      </View>
-      {error ? (
+      </Pressable>
+      {shown ? (
         <Text variant="bodyS" color={color.text.danger} accessibilityLiveRegion="polite">
-          {error}
+          {shown}
         </Text>
       ) : null}
     </View>
   );
+}
+
+/**
+ * iOS draws a one-line TextInput with a lineHeight too low in its box (text and caret
+ * offset): the box height already centres the text, so the lineHeight is dropped.
+ */
+function singleLine(t: TextStyle): TextStyle {
+  if (Platform.OS !== 'ios') return t;
+  const { lineHeight: _drop, ...rest } = t;
+  return rest;
 }
 
 /* ---------- Page Indicator (997:392) + checkout steps ---------- */
@@ -223,27 +264,42 @@ export function Segmented<T extends string>({
   /** Size each segment to its label (4 segments on a phone width). */
   fit?: boolean;
 }) {
+  const segments = options.map((o) => {
+    const active = o.value === value;
+    return (
+      <PressableScale
+        key={o.value}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+        onPress={() => onChange(o.value)}
+        haptic="selection"
+        scaleTo={pressScale.card}
+        style={[styles.segment, fit && styles.segmentFit, active && styles.segmentActive]}
+      >
+        <Text variant={active ? 'labelM' : 'bodyM'} color={active ? color.text.primary : color.text.secondary} numberOfLines={1}>
+          {o.label}
+        </Text>
+      </PressableScale>
+    );
+  });
+  if (!fit) {
+    return (
+      <View style={styles.segmented} accessibilityRole="tablist">
+        {segments}
+      </View>
+    );
+  }
+  // Long labels (4 tabs on a small phone): the bar scrolls sideways instead of cutting every label.
   return (
-    <View style={styles.segmented} accessibilityRole="tablist">
-      {options.map((o) => {
-        const active = o.value === value;
-        return (
-          <PressableScale
-            key={o.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            onPress={() => onChange(o.value)}
-            haptic="selection"
-            scaleTo={pressScale.card}
-            style={[styles.segment, fit && styles.segmentFit, active && styles.segmentActive]}
-          >
-            <Text variant={active ? 'labelM' : 'bodyM'} color={active ? color.text.primary : color.text.secondary} numberOfLines={1}>
-              {o.label}
-            </Text>
-          </PressableScale>
-        );
-      })}
-    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.segmentedScroll}
+      contentContainerStyle={[styles.segmented, styles.segmentedFit]}
+      accessibilityRole="tablist"
+    >
+      {segments}
+    </ScrollView>
   );
 }
 
@@ -296,7 +352,10 @@ const styles = StyleSheet.create({
   },
   prefix: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   prefixDivider: { width: 1, height: 24, backgroundColor: color.border.default },
+  fieldMulti: { height: undefined, minHeight: 104, alignItems: 'flex-start', paddingVertical: space.md },
   input: { flex: 1, color: color.text.primary, paddingVertical: 0, minWidth: 0 },
+  inputSingle: { alignSelf: 'stretch' },
+  inputMulti: { minHeight: 80, maxHeight: 200 },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { height: 8, borderRadius: 4 },
   steps: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -308,7 +367,9 @@ const styles = StyleSheet.create({
     backgroundColor: color.bg.surfaceMuted,
   },
   segment: { flex: 1, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  segmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: space.sm },
+  segmentFit: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: space.md },
+  segmentedScroll: { flexGrow: 0, borderRadius: radius.full },
+  segmentedFit: { flexGrow: 1 },
   segmentActive: {
     backgroundColor: color.bg.surface,
     shadowColor: '#0a0a0d',

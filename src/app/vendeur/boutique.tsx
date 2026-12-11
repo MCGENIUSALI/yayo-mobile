@@ -92,7 +92,7 @@ export default function MyShop() {
     return (
       <View style={styles.screen}>
         {header}
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <EmptyState icon={Store} title="Pas encore de boutique" body="Ouvre ta boutique pour vendre sur YA YO." action={<Button label="Ouvrir ma boutique" onPress={() => router.push('/vendeur/creer')} />} />
           {account}
         </ScrollView>
@@ -106,7 +106,7 @@ export default function MyShop() {
   return (
     <View style={styles.screen}>
       {header}
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
           <View style={styles.row}>
             <Avatar initials={(publicShop?.initials ?? p.name.slice(0, 2)).toUpperCase()} verified={shop.status === 'verified'} />
