@@ -998,6 +998,8 @@ function reduceSeller(state: AppState, action: SellerAction): AppState {
   const available = space ? revenue(shopOrders(state, space.shopId), space.withdrawals, action.at).available : 0;
   const r = sellerReduce(space, action, { accountId: acc.id, available, shopId: space?.shopId ?? `shop-${acc.id}` });
   if (!r.ok) return reject(state, r.code, r.message, action.at);
+  // Nothing changed (e.g. notifications already read): same state, so a screen effect that dispatches cannot loop.
+  if (r.space === space && !r.event && !state.lastError && action.type !== 'seller/submitKyc' && action.type !== 'seller/demoApprove') return state;
   let next: AppState = {
     ...state,
     seller: { ...state.seller, [acc.id]: r.space },
