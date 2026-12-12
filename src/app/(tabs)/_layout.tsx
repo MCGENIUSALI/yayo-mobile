@@ -1,14 +1,13 @@
-import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
-import { Bell, House, Package, Search, User, type LucideIcon } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { duration } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
-import { PressableScale } from '@/ui/Pressable';
-import { Text } from '@/ui/Text';
+import { Tabs } from 'expo-router/tabs';
+import { Bell, House, Package, Search, User } from 'lucide-react-native';
+import { useMemo } from 'react';
+import { buyerNotices, unreadNotices } from '@/domain/notices';
+import { useStore } from '@/store/AppStore';
+import { color } from '@/theme/tokens';
+import { BottomNavigation, type TabSpec } from '@/ui/BottomNav';
 
-const TABS: Record<string, { label: string; icon: LucideIcon }> = {
+/** Buyer: Accueil, Explorer, Commandes, Alertes, Profil. */
+const TABS: TabSpec = {
   index: { label: 'Accueil', icon: House },
   explorer: { label: 'Explorer', icon: Search },
   commandes: { label: 'Commandes', icon: Package },
@@ -16,63 +15,25 @@ const TABS: Record<string, { label: string; icon: LucideIcon }> = {
   profil: { label: 'Profil', icon: User },
 };
 
-function TabItem({ focused, label, Icon, onPress }: { focused: boolean; label: string; Icon: LucideIcon; onPress: () => void }) {
-  const reduced = useReducedMotion();
-  const pill = useAnimatedStyle(() => ({
-    backgroundColor: color.bg.accentSubtle,
-    opacity: reduced ? (focused ? 1 : 0) : withTiming(focused ? 1 : 0, { duration: duration.fast }),
-    transform: [{ scaleX: reduced ? 1 : withTiming(focused ? 1 : 0.6, { duration: duration.base }) }],
-  }));
-  return (
-    <PressableScale
-      accessibilityRole="tab"
-      accessibilityState={{ selected: focused }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      haptic="selection"
-      scaleTo={0.94}
-      style={styles.item}
-    >
-      <View style={styles.indicator}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.pill, pill]} />
-        <Icon size={22} strokeWidth={2} color={focused ? color.icon.accent : color.icon.secondary} />
-      </View>
-      <Text variant={focused ? 'labelS' : 'caption'} color={focused ? color.text.primary : color.text.tertiary} numberOfLines={1}>
-        {label}
-      </Text>
-    </PressableScale>
-  );
-}
-
-/** Bottom Navigation (Figma 998:437) — buyer: Accueil, Explorer, Commandes, Alertes, Profil. */
-function BottomNavigation({ state, navigateToTab }: BottomTabBarProps) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={[styles.bar, { paddingBottom: insets.bottom }]}>
-      {state.routes.map((route, index) => {
-        const tab = TABS[route.name];
-        if (!tab) return null;
-        const focused = state.index === index;
-        return (
-          <TabItem
-            key={route.key}
-            focused={focused}
-            label={tab.label}
-            Icon={tab.icon}
-            onPress={() => {
-              if (!focused) navigateToTab(route.key);
-            }}
-          />
-        );
-      })}
-    </View>
+/** D6: alerts received since the Alertes tab was last opened (kept live by the real-time reloads). */
+function useUnreadAlerts(): number {
+  const { state } = useStore();
+  const accountId = state.auth.session?.accountId;
+  const seenAt = accountId ? state.alertsSeen?.[accountId] : undefined;
+  return useMemo(
+    () => (accountId ? unreadNotices(buyerNotices(state, accountId), seenAt, new Date().toISOString()) : 0),
+    // Only the journal, orders and checkouts move alerts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.events, state.orders, state.checkouts, accountId, seenAt],
   );
 }
 
 export default function TabsLayout() {
+  const unread = useUnreadAlerts();
+  const badges = useMemo(() => ({ alertes: unread }), [unread]);
   return (
     <Tabs
-      tabBar={(props) => <BottomNavigation {...props} />}
+      tabBar={(props) => <BottomNavigation {...props} tabs={TABS} badges={badges} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg.canvas }, animation: 'shift' }}
     >
       <Tabs.Screen name="index" />
@@ -83,18 +44,3 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: space.sm,
-    paddingHorizontal: space.sm,
-    backgroundColor: color.bg.surface,
-    borderTopWidth: 1,
-    borderTopColor: color.border.subtle,
-  },
-  item: { flex: 1, minWidth: 0, height: 56, alignItems: 'center', justifyContent: 'center', gap: space.xs },
-  indicator: { width: 52, height: 30, alignItems: 'center', justifyContent: 'center' },
-  pill: { borderRadius: radius.full },
-});
