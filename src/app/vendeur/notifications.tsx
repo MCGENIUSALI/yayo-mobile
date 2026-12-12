@@ -29,10 +29,12 @@ export default function SellerNotifications() {
   // Snapshot of what was unread when the screen opened, so highlights do not vanish while reading.
   const [unread] = useState(() => new Set(shop ? list.filter((n) => !shop.readNotifications.includes(n.id)).map((n) => n.id) : []));
 
+  // Only the ids that are still unread, as a string: the list is rebuilt on each render (new orders array),
+  // and an effect keyed on it re-dispatched forever (« Maximum update depth exceeded »).
+  const toMark = shop ? list.filter((n) => !shop.readNotifications.includes(n.id)).map((n) => n.id).join(',') : '';
   useEffect(() => {
-    const ids = list.map((n) => n.id);
-    if (ids.length) dispatch({ type: 'seller/readNotifications', ids });
-  }, [list, dispatch]);
+    if (toMark) dispatch({ type: 'seller/readNotifications', ids: toMark.split(',') });
+  }, [toMark, dispatch]);
 
   const open = (n: SellerNotice) => {
     if (n.orderId) {
