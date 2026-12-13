@@ -652,6 +652,45 @@ select pg_temp.ok((select premium_until::date from public.shops) = (now() + inte
 update public.shops set premium_until = null;
 update public.app_settings set value = 'false' where key = 'premium_enabled';
 
+-- ── US-33d · rappel J-3 et fin de Premium (20261216000000) ──
+set role authenticated;
+select pg_temp.act(:S);
+select pg_temp.expect($$select * from public.premium_notices_due()$$, '42501');
+select pg_temp.expect($$select * from public.premium_notices$$, '42501');
+reset role;
+update public.shops set premium_until = now() + interval '10 days';
+select pg_temp.ok((select count(*) from public.premium_notices_due()) = 0, 'pas de rappel à 10 jours');
+update public.shops set premium_until = now() + interval '2 days 23 hours';
+select pg_temp.ok((select count(*) from public.premium_notices_due() where kind = 'reminder') = 1, 'rappel à J-3');
+select pg_temp.ok((select phone from public.premium_notices_due()) is not null, 'numéro de la boutique trouvé');
+select public.premium_notice_done((select id from public.premium_notices), 'sent');
+select pg_temp.ok((select count(*) from public.premium_notices_due()) = 0, 'rappel envoyé une seule fois');
+-- Renouvelée : nouvelle échéance, nouveau rappel le moment venu, pas tout de suite.
+update public.shops set premium_until = premium_until + interval '1 month';
+select pg_temp.ok((select count(*) from public.premium_notices_due()) = 0, 'renouvelée : pas de nouveau rappel avant J-3');
+-- Échéance passée : avis de fin, apparence standard, produits en ligne.
+update public.shops set premium_until = now() - interval '1 hour';
+select pg_temp.ok((select count(*) from public.premium_notices_due() where kind = 'expired') = 1, 'avis de fin à l’échéance');
+select pg_temp.ok(not public.premium_active((select id from public.shops)), 'Premium terminé');
+select pg_temp.ok((select count(*) from public.premium_notices where kind = 'reminder' and status = 'pending') = 0, 'aucun rappel en retard envoyé après la fin');
+select public.premium_notice_done(n.id, 'failed', 'Infobip HTTP 400') from public.premium_notices n where n.kind = 'expired';
+update public.shops set premium_until = now() - interval '5 days';
+select pg_temp.ok((select count(*) from public.premium_notices_due()) = 0, 'vieilles échéances : pas de SMS');
+update public.app_settings set value = 'false' where key = 'premium_sms_enabled';
+update public.shops set premium_until = now() + interval '1 day';
+select pg_temp.ok((select count(*) from public.premium_notices_due()) = 0, 'SMS coupés par le réglage');
+update public.app_settings set value = 'true' where key = 'premium_sms_enabled';
+update public.shops set premium_until = null;
+delete from public.premium_notices;
+
+-- ── Bascule de paiement (20261216010000) ──
+select pg_temp.ok((public.payment_config() ->> 'mode') = 'sandbox' and (public.payment_config() ->> 'provider') = 'pawapay', 'sandbox et pawaPay par défaut');
+set role authenticated;
+select pg_temp.act(:S);
+select pg_temp.expect($$select public.payment_config()$$, '42501');
+select pg_temp.ok(not exists (select 1 from public.app_settings where key = 'payment_mode'), 'mode de paiement caché aux vendeurs');
+reset role;
+
 -- ── Console YA YO (20261208000000) ──
 update public.shops set status = 'pending';
 select id as shopid from public.shops \gset

@@ -67,3 +67,24 @@ export function readInfobipResponse(httpStatus: number, body: unknown): { ok: tr
   if (group === 'PENDING' || group === 'DELIVERED') return { ok: true, messageId: m?.messageId };
   return { ok: false, reason: `Infobip a refusé le SMS : ${m?.status?.name ?? group ?? '?'} ${m?.status?.description ?? ''}`.trim() };
 }
+
+/* ---------- US-33d · SMS Premium (rappel J-3 et fin) ---------- */
+// Alphabet GSM-7 seulement (apostrophe droite, pas de « ’ ») pour tenir dans un seul SMS de 160 caractères.
+
+/** "2026-12-16T…" → "16/12" (heure de Kinshasa, UTC+1). */
+export function shortDate(iso: string): string {
+  const d = new Date(new Date(iso).getTime() + 3_600_000);
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+export function premiumReminderText(until: string): string {
+  return `YA YO : ton Premium se termine le ${shortDate(until)}. Renouvelle dans Ma boutique > Renouveler Premium pour garder ton mini-site. Tes produits restent en ligne.`;
+}
+
+export function premiumExpiredText(): string {
+  return "YA YO : ton Premium est terminé. Ta boutique a repris l'apparence standard, tes produits restent en ligne. Renouvelle dans Ma boutique > Renouveler Premium.";
+}
+
+const GSM7 = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà]*$/;
+/** Un seul SMS : GSM-7 et 160 caractères au plus. */
+export const fitsOneSms = (t: string) => GSM7.test(t) && t.length <= 160;

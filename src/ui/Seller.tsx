@@ -135,12 +135,14 @@ export function SellerOrderCard({ order, index = 0, onOpen, onAction }: { order:
 
 /* ---------- Menu row (V12) ---------- */
 
-export function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
+/** `lead` : alerte (et bouton) entre le titre et la liste, comme SV24/SV26 (US-33d). */
+export function MenuGroup({ title, children, lead }: { title: string; children: ReactNode; lead?: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
       <Text variant="caption" color={color.text.secondary} style={{ letterSpacing: 0.6 }}>
         {title.toUpperCase()}
       </Text>
+      {lead}
       <View style={styles.menu}>{children}</View>
     </View>
   );

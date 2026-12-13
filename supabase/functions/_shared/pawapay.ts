@@ -1,8 +1,11 @@
 // Appels à pawaPay (API v2) partagés par les fonctions Edge.
 // Le jeton vit dans le secret PAWAPAY_API_TOKEN, jamais dans l'app ni dans le dépôt.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { resolvePaymentEnv, sameConfig } from './paymentEnv.ts';
 
-export const PAWAPAY_BASE = Deno.env.get('PAWAPAY_BASE_URL') ?? 'https://api.sandbox.pawapay.io';
+/** Sandbox par défaut ; production seulement avec PAYMENT_MODE=production et PAWAPAY_API_TOKEN_LIVE (voir paymentEnv.ts). */
+export const PAYMENT_ENV = resolvePaymentEnv(Deno.env.toObject());
+export const PAWAPAY_BASE = PAYMENT_ENV.ok ? PAYMENT_ENV.baseUrl : 'https://api.sandbox.pawapay.io';
 
 /** Opérateur YA YO → code fournisseur pawaPay en RD Congo. */
 export const PROVIDER: Record<string, string> = {
@@ -40,13 +43,27 @@ export function admin() {
 }
 
 export async function pawa(path: string, init: RequestInit = {}): Promise<Response> {
-  const token = Deno.env.get('PAWAPAY_API_TOKEN');
-  if (!token) throw new Error('PAWAPAY_API_TOKEN manquant');
-  return fetch(`${PAWAPAY_BASE}${path}`, {
+  if (!PAYMENT_ENV.ok) throw new Error(PAYMENT_ENV.reason);
+  if (PAYMENT_ENV.provider !== 'pawapay') throw new Error('PAYMENT_PROVIDER n’est pas pawapay');
+  return fetch(`${PAYMENT_ENV.baseUrl}${path}`, {
     ...init,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    headers: { Authorization: `Bearer ${PAYMENT_ENV.token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
   });
 }
+
+/**
+ * Deux verrous avant tout envoi d'argent : les secrets (PAYMENT_MODE, PAYMENT_PROVIDER)
+ * et la base (réglages payment_mode, payment_provider) doivent dire la même chose.
+ * Renvoie null si tout concorde, sinon la raison (écrite dans les journaux, jamais montrée à l'app).
+ */
+export async function paymentConfigProblem(db: ReturnType<typeof admin>): Promise<string | null> {
+  const { data, error } = await db.rpc('payment_config');
+  // Base pas encore migrée (20261216010000) : on garde le sandbox d'avant, et seulement lui.
+  if (error) return PAYMENT_ENV.ok && PAYMENT_ENV.mode === 'sandbox' && PAYMENT_ENV.provider === 'pawapay' ? null : error.message;
+  return sameConfig(PAYMENT_ENV, data as { mode?: string; provider?: string });
+}
+
+export const CONFIG_REFUSED = { code: 'PAYMENT_CONFIG', message: 'Le paiement Mobile Money est en maintenance. Réessaie dans un moment.' };
 
 /** Statut lu chez pawaPay : la seule source crue pour valider un paiement. */
 export async function fetchDeposit(depositId: string): Promise<PawaDeposit | null> {
