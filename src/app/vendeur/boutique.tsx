@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { shops } from '@/domain/catalog';
 import { formatDay } from '@/domain/format';
+import { inDays, onDay, premiumPhase } from '@/domain/premium';
 import { detectOperator } from '@/domain/paymentProvider';
 import { maskPhone } from '@/domain/seller';
 import { isServerMode } from '@/lib/supabase';
@@ -17,7 +18,7 @@ import { useSwitchMode } from '@/store/useSwitchMode';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Avatar, Rating } from '@/ui/Commerce';
-import { useToast } from '@/ui/Feedback';
+import { Alert, useToast } from '@/ui/Feedback';
 import { TextField } from '@/ui/Form';
 import { haptic } from '@/ui/Pressable';
 import { EmptyState, MenuGroup, MenuRow } from '@/ui/Seller';
@@ -56,6 +57,10 @@ export default function MyShop() {
   // US-33 : ligne « Apparence · Premium » pour les boutiques validées, quand YA YO ouvre l'offre ou si la boutique est déjà Premium.
   const [look] = useLookDraft();
   const premium = look.status === 'ready' && look.mine.active;
+  // US-33d : SV24 (se termine dans 3 jours ou moins), SV26 (terminé, apparence standard).
+  const phase = premiumPhase(look.status === 'ready' ? look.mine.premiumUntil : null);
+  const ending = premium && phase.kind === 'ending' ? phase : null;
+  const expired = !premium && phase.kind === 'expired' ? phase : null;
   const showPremium = isServerMode() && shop?.status === 'verified' && (premium || premiumOpen(rules));
   // US-33b · P0 : montré une fois, au premier passage, aux boutiques qui peuvent essayer Premium.
   const canTry = showPremium && !premium && look.status === 'ready' && look.mine.eligible === true;
@@ -142,14 +147,38 @@ export default function MyShop() {
         </MenuGroup>
 
         {showPremium ? (
-          <MenuGroup title="Premium">
+          <MenuGroup
+            title="Premium"
+            lead={
+              ending ? (
+                <Alert
+                  tone="warning"
+                  icon={Clock}
+                  title={`Ton Premium se termine ${inDays(ending.daysLeft)}`}
+                  body={`${onDay(ending.until) === 'aujourd’hui' ? 'Renouvelle aujourd’hui' : `Renouvelle avant ${onDay(ending.until)}`} pour garder ton mini-site. Sinon ta boutique reprend l’apparence standard ; tes produits restent en ligne.`}
+                />
+              ) : expired ? (
+                <>
+                  <Alert
+                    tone="info"
+                    title={`Premium terminé ${onDay(expired.until)}`}
+                    body="Ta boutique a repris l’apparence standard. Tes produits, avis et commandes restent en ligne ; tes réglages sont gardés."
+                  />
+                  <Button label="Renouveler Premium" haptic="medium" fill onPress={() => router.push('/vendeur/premium/payer')} />
+                </>
+              ) : null
+            }
+          >
+            {ending ? (
+              <MenuRow icon={Wallet} title="Renouveler Premium" subtitle={`Se termine ${onDay(ending.until)} · ${inDays(ending.daysLeft)}`} onPress={() => router.push('/vendeur/premium/payer')} />
+            ) : null}
             <MenuRow
               icon={Sparkles}
               title="Apparence · Premium"
-              subtitle={premium ? lookStatus(look.status === 'ready' ? look.mine.look : null) : 'Ta boutique, ton style'}
-              onPress={() => router.push(premium ? '/vendeur/premium/site' : '/vendeur/premium/decouvrir')}
+              subtitle={premium ? lookStatus(look.status === 'ready' ? look.mine.look : null) : expired ? 'Tes réglages reviennent dès le paiement' : 'Ta boutique, ton style'}
+              onPress={() => router.push(premium ? '/vendeur/premium/site' : expired ? '/vendeur/premium/payer' : '/vendeur/premium/decouvrir')}
             />
-            {premium && look.status === 'ready' && look.mine.premiumUntil ? (
+            {premium && !ending && look.status === 'ready' && look.mine.premiumUntil ? (
               <MenuRow icon={Wallet} title="Renouveler Premium" subtitle={`Actif jusqu’au ${formatDay(look.mine.premiumUntil)}`} onPress={() => router.push('/vendeur/premium/payer')} />
             ) : null}
             {premium ? <MenuRow icon={Palette} title="Ton style" subtitle="Palette, police, boutons, slogan" onPress={() => router.push('/vendeur/premium/apparence')} /> : null}

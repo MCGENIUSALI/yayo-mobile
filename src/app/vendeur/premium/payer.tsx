@@ -3,8 +3,9 @@ import { CreditCard, RefreshCw, Smartphone } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { formatDay } from '@/domain/format';
+import { nextUntil, premiumPhase } from '@/domain/premium';
 import { detectOperator, formatLocalMsisdn } from '@/domain/paymentProvider';
-import { forgetMyLook, payPremium, premiumFailure, premiumPayment, premiumPrice, type PremiumPlan } from '@/store/serverLook';
+import { forgetMyLook, payPremium, premiumFailure, premiumPayment, premiumPrice, useLookDraft, type PremiumPlan } from '@/store/serverLook';
 import { useServerRules } from '@/store/serverRules';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -19,7 +20,7 @@ import { TopAppBar } from '@/ui/TopAppBar';
 const POLL_MS = 4000;
 const POLL_MAX = 45; // ~3 min, le temps de valider sur le téléphone
 
-/** SV20 · Payer l'abonnement Premium : Mobile Money seulement (pas de cash, carte bientôt). */
+/** SV20 · Payer l'abonnement Premium : Mobile Money seulement (pas de cash, carte bientôt). SV20b (US-33d) : même écran pour renouveler. */
 export default function PremiumPay() {
   const toast = useToast();
   const rules = useServerRules();
@@ -30,6 +31,12 @@ export default function PremiumPay() {
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // SV20b : la boutique a déjà eu Premium (mois offert ou payé), actif ou terminé.
+  const [look] = useLookDraft();
+  const until = look.status === 'ready' ? look.mine.premiumUntil : null;
+  const phase = premiumPhase(until);
+  const renewing = phase.kind !== 'none';
+  const expired = phase.kind === 'expired';
 
   const digits = msisdn.replace(/\D/g, '');
   const operator = detectOperator(digits);
@@ -50,7 +57,9 @@ export default function PremiumPay() {
         forgetMyLook();
         haptic('success');
         toast(`Premium actif jusqu’au ${s.until ? formatDay(s.until) : '—'}.`, 'success');
-        router.replace('/vendeur/premium/apparence');
+        // Renouvelé : retour à Ma boutique, qui relit l'échéance ; premier abonnement : on personnalise.
+        if (renewing && router.canGoBack()) router.back();
+        else router.replace('/vendeur/premium/apparence');
         return;
       }
       if (s?.status === 'failed') {
@@ -71,7 +80,7 @@ export default function PremiumPay() {
       live = false;
       clearTimeout(t);
     };
-  }, [paying, toast]);
+  }, [paying, toast, renewing]);
 
   const pay = async () => {
     setTouched(true);
@@ -90,7 +99,7 @@ export default function PremiumPay() {
 
   return (
     <Screen>
-      <TopAppBar title="Abonnement Premium" />
+      <TopAppBar title={renewing ? 'Renouveler Premium' : 'Abonnement Premium'} />
       <Content gap={space.xl}>
         <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
           <Chip label={price.month ? `Mensuel · ${price.month} $` : 'Mensuel'} selected={plan === 'month'} onPress={() => setPlan('month')} />
@@ -98,6 +107,9 @@ export default function PremiumPay() {
         </View>
         <Card gap={space.sm}>
           <SummaryRow label={plan === 'month' ? 'Premium · 1 mois' : 'Premium · 1 an'} value={amount ? `${amount} $` : 'Prix à fixer'} />
+          {renewing && until && !expired ? <SummaryRow label="Actif jusqu’au" value={formatDay(until)} /> : null}
+          {renewing && until && expired ? <SummaryRow label="Terminé le" value={formatDay(until)} /> : null}
+          {renewing ? <SummaryRow label="Nouvelle échéance" value={formatDay(nextUntil(until, plan).toISOString())} /> : null}
           <SummaryRow label="À payer aujourd’hui" value={amount ? `${amount} $` : '—'} type="total" />
         </Card>
         <Section title="Moyen de paiement">
@@ -122,15 +134,28 @@ export default function PremiumPay() {
         />
         {paying ? <Alert tone="info" icon={Smartphone} title="Valide sur ton téléphone" body={`Une demande de ${amount} $ a été envoyée${operator ? ` sur ${operator}` : ''}. Saisis ton code secret pour confirmer.`} /> : null}
         {error ? <Alert tone="danger" title="Paiement non abouti" body={error} /> : null}
-        <Alert
-          tone="info"
-          icon={RefreshCw}
-          title={plan === 'month' ? 'Payé pour un mois' : 'Payé pour un an'}
-          body="Tu renouvelles depuis Ma boutique. Sans renouvellement, la boutique reprend l’apparence standard ; tes produits, avis et commandes restent intacts."
-        />
+        {renewing ? (
+          <Alert
+            tone="info"
+            icon={RefreshCw}
+            title={expired ? 'Ton mini-site revient dès le paiement' : plan === 'month' ? 'Le mois payé s’ajoute' : 'L’année payée s’ajoute'}
+            body={
+              expired
+                ? 'Tes réglages Premium sont gardés ; la nouvelle période part d’aujourd’hui.'
+                : `Payé avant la fin, ${plan === 'month' ? 'le nouveau mois s’ajoute' : 'la nouvelle année s’ajoute'} à la période en cours : rien n’est perdu.${price.month && price.year ? ` Mensuel ${price.month} $ ou annuel ${price.year} $.` : ''}`
+            }
+          />
+        ) : (
+          <Alert
+            tone="info"
+            icon={RefreshCw}
+            title={plan === 'month' ? 'Payé pour un mois' : 'Payé pour un an'}
+            body="Tu renouvelles depuis Ma boutique. Sans renouvellement, la boutique reprend l’apparence standard ; tes produits, avis et commandes restent intacts."
+          />
+        )}
       </Content>
       <BottomBar>
-        <Button label="Payer et activer" loading={busy || !!paying} disabled={!amount} haptic="medium" fill onPress={() => void pay()} />
+        <Button label={renewing ? 'Payer et renouveler' : 'Payer et activer'} loading={busy || !!paying} disabled={!amount} haptic="medium" fill onPress={() => void pay()} />
       </BottomBar>
     </Screen>
   );

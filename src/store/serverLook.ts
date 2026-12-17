@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { normalizeSite, type SiteSettings } from '@/domain/minisite';
 import { resolveTheme, type ButtonKey, type CardKey, type FontKey, type PaletteKey, type TemplateKey } from '@/domain/shopTemplates';
 import { supabase } from '@/lib/supabase';
@@ -472,21 +473,28 @@ export type MyLookState = { status: 'loading' } | { status: 'ready'; mine: MyLoo
 export function useLookDraft(): [MyLookState, LookDraft, (patch: Partial<LookDraft>) => void] {
   const [state, setState] = useState<MyLookState>(loadedFor ? { status: 'ready', mine: loadedFor } : { status: 'loading' });
   const [d, setD] = useState<LookDraft>(getDraft());
-  useEffect(() => {
-    if (loadedFor) return;
-    let live = true;
-    void loadMyLook().then((r) => {
-      if (!live) return;
-      if (!r.ok) return setState({ status: 'error', message: r.message });
-      const mine = r.value ?? { premiumUntil: null, active: false, look: null };
-      loadedFor = mine;
-      setD(resetDraft(mine.look));
-      setState({ status: 'ready', mine });
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
+  // Relu au retour sur l'écran si un paiement ou une publication a vidé le cache (US-33d : Ma boutique après « Renouveler »).
+  useFocusEffect(
+    useCallback(() => {
+      if (loadedFor) {
+        const mine = loadedFor;
+        setState((s) => (s.status === 'ready' && s.mine === mine ? s : { status: 'ready', mine }));
+        return;
+      }
+      let live = true;
+      void loadMyLook().then((r) => {
+        if (!live) return;
+        if (!r.ok) return setState({ status: 'error', message: r.message });
+        const mine = r.value ?? { premiumUntil: null, active: false, look: null };
+        loadedFor = mine;
+        setD(resetDraft(mine.look));
+        setState({ status: 'ready', mine });
+      });
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
   return [state, d, (patch) => setD(setDraft(patch))];
 }
 

@@ -2,7 +2,7 @@
 // Appelée par l'app (utilisateur connecté) juste après request_withdrawal, et à nouveau
 // pour lire le statut d'un retrait déjà envoyé. Montant et numéro sont relus dans la base.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { admin, cors, fetchPayout, json, pawa, PROVIDER, projectKey, settleWithdrawal, UUID } from '../_shared/pawapay.ts';
+import { admin, CONFIG_REFUSED, cors, fetchPayout, json, pawa, paymentConfigProblem, PROVIDER, projectKey, settleWithdrawal, UUID } from '../_shared/pawapay.ts';
 
 const REJECTED_MESSAGE = (code: string) =>
   code === 'INVALID_PHONE_NUMBER' ? 'Ce numéro n’est pas reconnu par l’opérateur.'
@@ -25,6 +25,11 @@ Deno.serve(async (req) => {
   if (typeof withdrawalId !== 'string' || !UUID.test(withdrawalId)) return json({ code: 'BAD_REQUEST', message: 'Retrait introuvable.' }, 400);
 
   const db = admin();
+  const problem = await paymentConfigProblem(db);
+  if (problem) {
+    console.error('pawapay-payout : configuration refusée :', problem);
+    return json(CONFIG_REFUSED, 503);
+  }
   const now = () => new Date().toISOString();
   const statusOf = async (id: string) => (await db.from('affiliate_withdrawals').select('status').eq('id', id).single()).data?.status as string;
   const { data: w } = await db.from('affiliate_withdrawals').select('id, user_id, amount, operator, msisdn, status').eq('id', withdrawalId).maybeSingle();

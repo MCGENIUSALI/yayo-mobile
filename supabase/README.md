@@ -38,6 +38,10 @@ Règles chiffrées (fonction `rules()`) : livraison 5 000 FC par vendeur, commis
    La clé `service_role` ne va jamais dans l'app ni dans le dépôt.
 6. Pour donner les droits YA YO à un compte : `update public.profiles set is_admin = true where phone = '+243…';`
 
+## Premium : rappel, fin et renouvellement · bascule de production
+
+Voir `docs/mise-en-production.md` : SMS de rappel J-3 et de fin (fonction `premium-reminders`, tâche `yayo-premium` de `cron.sql`, secret `CRON_SECRET` + coffre `yayo_cron_secret`), et les deux verrous sandbox → production (`payment_mode` dans la base, `PAYMENT_MODE` + clés LIVE dans les secrets).
+
 ## Ce qui reste à faire
 
 - **Paiement Mobile Money** : une fonction Edge qui envoie la demande à l'agrégateur choisi (CinetPay, FlexPay, MaxiCash…) et reçoit sa réponse, puis appelle `payment_result()`. Il faut un contrat avec l'agrégateur.

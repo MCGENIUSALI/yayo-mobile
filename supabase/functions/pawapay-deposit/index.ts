@@ -2,7 +2,7 @@
 // Appelée par l'app (acheteur connecté) juste après place_checkout ou retry_payment.
 // Le montant, le numéro et l'opérateur sont relus dans la base, jamais pris de l'app.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { admin, cors, projectKey, fetchDeposit, json, pawa, PROVIDER, settle, UUID } from '../_shared/pawapay.ts';
+import { admin, CONFIG_REFUSED, cors, projectKey, fetchDeposit, json, pawa, paymentConfigProblem, PROVIDER, settle, UUID } from '../_shared/pawapay.ts';
 
 const REJECTED_MESSAGE = (code: string) =>
   code === 'INVALID_PHONE_NUMBER' ? 'Ce numéro n’est pas reconnu par l’opérateur.'
@@ -24,6 +24,11 @@ Deno.serve(async (req) => {
 
   const { checkoutId, premiumPaymentId } = await req.json().catch(() => ({}));
   const db = admin();
+  const problem = await paymentConfigProblem(db);
+  if (problem) {
+    console.error('pawapay-deposit : configuration refusée :', problem);
+    return json(CONFIG_REFUSED, 503);
+  }
   if (typeof premiumPaymentId === 'string' && UUID.test(premiumPaymentId)) return premium(db, who.user.id, premiumPaymentId);
   if (typeof checkoutId !== 'string' || !UUID.test(checkoutId)) return json({ code: 'BAD_REQUEST', message: 'Paiement introuvable.' }, 400);
 
