@@ -89,7 +89,9 @@ export function toContentItem(r: PostRow, counts: CountRow | undefined, mine: { 
     status,
     caption: r.caption,
     // A video's cover doubles as its image in the home feed card, as the demo clips do.
-    media: r.media_paths.length ? r.media_paths.map(publicUrl) : r.poster_path ? [publicUrl(r.poster_path)] : [],
+    // Mixed carousel (US-36): a video slide shows its cover, stored next to the clip.
+    media: r.media_paths.length ? r.media_paths.map((p) => publicUrl(isClipPath(p) ? clipCoverPath(p) : p)) : r.poster_path ? [publicUrl(r.poster_path)] : [],
+    clips: r.kind === 'photo' && r.media_paths.some(isClipPath) ? r.media_paths.map((p) => (isClipPath(p) ? publicUrl(p) : null)) : undefined,
     video: r.video_path ? publicUrl(r.video_path) : undefined,
     poster: r.poster_path ? publicUrl(r.poster_path) : undefined,
     productIds: [...r.post_products].sort((a, b) => a.position - b.position).map((p) => p.product_id),
@@ -189,6 +191,13 @@ export async function loadContent(accountId: string | undefined, c?: SupabaseCli
 
 /* ---------- Files ---------- */
 
+/**
+ * Mixed carousel (US-36): `media_paths` keeps each slide in order, photo or clip, so no
+ * column is added. A clip is known by its extension; its cover is uploaded beside it.
+ */
+export const isClipPath = (path: string) => /\.(mp4|mov)$/i.test(path);
+export const clipCoverPath = (clipPath: string) => clipPath.replace(/\.(mp4|mov)$/i, '-cover.jpg');
+
 function contentType(uri: string, video: boolean): string {
   const ext = uri.split('?')[0]!.split('.').pop()?.toLowerCase();
   if (video) return ext === 'mov' ? 'video/quicktime' : 'video/mp4';
@@ -210,6 +219,18 @@ async function place(db: SupabaseClient, base: string, photo: Photo, video = fal
     const body = await res.arrayBuffer();
     const path = `${base}.${EXT[type]}`;
     const { error } = await db.storage.from('media').upload(path, body, { contentType: type, upsert: true });
+    return error ? UPLOAD : path;
+  } catch {
+    return UPLOAD;
+  }
+}
+
+/** A JPEG at an exact path: the cover of a carousel clip. */
+async function placeAt(db: SupabaseClient, path: string, photo: Photo): Promise<string | ContentFailure> {
+  if (typeof photo !== 'string') return DEMO_MEDIA;
+  try {
+    const body = await (await fetch(photo)).arrayBuffer();
+    const { error } = await db.storage.from('media').upload(path, body, { contentType: 'image/jpeg', upsert: true });
     return error ? UPLOAD : path;
   } catch {
     return UPLOAD;
@@ -251,6 +272,18 @@ export async function savePost(input: SavePostInput, c?: SupabaseClient | null):
     const base = `${input.accountId}/posts/${stamp()}`;
     const media: string[] = [];
     for (const [i, m] of d.media.entries()) {
+      const clip = d.kind === 'photos' ? d.clips?.[i] : undefined;
+      if (clip != null) {
+        // A clip already online keeps its path (and the cover beside it).
+        const v = await place(db, `${base}-${i}`, clip, true);
+        if (isFailure(v)) return v;
+        if (!mediaPath(clip)) {
+          const cover = await placeAt(db, clipCoverPath(v), m);
+          if (isFailure(cover)) return cover;
+        }
+        media.push(v);
+        continue;
+      }
       const p = await place(db, `${base}-${i}`, m);
       if (isFailure(p)) return p;
       media.push(p);
@@ -322,7 +355,8 @@ export const unpublishPost = (postId: string, c?: SupabaseClient | null) =>
 export async function duplicatePost(item: ContentItem, shopId: string, c?: SupabaseClient | null): Promise<ContentWrite> {
   try {
     const db = client(c);
-    const media = item.media.map(mediaPath);
+    // Mixed carousel: a video slide is stored by its clip (the cover sits beside it).
+    const media = item.media.map((m, i) => mediaPath(item.clips?.[i] ?? m));
     const video = item.video !== undefined ? mediaPath(item.video) : null;
     if (media.some((m) => !m)) return DEMO_MEDIA;
     const { data, error } = await db

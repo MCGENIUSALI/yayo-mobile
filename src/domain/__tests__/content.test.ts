@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { DEMO_PHONE_EXISTING, DEMO_PHONE_SELLER } from '../auth';
-import { commentCount, feedPosts, MASKED_NUMBER, moderateText, newDraft, performance, scheduleError, statusAt, type ContentDraft } from '../content';
+import { carouselClips, commentCount, feedPosts, MASKED_NUMBER, moderateText, newDraft, performance, scheduleError, statusAt, type ContentDraft } from '../content';
 import { createInitialState, reducer, restoreState, STATE_VERSION, type Action, type AppState } from '../state';
 
 const T0 = '2026-11-02T10:00:00.000Z';
@@ -200,5 +200,13 @@ describe('performance (SV11) and saves (SC5–SC6)', () => {
     expect(r.version).toBe(STATE_VERSION);
     expect(r.content.items['P-go3']).toBeDefined();
     expect(r.social.folders).toEqual({});
+  });
+});
+
+describe('US-36 · carrousel mixte', () => {
+  it('keeps the clips aligned on the media, and drops them for photos only', () => {
+    expect(carouselClips({ kind: 'photos', media: ['a', 'b', 'c'], clips: [null, 'v'] })).toEqual([null, 'v', null]);
+    expect(carouselClips({ kind: 'photos', media: ['a', 'b'], clips: [null, null] })).toBeUndefined();
+    expect(carouselClips({ kind: 'video', media: ['a'], clips: ['v'] })).toBeUndefined();
   });
 });
