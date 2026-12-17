@@ -42,6 +42,24 @@ Règles chiffrées (fonction `rules()`) : livraison 5 000 FC par vendeur, commis
 
 Voir `docs/mise-en-production.md` : SMS de rappel J-3 et de fin (fonction `premium-reminders`, tâche `yayo-premium` de `cron.sql`, secret `CRON_SECRET` + coffre `yayo_cron_secret`), et les deux verrous sandbox → production (`payment_mode` dans la base, `PAYMENT_MODE` + clés LIVE dans les secrets).
 
+## Paiement par Makuta (préparé, pas activé)
+
+Fonctions `makuta-deposit` (même contrat que `pawapay-deposit`) et `makuta-callback`, table
+`makuta_transactions` (migration `20261217000000_makuta.sql`). Doc : https://wolftech-online.docs.buildwithfern.com.
+L'app appelle `makuta-deposit` seulement quand le réglage `payment_provider` vaut `makuta`.
+
+1. Appliquer la migration `20261217000000_makuta.sql` (aucun effet tant que pawaPay reste choisi).
+2. Déployer `makuta-deposit` et `makuta-callback`, « Verify JWT » coupé pour les deux
+   (le rappel de Makuta n'a pas de jeton ; il n'est jamais cru, le statut est relu par un GET signé).
+3. Secrets : `MAKUTA_CLIENT_ID`, `MAKUTA_CLIENT_SECRET`, `MAKUTA_EXTENSION` (donnés par Makuta),
+   `MAKUTA_PRIVATE_KEY` = contenu de `makuta_private.pem` (« BEGIN PRIVATE KEY », PKCS#8).
+   `PAYMENT_MODE=sandbox` vise `dev-pg.makuta.cash`, `production` vise `pg.makuta.cash`.
+4. Basculer : secret `PAYMENT_PROVIDER=makuta` ET réglage `payment_provider = "makuta"` (deux verrous ;
+   s'ils diffèrent, tout paiement est refusé). Retour à pawaPay : remettre les deux à `pawapay`.
+
+Adresses déclarées à Makuta : rappel `https://<ref>.supabase.co/functions/v1/makuta-callback`,
+retour `https://yayo-mobile.vercel.app/paiement/retour`.
+
 ## Ce qui reste à faire
 
 - **Paiement Mobile Money** : une fonction Edge qui envoie la demande à l'agrégateur choisi (CinetPay, FlexPay, MaxiCash…) et reçoit sa réponse, puis appelle `payment_result()`. Il faut un contrat avec l'agrégateur.

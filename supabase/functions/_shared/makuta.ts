@@ -1,51 +1,70 @@
-// Adaptateur Makuta (Wolf Technologies) : PRÊT MAIS PAS BRANCHÉ.
-// Aucune fonction Edge ne l'appelle tant que PAYMENT_PROVIDER ≠ makuta, et pawapay-deposit
-// refuse encore Makuta (« pas encore branché ») : il manque les clés client_id / client_secret
-// et l'extension que Makuta donne après le formulaire intégrateur, et les chemins exacts de
-// l'API (collection Postman wolftech-online/makuta-payment-gateway-en).
+// Adaptateur Makuta (Wolf Technologies), d'après la doc officielle :
+// https://wolftech-online.docs.buildwithfern.com (collection « Makuta Payment Gateway(En) »)
+// et la note « Makuta signature specification » v1.0.0 du 20/06/2025.
 //
-// Ce qu'on sait (note de Makuta, 12 déc.) :
-//   · jeton : POST {base}{MAKUTA_TOKEN_PATH} en Basic Auth client_id:client_secret → access_token (Bearer) ;
-//   · chaque appel porte X-Extension et X-Signature ;
-//   · X-Signature = Base64( RSA PKCS#1 v1.5 + SHA-256 ) du chemin pour un GET, du JSON compact pour un POST ;
-//   · la clé privée (PKCS#8, « BEGIN PRIVATE KEY ») vit dans le secret MAKUTA_PRIVATE_KEY, jamais dans le dépôt.
+//   · jeton   : POST {auth}/oauth2/token, Basic client_id:client_secret, x-www-form-urlencoded
+//               grant_type=client_credentials & scope=<env>/<operation> (dev/ctob, dev/txn…), valable 300 s ;
+//   · paiement: POST {pg}/api/transactions/ctob, Bearer + X-Signature + X-Extension ;
+//   · statut  : GET  {pg}/api/transactions/{id}, signature = le chemin exact ;
+//   · rappel  : POST sur notre callback { scope, status: TS|TF|TP, message, txnId, callbackReference },
+//               SANS signature : il n'est jamais cru, le statut est relu par GET signé ;
+//   · X-Signature = Base64( RSA PKCS#1 v1.5 + SHA-256 ) du JSON compact (POST) ou du chemin (GET).
+// La clé privée (PKCS#8, « BEGIN PRIVATE KEY ») vit dans le secret MAKUTA_PRIVATE_KEY, jamais dans le dépôt.
 // Ce fichier n'importe rien de Deno : il est testé avec Jest (WebCrypto).
 
+export type MakutaEnv = 'dev' | 'prod';
+
+export const MAKUTA_URLS: Record<MakutaEnv, { auth: string; pg: string }> = {
+  dev: { auth: 'https://auth-dev-pg.makuta.cash', pg: 'https://dev-pg.makuta.cash' },
+  prod: { auth: 'https://auth-pg.makuta.cash', pg: 'https://pg.makuta.cash' },
+};
+
 export interface MakutaConfig {
-  baseUrl: string;
+  env: MakutaEnv;
+  authUrl: string;
+  pgUrl: string;
   clientId: string;
   clientSecret: string;
   privateKeyPem: string;
   extension: string;
-  /** Chemins à confirmer dans la doc Postman ; modifiables par secret sans redéployer. */
-  tokenPath: string;
-  depositPath: string;
-  scope: string;
 }
 
+/** PAYMENT_MODE=production → prod ; sinon dev. Les URL de dev peuvent être remplacées pour les tests, jamais celles de prod. */
 export function makutaConfig(env: Record<string, string | undefined>): MakutaConfig {
+  const e: MakutaEnv = (env.PAYMENT_MODE ?? 'sandbox').trim().toLowerCase() === 'production' ? 'prod' : 'dev';
+  const urls = MAKUTA_URLS[e];
+  const trim = (u: string) => u.replace(/\/+$/, '');
   return {
-    baseUrl: (env.MAKUTA_BASE_URL ?? '').replace(/\/+$/, ''),
+    env: e,
+    authUrl: trim(e === 'dev' ? (env.MAKUTA_AUTH_URL ?? urls.auth) : urls.auth),
+    pgUrl: trim(e === 'dev' ? (env.MAKUTA_BASE_URL ?? urls.pg) : urls.pg),
     clientId: env.MAKUTA_CLIENT_ID ?? '',
     clientSecret: env.MAKUTA_CLIENT_SECRET ?? '',
     privateKeyPem: env.MAKUTA_PRIVATE_KEY ?? '',
     extension: env.MAKUTA_EXTENSION ?? '',
-    tokenPath: env.MAKUTA_TOKEN_PATH ?? '/oauth/token',
-    depositPath: env.MAKUTA_DEPOSIT_PATH ?? '/payments',
-    scope: env.MAKUTA_SCOPE ?? 'ctob',
   };
 }
+
+/** Opérateur YA YO → code Makuta (sensible à la casse). */
+export const MAKUTA_OPERATOR: Record<string, string> = {
+  'M-Pesa': 'DRC_MPESA',
+  'Orange Money': 'DRC_ORANGE_MONEY',
+  'Airtel Money': 'DRC_AIRTEL_MONEY',
+  Afrimoney: 'DRC_AFRIMONEY',
+};
 
 /** JSON compact (sans espaces) : c'est ce texte exact qui est signé ET envoyé. */
 export const compactJson = (body: unknown) => JSON.stringify(body);
 
-function pemBody(pem: string): Uint8Array {
-  if (/BEGIN RSA PRIVATE KEY/.test(pem)) {
+function pemBody(pem: string): Uint8Array<ArrayBuffer> {
+  // Un secret collé sur une ligne peut porter des « \n » littéraux.
+  const text = pem.replace(/\\n/g, '\n');
+  if (/BEGIN RSA PRIVATE KEY/.test(text)) {
     throw new Error('Clé au format PKCS#1 : la convertir avec « openssl pkcs8 -topk8 -nocrypt -in makuta_private.pem »');
   }
-  const b64 = pem.replace(/-----(BEGIN|END) [A-Z ]+-----/g, '').replace(/\s+/g, '');
+  const b64 = text.replace(/-----(BEGIN|END) [A-Z ]+-----/g, '').replace(/\s+/g, '');
   const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
@@ -62,30 +81,55 @@ export async function makutaSign(privateKeyPem: string, payload: string): Promis
 export async function makutaRequest(cfg: MakutaConfig, accessToken: string, method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ url: string; init: RequestInit }> {
   const text = method === 'POST' ? compactJson(body ?? {}) : undefined;
   const signature = await makutaSign(cfg.privateKeyPem, text ?? path);
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    Accept: 'application/json',
+    'X-Extension': cfg.extension,
+    'X-Signature': signature,
+  };
+  if (text !== undefined) headers['Content-Type'] = 'application/json';
+  return { url: `${cfg.pgUrl}${path}`, init: { method, headers, body: text } };
+}
+
+export type MakutaOperation = 'ctob' | 'btoc' | 'btob' | 'txn' | 'bulk';
+
+/** Demande de jeton : Basic Auth, formulaire grant_type + scope « env/opération ». */
+export function makutaTokenRequest(cfg: MakutaConfig, operation: MakutaOperation): { url: string; init: RequestInit } {
   return {
-    url: `${cfg.baseUrl}${path}`,
+    url: `${cfg.authUrl}/oauth2/token`,
     init: {
-      method,
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-Extension': cfg.extension,
-        'X-Signature': signature,
-      },
-      body: text,
+      method: 'POST',
+      headers: { Authorization: `Basic ${btoa(`${cfg.clientId}:${cfg.clientSecret}`)}`, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({ grant_type: 'client_credentials', scope: `${cfg.env}/${operation}` }).toString(),
     },
   };
 }
 
-/** Demande de jeton (Basic Auth). */
-export function makutaTokenRequest(cfg: MakutaConfig): { url: string; init: RequestInit } {
-  return {
-    url: `${cfg.baseUrl}${cfg.tokenPath}`,
-    init: {
-      method: 'POST',
-      headers: { Authorization: `Basic ${btoa(`${cfg.clientId}:${cfg.clientSecret}`)}`, 'Content-Type': 'application/json' },
-      body: compactJson({ grant_type: 'client_credentials', scope: cfg.scope }),
-    },
-  };
+/** Corps de POST /api/transactions/ctob. thirdPartyReference = notre id de ligne makuta_transactions. */
+export function makutaPaymentBody(p: { operator: string; phone: string; currency: string; amount: number; reference: string; reason: string }) {
+  return { operator: p.operator, accountNumber: p.phone, currency: p.currency, amount: p.amount, thirdPartyReference: p.reference, reason: p.reason };
+}
+
+export type MakutaTransaction = {
+  id: string;
+  thirdPartyReference?: string;
+  currency?: string;
+  amount?: string | number;
+  amountDebited?: string | number;
+  url?: string | null;
+  qr?: string | null;
+  status?: string;
+  otp?: unknown;
+  message?: string;
+};
+
+/** TS = réussi, TF = échoué, TP (ou absent) = en cours. */
+export function makutaOutcome(t: Pick<MakutaTransaction, 'status'>): 'completed' | 'failed' | 'waiting' {
+  const s = String(t.status ?? '').toUpperCase();
+  return s === 'TS' ? 'completed' : s === 'TF' ? 'failed' : 'waiting';
+}
+
+/** Le montant et la devise lus chez Makuta doivent être ceux de la base, sinon : revue par YA YO. */
+export function makutaAmountOk(t: MakutaTransaction, row: { amount: number; currency: string }): boolean {
+  return Number(t.amount) === Number(row.amount) && String(t.currency ?? '').toUpperCase() === row.currency.toUpperCase();
 }

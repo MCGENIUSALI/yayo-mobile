@@ -1,37 +1,65 @@
 import { describe, expect, it } from '@jest/globals';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { makutaConfig, makutaRequest, makutaSign, makutaTokenRequest } from '../makuta';
+import { makutaAmountOk, makutaConfig, makutaOutcome, makutaPaymentBody, makutaRequest, makutaSign, makutaTokenRequest, MAKUTA_OPERATOR } from '../makuta';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
 const verify = (data: string, sig: string) => createVerify('RSA-SHA256').update(data).verify(publicKey, Buffer.from(sig, 'base64'));
+const keys = { MAKUTA_CLIENT_ID: 'id', MAKUTA_CLIENT_SECRET: 'secret', MAKUTA_PRIVATE_KEY: pem, MAKUTA_EXTENSION: 'ext' };
 
-describe('Adaptateur Makuta (pas branché)', () => {
-  const cfg = makutaConfig({ MAKUTA_BASE_URL: 'https://makuta.test/', MAKUTA_CLIENT_ID: 'id', MAKUTA_CLIENT_SECRET: 'secret', MAKUTA_PRIVATE_KEY: pem, MAKUTA_EXTENSION: 'ext' });
+describe('Adaptateur Makuta', () => {
+  const cfg = makutaConfig(keys);
 
-  it('signe en RSA PKCS#1 v1.5 + SHA-256, vérifiable avec la clé publique', async () => {
-    const sig = await makutaSign(pem, '/payments/123');
-    expect(verify('/payments/123', sig)).toBe(true);
-    expect(verify('/payments/124', sig)).toBe(false);
+  it('sandbox → dev, production → prod (sans remplacement possible)', () => {
+    expect(cfg).toMatchObject({ env: 'dev', authUrl: 'https://auth-dev-pg.makuta.cash', pgUrl: 'https://dev-pg.makuta.cash' });
+    expect(makutaConfig({ ...keys, PAYMENT_MODE: 'production', MAKUTA_BASE_URL: 'https://x', MAKUTA_AUTH_URL: 'https://y' })).toMatchObject({
+      env: 'prod', authUrl: 'https://auth-pg.makuta.cash', pgUrl: 'https://pg.makuta.cash',
+    });
   });
 
-  it('POST : signe exactement le JSON compact envoyé', async () => {
-    const { url, init } = await makutaRequest(cfg, 'tok', 'POST', cfg.depositPath, { amount: 5, currency: 'USD' });
-    expect(url).toBe('https://makuta.test/payments');
-    expect(init.body).toBe('{"amount":5,"currency":"USD"}');
+  it('signe l’exemple de la note (JSON compact) en RSA-SHA256 Base64', async () => {
+    const payload = '{"owner":"John Doe","email":"john.doe@example.com"}';
+    expect(verify(payload, await makutaSign(pem, payload))).toBe(true);
+  });
+
+  it('accepte une clé collée avec des \\n littéraux', async () => {
+    const oneLine = pem.trim().replace(/\n/g, '\\n');
+    expect(verify('x', await makutaSign(oneLine, 'x'))).toBe(true);
+  });
+
+  it('POST /api/transactions/ctob : le corps envoyé est exactement celui signé', async () => {
+    const body = makutaPaymentBody({ operator: MAKUTA_OPERATOR['M-Pesa'], phone: '243813456789', currency: 'CDF', amount: 30500, reference: 'ref-1', reason: 'YA YO commande' });
+    const { url, init } = await makutaRequest(cfg, 'tok', 'POST', '/api/transactions/ctob', body);
+    expect(url).toBe('https://dev-pg.makuta.cash/api/transactions/ctob');
+    expect(init.body).toBe('{"operator":"DRC_MPESA","accountNumber":"243813456789","currency":"CDF","amount":30500,"thirdPartyReference":"ref-1","reason":"YA YO commande"}');
     const h = init.headers as Record<string, string>;
+    expect(h.Authorization).toBe('Bearer tok');
     expect(h['X-Extension']).toBe('ext');
     expect(verify(init.body as string, h['X-Signature'])).toBe(true);
   });
 
-  it('GET : signe le chemin', async () => {
-    const { init } = await makutaRequest(cfg, 'tok', 'GET', '/payments/9');
-    expect(verify('/payments/9', (init.headers as Record<string, string>)['X-Signature'])).toBe(true);
+  it('GET signe le chemin exact', async () => {
+    const { init } = await makutaRequest(cfg, 'tok', 'GET', '/api/transactions/abc');
+    expect(init.body).toBeUndefined();
+    expect(verify('/api/transactions/abc', (init.headers as Record<string, string>)['X-Signature'])).toBe(true);
   });
 
-  it('jeton en Basic Auth', () => {
-    const { init } = makutaTokenRequest(cfg);
-    expect((init.headers as Record<string, string>).Authorization).toBe(`Basic ${Buffer.from('id:secret').toString('base64')}`);
+  it('jeton : Basic Auth, formulaire, scope env/opération', () => {
+    const { url, init } = makutaTokenRequest(cfg, 'ctob');
+    expect(url).toBe('https://auth-dev-pg.makuta.cash/oauth2/token');
+    const h = init.headers as Record<string, string>;
+    expect(h.Authorization).toBe(`Basic ${btoa('id:secret')}`);
+    expect(h['Content-Type']).toBe('application/x-www-form-urlencoded');
+    expect(init.body).toBe('grant_type=client_credentials&scope=dev%2Fctob');
+  });
+
+  it('statuts TS / TF / TP et contrôle du montant', () => {
+    expect(makutaOutcome({ status: 'TS' })).toBe('completed');
+    expect(makutaOutcome({ status: 'TF' })).toBe('failed');
+    expect(makutaOutcome({ status: 'TP' })).toBe('waiting');
+    expect(makutaOutcome({})).toBe('waiting');
+    expect(makutaAmountOk({ id: 'x', amount: '5.00', currency: 'USD' }, { amount: 5, currency: 'USD' })).toBe(true);
+    expect(makutaAmountOk({ id: 'x', amount: '5.00', currency: 'CDF' }, { amount: 5, currency: 'USD' })).toBe(false);
   });
 
   it('refuse une clé PKCS#1 avec la commande de conversion', async () => {
