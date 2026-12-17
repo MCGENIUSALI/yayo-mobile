@@ -7,6 +7,8 @@ import { dropoffLine, etaMinutes, incidentLabel, missionPay, missionStage, parce
 import { formatDayTime, plural } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { pickupCodeFor } from '@/domain/seller';
+import { isServerMode } from '@/lib/supabase';
+import { useLiveMap, useShareStatus } from '@/store/liveTracking';
 import { useCourier, useMissionSteps, type MissionStep } from '@/store/useCourier';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -37,6 +39,9 @@ export default function MissionScreen() {
   /** Server mode: the base's answer to the last pick-up code typed. */
   const [serverError, setServerError] = useState<{ code: string; message: string } | null>(null);
   const order = missions.find((o) => o.id === id);
+  // Mode serveur : vraie carte ; sa propre position, partagée avec le client pendant la mission.
+  const live = useLiveMap(isServerMode() ? order?.serverId : undefined, order?.delivery ?? '');
+  const share = useShareStatus();
 
   if (!order) {
     return (
@@ -283,7 +288,12 @@ export default function MissionScreen() {
     <Screen>
       {header}
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <TrackingMap status={order.delivery} width={width} />
+        <TrackingMap
+          status={order.delivery}
+          width={width}
+          live={live}
+          shared={share === 'sharing' && (order.delivery === 'picking_up' || order.delivery === 'delivering')}
+        />
         <View style={styles.content}>{body}</View>
       </ScrollView>
       {footer}

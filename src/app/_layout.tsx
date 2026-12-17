@@ -14,7 +14,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { authGate } from '@/domain/auth';
 import { effectiveMode } from '@/domain/state';
+import { isServerMode } from '@/lib/supabase';
 import { AppStoreProvider, useStore } from '@/store/AppStore';
+import { useShareCourierPosition } from '@/store/liveTracking';
+import { useCourier } from '@/store/useCourier';
 import { useGoogleReturn } from '@/store/useGoogleSignIn';
 import { AccountGateProvider, clearPendingIntent, runIntent, takePendingIntent } from '@/store/useRequireAccount';
 import { color } from '@/theme/tokens';
@@ -43,6 +46,7 @@ export default function RootLayout() {
             <StatusBar style="dark" />
             <AccountGateProvider>
               <RootStack />
+              <CourierPositionSharer />
             </AccountGateProvider>
           </AppStoreProvider>
         </ToastProvider>
@@ -69,6 +73,18 @@ function openedFromSharedLink(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Suivi en direct (D2, L5, L6) : tant que le livreur a une mission en cours (vers
+ * la boutique ou vers le client), son téléphone partage sa position, quel que
+ * soit l'écran ouvert. Rien n'est affiché ici.
+ */
+function CourierPositionSharer() {
+  const { missions } = useCourier();
+  const active = isServerMode() && missions.some((o) => !o.cancellation && (o.delivery === 'picking_up' || o.delivery === 'delivering'));
+  useShareCourierPosition(active);
+  return null;
 }
 
 function RootStack() {
