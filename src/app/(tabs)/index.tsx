@@ -327,7 +327,8 @@ function FeedPost({
   const featured = post.productIds[0] ? products[post.productIds[0]] : undefined;
   const is = (list: SocialToggle) => state.social[list].includes(post.id);
   const toggle = (list: SocialToggle) => dispatch({ type: 'social/toggle', list, id: post.id });
-  const mediaH = Math.round(width * (420 / 402));
+  // US-36 : une vidéo prend plus de hauteur (format 4:5, comme Instagram) ; photos inchangées.
+  const mediaH = Math.round(width * (post.kind === 'video' ? 5 / 4 : 420 / 402));
   const [page, setPage] = useState(0);
   // US-36 : une vidéo seule, ou un carrousel de photos et de vidéos (clips alignés sur media).
   const pages = useMemo<Slide[]>(

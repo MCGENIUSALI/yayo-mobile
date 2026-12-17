@@ -29,7 +29,7 @@ export function captionCut(text: string, width: number, lines: number): number |
   return null;
 }
 
-/** US-36 · Légende d'une publication : « … voir plus » au-delà de `lines` lignes, un toucher la déplie. */
+/** US-36 · Légende d'une publication : « … voir plus » au-delà de `lines` lignes ; un toucher la déplie, un autre la replie. */
 export function ExpandableCaption({
   text,
   width,
@@ -48,9 +48,17 @@ export function ExpandableCaption({
 }) {
   const [open, setOpen] = useState(false);
   const cut = captionCut(text, width, lines);
-  if (open || cut == null) {
+  if (cut == null) {
     return (
       <Text variant="bodyM" color={color} style={style}>
+        {text}
+      </Text>
+    );
+  }
+  // Dépliée : un toucher sur la légende la replie (« voir moins », comme sur Instagram).
+  if (open) {
+    return (
+      <Text variant="bodyM" color={color} style={style} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityHint="Replie la légende">
         {text}
       </Text>
     );
