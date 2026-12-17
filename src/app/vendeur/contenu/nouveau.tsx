@@ -170,7 +170,7 @@ export default function NewPublication() {
             onChange={(k) => patch({ kind: k, media: [], video: undefined, clips: undefined })}
             options={[
               { value: 'video', label: 'Vidéo' },
-              { value: 'photos', label: 'Carrousel' },
+              { value: 'photos', label: 'Photo(s)' },
             ]}
           />
         ) : null}
@@ -196,7 +196,7 @@ export default function NewPublication() {
           </View>
         ) : (
           <View style={{ gap: space.sm }}>
-            <Text variant="labelM">{`Carrousel (${d.media.length}/${MAX_CAROUSEL_PHOTOS}) · photos et vidéos`}</Text>
+            <Text variant="labelM">{`Photo(s) (${d.media.length}/${MAX_CAROUSEL_PHOTOS})`}</Text>
             <View style={styles.photos}>
               {d.media.map((p, i) => {
                 const isClip = d.clips?.[i] != null;
@@ -210,7 +210,7 @@ export default function NewPublication() {
               {room > 0 ? (
                 <PressableScale
                   accessibilityRole="button"
-                  accessibilityLabel="Ajouter des photos ou des vidéos au carrousel"
+                  accessibilityLabel="Ajouter des photos ou des vidéos"
                   onPress={() => {
                     setPickError(null);
                     setCarouselSheet(true);
@@ -227,7 +227,7 @@ export default function NewPublication() {
               ) : null}
             </View>
             <Text variant="caption" color={color.text.tertiary}>
-              Choisis plusieurs photos et vidéos d’un coup. La première sert de couverture.
+              Une seule photo, ou plusieurs d’un coup, vidéos comprises. La première sert de couverture.
             </Text>
           </View>
         )}
@@ -333,7 +333,7 @@ export default function NewPublication() {
       </Sheet>
 
       {/* US-36 · Ajouter au carrousel */}
-      <Sheet visible={carouselSheet} onClose={() => setCarouselSheet(false)} title="Ajouter au carrousel">
+      <Sheet visible={carouselSheet} onClose={() => setCarouselSheet(false)} title="Ajouter des photos">
         <Button label={adding ? 'Préparation…' : 'Galerie : photos et vidéos'} variant="outline" size="M" leadingIcon={ImageIcon} disabled={adding} onPress={() => pickSlides('library')} fill />
         <View style={styles.footer}>
           <Button label="Photo" variant="outline" size="M" leadingIcon={Camera} disabled={adding} onPress={() => pickSlides('camera')} style={{ flex: 1 }} />
