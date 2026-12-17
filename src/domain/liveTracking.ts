@@ -22,6 +22,9 @@ export interface LiveMapData {
   shop: LivePoint;
   dropoff: LivePoint;
   courier: CourierFix | null;
+  /** D2 v2 : plaque et véhicule du livreur pendant la mission. */
+  plate: string | null;
+  transport: string | null;
 }
 
 /** Envoi : pas plus souvent que toutes les 10 s, ou dès 30 m parcourus. */
@@ -76,7 +79,14 @@ export function parseLiveMap(raw: unknown): LiveMapData | null {
   const shop = pt(r.shop);
   const dropoff = pt(r.dropoff);
   if (!shop || !dropoff) return null;
-  return { courierId: typeof r.courier_id === 'string' ? r.courier_id : null, shop, dropoff, courier: parseFix(r.courier) };
+  return {
+    courierId: typeof r.courier_id === 'string' ? r.courier_id : null,
+    shop,
+    dropoff,
+    courier: parseFix(r.courier),
+    plate: typeof r.plate === 'string' && r.plate.trim() ? r.plate.trim() : null,
+    transport: typeof r.transport === 'string' ? r.transport : null,
+  };
 }
 
 /** Une ligne de courier_positions (Realtime) ou l'objet courier de order_live_map. */
@@ -92,3 +102,38 @@ export function parseFix(v: unknown): CourierFix | null {
   const num = (x: unknown) => (x === null || x === undefined || !Number.isFinite(Number(x)) ? null : Number(x));
   return { lat: p.lat, lng: p.lng, heading: num(p.o.heading), speedKmh: num(p.o.speed_kmh), updatedAt: p.o.updated_at };
 }
+
+/** Vitesse moyenne dans Kinshasa, par véhicule (km/h). Pas de trafic en direct : c'est une estimation. */
+export const CITY_SPEED_KMH: Record<string, number> = { Moto: 20, Voiture: 15, Vélo: 12, 'À pied': 5 };
+/** Les rues font un détour par rapport à la ligne droite (même coefficient que le prix au km). */
+export const ROAD_FACTOR = 1.35;
+/** Temps passé chez le vendeur pour récupérer le colis. */
+export const PICKUP_STOP_MIN = 5;
+
+export interface LiveEta {
+  minutes: number;
+  km: number;
+  arrival: Date;
+}
+
+/**
+ * « Arrive dans 8 min · encore 2,4 km » (D2 v2) : distance restante par les rues
+ * (estimée), avant la collecte en passant par la boutique.
+ */
+export function liveEta(map: LiveMapData, delivery: string, now = Date.now()): LiveEta | null {
+  const c = map.courier;
+  if (!c || (delivery !== 'picking_up' && delivery !== 'delivering')) return null;
+  const meters = delivery === 'picking_up' ? metersBetween(c, map.shop) + metersBetween(map.shop, map.dropoff) : metersBetween(c, map.dropoff);
+  const km = (meters / 1000) * ROAD_FACTOR;
+  const speed = CITY_SPEED_KMH[map.transport ?? ''] ?? CITY_SPEED_KMH.Moto!;
+  const minutes = Math.max(1, Math.round((km / speed) * 60 + (delivery === 'picking_up' ? PICKUP_STOP_MIN : 0)));
+  return { minutes, km: Math.round(km * 10) / 10, arrival: new Date(now + minutes * 60_000) };
+}
+
+/** Trajet : gris = déjà parcouru, orange = reste à faire (lignes droites : pas d'itinéraire par les rues). */
+export function routeLines(shop: LivePoint, dropoff: LivePoint, courier: LivePoint | null, delivery: string) {
+  if (!courier) return { done: [] as LivePoint[], todo: [] as LivePoint[], planned: [shop, dropoff] };
+  if (delivery === 'delivering') return { done: [shop, courier], todo: [courier, dropoff], planned: [] as LivePoint[] };
+  return { done: [] as LivePoint[], todo: [courier, shop, dropoff], planned: [] as LivePoint[] };
+}
+

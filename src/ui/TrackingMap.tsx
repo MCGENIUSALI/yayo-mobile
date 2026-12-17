@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { liveLabel, nextStop, type LiveMapData } from '@/domain/liveTracking';
+import { liveLabel, type LiveMapData } from '@/domain/liveTracking';
 import type { DeliveryStatus } from '@/domain/types';
 import { duration, easing } from '@/theme/motion';
 import { color, elevation, radius, space } from '@/theme/tokens';
@@ -72,7 +72,7 @@ function LiveTrackingMap({ status, width, live, shared }: { status: DeliveryStat
       : null;
   return (
     <View style={[styles.map, { height: H * (width / W) }]} accessibilityLabel="Carte du trajet du livreur">
-      <LiveMap shop={live.shop} dropoff={live.dropoff} courier={fix} next={nextStop(live, status)} />
+      <LiveMap shop={live.shop} dropoff={live.dropoff} courier={fix} delivery={status} />
       {chip ? (
         <View style={styles.chip} pointerEvents="none" accessibilityLiveRegion="polite">
           <View style={[styles.dot, { backgroundColor: chip.fresh ? color.bg.success : color.icon.disabled }]} />
@@ -84,7 +84,7 @@ function LiveTrackingMap({ status, width, live, shared }: { status: DeliveryStat
 }
 
 /** L'heure, relue toutes les `ms` (pour « il y a N s »). */
-function useNow(ms: number) {
+export function useNow(ms: number) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), ms);
