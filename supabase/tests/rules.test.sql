@@ -793,3 +793,28 @@ select pg_temp.act(:C);
 select public.courier_set_online(true);
 reset role;
 select pg_temp.ok((select courier_id = :C and delivery = 'assigned' from public.orders where id = :'corder'), 'commande en attente proposée dès la mise en ligne');
+
+/* ---------- Suivi du livreur en direct (20261217000000) ---------- */
+-- Les missions des tests précédents sont closes : seule corder reste.
+update public.orders set delivery = 'delivered' where courier_id = :C and id <> :'corder' and delivery in ('picking_up', 'delivering');
+set role authenticated;
+select pg_temp.act(:C);
+-- Mission proposée mais pas acceptée : rien n'est partagé.
+select pg_temp.ok(not public.courier_report_position(-4.32, 15.31), 'pas de partage avant l’acceptation');
+select public.courier_accept(:'corder'::uuid);
+select pg_temp.ok(public.courier_report_position(-4.32, 15.31, 90, 25, 12), 'position partagée pendant la mission');
+select pg_temp.ok(not public.courier_report_position(48.85, 2.35), 'position hors Kinshasa ignorée');
+select pg_temp.act(:B);
+select pg_temp.ok((select count(*) from public.courier_positions) = 1, 'l’acheteur voit la position');
+select pg_temp.ok((public.order_live_map(:'corder'::uuid) -> 'courier' ->> 'lat')::numeric = -4.32, 'carte D2 : position du livreur');
+select pg_temp.ok(public.order_live_map(:'corder'::uuid) -> 'shop' ->> 'lat' is not null, 'carte D2 : boutique');
+select pg_temp.act(:S);
+select pg_temp.ok((select count(*) from public.courier_positions) = 1, 'la vendeuse voit la position');
+select pg_temp.act(:X);
+select pg_temp.ok((select count(*) from public.courier_positions) = 0, 'position invisible pour un intrus');
+select pg_temp.expect(format($$select public.order_live_map('%s')$$, :'corder'), 'FORBIDDEN');
+select pg_temp.expect($$insert into public.courier_positions (courier_id, lat, lng) values (auth.uid(), -4.3, 15.3)$$, '42501');
+reset role;
+-- Mission terminée : la position s'efface.
+update public.orders set delivery = 'delivered', delivered_at = now() where id = :'corder';
+select pg_temp.ok((select count(*) from public.courier_positions) = 0, 'position effacée après la livraison');

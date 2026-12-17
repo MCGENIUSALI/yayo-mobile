@@ -13,6 +13,7 @@ import { incidentLabel } from '@/domain/courier';
 import { buildTimeline, etaLabel, showReceiptCode, type StepKey } from '@/domain/tracking';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
+import { useLiveMap } from '@/store/liveTracking';
 import { useOpenWithAccount } from '@/store/useRequireAccount';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -47,6 +48,8 @@ export default function TrackingScreen() {
     }, [server]),
   );
   const timeline = useMemo(() => (order ? buildTimeline(order) : []), [order]);
+  // Mode serveur : vraie carte, position du livreur en direct pendant la mission.
+  const live = useLiveMap(isServerMode() && !order?.cancellation ? order?.serverId : undefined, order?.delivery ?? '');
   const enter = [useEnter(0), useEnter(1), useEnter(2), useEnter(3)];
 
   if (!order) {
@@ -81,7 +84,7 @@ export default function TrackingScreen() {
         }}
       />
       <ScrollView showsVerticalScrollIndicator={false}>
-        <TrackingMap status={order.delivery} width={width} />
+        <TrackingMap status={order.delivery} width={width} live={live} />
         <View style={styles.content}>
           <Animated.View entering={enter[0]} style={styles.statusRow}>
             <View>

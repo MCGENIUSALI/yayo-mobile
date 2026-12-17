@@ -42,7 +42,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "YA YO utilise ta position pour placer le point de livraison sur la carte et calculer le prix de la livraison."
+          "locationWhenInUsePermission": "YA YO utilise ta position pour placer le point de livraison sur la carte et calculer le prix de la livraison. Livreur : pendant une mission, ta position est partagée avec le client et le vendeur de la commande."
         }
       ]
     ],
