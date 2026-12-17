@@ -1,11 +1,13 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Film, Link2, Play } from 'lucide-react-native';
+import { Camera, Film, Image as ImageIcon, Link2, Play, Video } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { draftError, MAX_CAPTION, MAX_CAROUSEL_PHOTOS, MAX_LINKED_PRODUCTS, moderateText, newDraft, type ContentDraft, type ContentKind } from '@/domain/content';
+import { products as demoProducts } from '@/domain/catalog';
 import { posts } from '@/domain/feed';
 import type { Photo } from '@/domain/seller';
+import { isServerMode } from '@/lib/supabase';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
@@ -17,13 +19,36 @@ import { BottomBar, Content, Screen } from '@/ui/Layout';
 import { PressableScale } from '@/ui/Pressable';
 import { AddPhotoTile, PhotoTile, SwitchRow } from '@/ui/Seller';
 import { Sheet } from '@/ui/Sheet';
-import { PICK_ERROR, pickPhoto } from '@/ui/pickPhoto';
+import { PICK_ERROR, pickMedia, pickPhoto, type PickedMedia } from '@/ui/pickPhoto';
 import { useRefusal } from '@/ui/SocialSheets';
 import { Text } from '@/ui/Text';
 import { TopAppBar } from '@/ui/TopAppBar';
+import { videoCover } from '@/ui/videoCover';
 
 /** Demo clips shipped with the app (the feed videos), offered when no camera or gallery is available. */
 const DEMO_CLIPS = posts.filter((p) => p.video != null).map((p) => ({ video: p.video!, cover: p.poster ?? p.media[0]! }));
+
+/** One slide of a mixed carousel (US-36): its image, and its clip for a video (null = photo). */
+type Slide = { image: Photo; clip: Photo | null };
+
+/** Demo slides offered when no camera or gallery is available: product pictures, then the feed clips. */
+const DEMO_SLIDES: Slide[] = [
+  ...Object.values(demoProducts)
+    .map((p) => p.image)
+    .filter((x): x is number => x !== undefined)
+    .slice(0, 4)
+    .map((image) => ({ image, clip: null })),
+  ...DEMO_CLIPS.map((c) => ({ image: c.cover, clip: c.video })),
+];
+
+/** Play mark on a video slide's thumbnail. */
+function ClipMark() {
+  return (
+    <View style={styles.clipMark} pointerEvents="none">
+      <Play size={14} color={color.icon.inverse} fill={color.icon.inverse} strokeWidth={0} />
+    </View>
+  );
+}
 
 /** SV2 · Nouvelle publication (and its edit), SV3 · Lier des produits, SV5 · Programmer, SV6b · Quitter sans publier. */
 export default function NewPublication() {
@@ -41,6 +66,7 @@ export default function NewPublication() {
             caption: existing.caption,
             media: existing.media,
             video: existing.video,
+            clips: existing.clips,
             productIds: existing.productIds,
             allowComments: existing.allowComments,
             allowShare: existing.allowShare,
@@ -56,6 +82,8 @@ export default function NewPublication() {
   const [scheduling, setScheduling] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [videoSheet, setVideoSheet] = useState(false);
+  const [carouselSheet, setCarouselSheet] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const patch = (p: Partial<ContentDraft>) => {
@@ -87,6 +115,48 @@ export default function NewPublication() {
     } else setPickError(PICK_ERROR[r.reason]);
   };
 
+  /* US-36 · Carrousel mixte : photos et vidéos, choisies d'un coup dans la galerie. */
+  const room = MAX_CAROUSEL_PHOTOS - d.media.length;
+  const addSlides = (slides: Slide[]) => {
+    setD((x) => {
+      const keep = slides.slice(0, MAX_CAROUSEL_PHOTOS - x.media.length);
+      const clips = [...x.media.map((_, i) => x.clips?.[i] ?? null), ...keep.map((k) => k.clip)];
+      return { ...x, media: [...x.media, ...keep.map((k) => k.image)], clips: clips.some((c) => c != null) ? clips : undefined };
+    });
+    setError(null);
+  };
+  const removeSlide = (i: number) =>
+    setD((x) => {
+      const clips = x.media.map((_, j) => x.clips?.[j] ?? null).filter((_, j) => j !== i);
+      return { ...x, media: x.media.filter((_, j) => j !== i), clips: clips.some((c) => c != null) ? clips : undefined };
+    });
+  const pickSlides = async (source: 'library' | 'camera' | 'film') => {
+    setAdding(true);
+    try {
+      const r: { ok: true; items: PickedMedia[] } | { ok: false; reason: keyof typeof PICK_ERROR } =
+        source === 'library'
+          ? await pickMedia(room)
+          : await pickPhoto('camera', source === 'film' ? ['videos'] : ['images']).then((x) => (x.ok ? { ok: true as const, items: [{ uri: x.uri, video: source === 'film' }] } : x));
+      if (!r.ok) return setPickError(PICK_ERROR[r.reason]);
+      const slides: Slide[] = [];
+      let unreadable = 0;
+      for (const it of r.items) {
+        if (!it.video) slides.push({ image: it.uri, clip: null });
+        else {
+          // The feed card shows the clip's cover until it plays.
+          const cover = await videoCover(it.uri);
+          if (cover) slides.push({ image: cover, clip: it.uri });
+          else unreadable++;
+        }
+      }
+      addSlides(slides);
+      setPickError(unreadable ? 'Une vidéo n’a pas pu être lue : choisis-en une autre.' : null);
+      if (!unreadable) setCarouselSheet(false);
+    } finally {
+      setAdding(false);
+    }
+  };
+
   const back = () => (dirty ? setLeaving(true) : router.back());
   const products = d.productIds.map(byId).filter((p) => !!p);
 
@@ -97,10 +167,10 @@ export default function NewPublication() {
         {!existing ? (
           <Segmented<ContentKind>
             value={d.kind}
-            onChange={(k) => patch({ kind: k, media: [], video: undefined })}
+            onChange={(k) => patch({ kind: k, media: [], video: undefined, clips: undefined })}
             options={[
               { value: 'video', label: 'Vidéo' },
-              { value: 'photos', label: 'Photos' },
+              { value: 'photos', label: 'Carrousel' },
             ]}
           />
         ) : null}
@@ -126,13 +196,39 @@ export default function NewPublication() {
           </View>
         ) : (
           <View style={{ gap: space.sm }}>
-            <Text variant="labelM">{`Photos (${d.media.length}/${MAX_CAROUSEL_PHOTOS})`}</Text>
+            <Text variant="labelM">{`Carrousel (${d.media.length}/${MAX_CAROUSEL_PHOTOS}) · photos et vidéos`}</Text>
             <View style={styles.photos}>
-              {d.media.map((p, i) => (
-                <PhotoTile key={i} photo={p} size={80} label={`Photo ${i + 1}`} onRemove={() => patch({ media: d.media.filter((_, j) => j !== i) })} />
-              ))}
-              {d.media.length < MAX_CAROUSEL_PHOTOS ? <AddPhotoTile size={80} title="Photo du carrousel" onPick={(p: Photo) => patch({ media: [...d.media, p] })} /> : null}
+              {d.media.map((p, i) => {
+                const isClip = d.clips?.[i] != null;
+                return (
+                  <View key={i}>
+                    <PhotoTile photo={p} size={80} label={`${isClip ? 'Vidéo' : 'Photo'} ${i + 1}`} onRemove={() => removeSlide(i)} />
+                    {isClip ? <ClipMark /> : null}
+                  </View>
+                );
+              })}
+              {room > 0 ? (
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel="Ajouter des photos ou des vidéos au carrousel"
+                  onPress={() => {
+                    setPickError(null);
+                    setCarouselSheet(true);
+                  }}
+                  haptic="selection"
+                  scaleTo={pressScale.card}
+                  style={styles.addTile}
+                >
+                  <ImageIcon size={20} color={color.icon.secondary} strokeWidth={2} />
+                  <Text variant="caption" color={color.text.secondary}>
+                    Ajouter
+                  </Text>
+                </PressableScale>
+              ) : null}
             </View>
+            <Text variant="caption" color={color.text.tertiary}>
+              Choisis plusieurs photos et vidéos d’un coup. La première sert de couverture.
+            </Text>
           </View>
         )}
 
@@ -172,7 +268,7 @@ export default function NewPublication() {
         {!verified ? <Alert tone="warning" title="Boutique pas encore vérifiée" body="Tu peux préparer ce contenu en brouillon. Tu le publieras une fois ta vérification validée." /> : null}
         {error ? <Alert tone="danger" title="Il manque une information" body={error} /> : null}
         <Text variant="caption" color={color.text.tertiary}>
-          Mode démo : la vidéo et les photos restent sur ce téléphone, rien n’est envoyé à un serveur.
+          Mode démo : les vidéos et les photos restent sur ce téléphone, rien n’est envoyé à un serveur.
         </Text>
       </Content>
 
@@ -236,6 +332,45 @@ export default function NewPublication() {
         </View>
       </Sheet>
 
+      {/* US-36 · Ajouter au carrousel */}
+      <Sheet visible={carouselSheet} onClose={() => setCarouselSheet(false)} title="Ajouter au carrousel">
+        <Button label={adding ? 'Préparation…' : 'Galerie : photos et vidéos'} variant="outline" size="M" leadingIcon={ImageIcon} disabled={adding} onPress={() => pickSlides('library')} fill />
+        <View style={styles.footer}>
+          <Button label="Photo" variant="outline" size="M" leadingIcon={Camera} disabled={adding} onPress={() => pickSlides('camera')} style={{ flex: 1 }} />
+          <Button label="Filmer" variant="outline" size="M" leadingIcon={Video} disabled={adding} onPress={() => pickSlides('film')} style={{ flex: 1 }} />
+        </View>
+        {pickError ? (
+          <Text variant="bodyS" color={color.text.danger}>
+            {pickError}
+          </Text>
+        ) : null}
+        {/* Server mode: only real photos and videos from the phone. */}
+        {isServerMode() ? null : (
+          <>
+            <Text variant="bodyS" color={color.text.secondary}>
+              Ou ajoute une image ou une vidéo de démo :
+            </Text>
+            <View style={styles.photos}>
+              {DEMO_SLIDES.map((sl, i) => (
+                <PressableScale
+                  key={i}
+                  accessibilityRole="button"
+                  accessibilityLabel={sl.clip ? `Vidéo de démo ${i + 1}` : `Image de démo ${i + 1}`}
+                  onPress={() => {
+                    addSlides([sl]);
+                    setCarouselSheet(false);
+                  }}
+                  scaleTo={pressScale.card}
+                >
+                  <Image source={sl.image} style={styles.demoTile} contentFit="cover" />
+                  {sl.clip ? <ClipMark /> : null}
+                </PressableScale>
+              ))}
+            </View>
+          </>
+        )}
+      </Sheet>
+
       {/* SV6b */}
       <Sheet
         visible={leaving}
@@ -281,4 +416,7 @@ const styles = StyleSheet.create({
   link: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   footer: { flex: 1, flexDirection: 'row', gap: space.md },
   demoClip: { width: 72, height: 100, borderRadius: radius.md },
+  demoTile: { width: 64, height: 64, borderRadius: radius.md },
+  addTile: { width: 80, height: 80, borderRadius: radius.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: color.border.strong, alignItems: 'center', justifyContent: 'center', gap: space.xs },
+  clipMark: { position: 'absolute', left: 6, bottom: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(10,10,11,0.6)', alignItems: 'center', justifyContent: 'center' },
 });

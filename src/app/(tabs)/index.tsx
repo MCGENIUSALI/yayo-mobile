@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import {
   Bell,
   Bookmark,
@@ -10,6 +10,7 @@ import {
   Play,
   Radio,
   Repeat2,
+  RotateCcw,
   Search,
   Share2,
   ShoppingCart,
@@ -17,7 +18,7 @@ import {
   Tag,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -28,21 +29,20 @@ import { followingFeed, formatCount } from '@/domain/feed';
 import { formatDayTime } from '@/domain/format';
 import { formatFC, formatUSD } from '@/domain/money';
 import { socialCount, type SocialToggle } from '@/domain/state';
-import type { Post, Product } from '@/domain/types';
-import { useStore, type CatalogStatus } from '@/store/AppStore';
+import type { Post } from '@/domain/types';
+import { useStore } from '@/store/AppStore';
 import { duration, pressScale, spring } from '@/theme/motion';
 import { color, HIT, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { CartButton } from '@/ui/CartButton';
 import { iconFor } from '@/ui/categoryIcons';
-import { ProductImage } from '@/ui/Commerce';
-import { useEnter } from '@/ui/Feedback';
+import { ExpandableCaption } from '@/ui/ExpandableCaption';
+import { FeedVideo } from '@/ui/FeedVideo';
 import { Segmented } from '@/ui/Form';
 import { haptic, PressableScale } from '@/ui/Pressable';
 import { QuickBuySheet } from '@/ui/QuickBuySheet';
 import { FollowButton, ShopAvatar } from '@/ui/Social';
 import { CommentsSheet, ShareSheet, useFeed } from '@/ui/SocialSheets';
-import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
 
 /** B1 : catégories Mode (seul univers ouvert) puis Promo, qui ouvre le filtre « En promo » dans Explorer. */
@@ -56,11 +56,12 @@ const CATEGORIES: { label: string; icon: LucideIcon; id: string }[] = [
 
 type HomeTab = 'foryou' | 'following' | 'lives';
 
-/** B1 · Accueil + SC3: search, categories, promo, shop feed (Pour toi, Abonnements, Lives), then the catalogue grid. */
+/** B1 · Accueil + SC3: search, categories, promo, then the shop feed (Pour toi, Abonnements, Lives). US-36 : plus de grille produits en fin de fil. */
 export default function Home() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { state, dispatch, catalog } = useStore();
+  const { state, dispatch } = useStore();
+  const focused = useIsFocused();
   const feed = useFeed();
   const [tab, setTab] = useState<HomeTab>('foryou');
   const [sheetProduct, setSheetProduct] = useState<string | null>(null);
@@ -72,8 +73,12 @@ export default function Home() {
     dispatch({ type: 'content/track', postId, metric: 'click', productId });
     setSheetProduct(productId);
   };
-  const cardW = (width - space.screen * 2 - space.md) / 2;
-  const grid = Object.values(products);
+  // US-36 : la publication la plus visible lit sa vidéo ; ses voisines préparent la leur.
+  const [activeIndex, setActiveIndex] = useState(0);
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
+    const first = viewableItems.find((v) => v.isViewable && v.index != null);
+    if (first?.index != null) setActiveIndex(first.index);
+  }, []);
 
   return (
     <View style={styles.screen}>
@@ -105,6 +110,8 @@ export default function Home() {
         keyExtractor={(p) => p.id}
         contentContainerStyle={{ paddingBottom: space.screen }}
         showsVerticalScrollIndicator={false}
+        onViewableItemsChanged={onViewable}
+        viewabilityConfig={VIEWABILITY}
         ListHeaderComponent={
           <View style={{ gap: space.lg, paddingBottom: space.md }}>
             <View style={styles.searchRow}>
@@ -160,26 +167,15 @@ export default function Home() {
           </View>
         }
         ListEmptyComponent={tab === 'lives' ? <LivesList lives={lives} /> : <EmptyFeed following={tab === 'following'} onDiscover={() => setTab('foryou')} />}
-        renderItem={({ item }) => (
-          <FeedPost post={item} width={width} onBuy={(productId) => buy(item.id, productId)} onComments={() => setCommentsOn(item)} onShare={() => setShareOn(item)} />
+        renderItem={({ item, index }) => (
+          <FeedPost
+            post={item}
+            width={width}
+            active={focused && index === activeIndex}
+            preload={Math.abs(index - activeIndex) <= 1}
+            onBuy={(productId) => buy(item.id, productId)} onComments={() => setCommentsOn(item)} onShare={() => setShareOn(item)} />
         )}
         ItemSeparatorComponent={() => <View style={{ height: space.lg }} />}
-        ListFooterComponent={
-          <View style={styles.gridWrap}>
-            <Text variant="h4" accessibilityRole="header">
-              Sélection du moment
-            </Text>
-            {grid.length === 0 ? (
-              <CatalogNotice status={catalog.status} message={catalog.message} onRetry={catalog.reload} />
-            ) : (
-              <View style={styles.grid}>
-                {grid.map((p, i) => (
-                  <ProductCard key={p.id} product={p} index={i} width={cardW} />
-                ))}
-              </View>
-            )}
-          </View>
-        }
       />
       <QuickBuySheet productId={sheetProduct} onClose={() => setSheetProduct(null)} />
       <CommentsSheet post={commentsOn} onClose={() => setCommentsOn(null)} resumeHref="/" />
@@ -189,6 +185,8 @@ export default function Home() {
 }
 
 /** Lives of the shops: on air first, then the scheduled ones by start time. */
+const VIEWABILITY = { itemVisiblePercentThreshold: 60 };
+
 function liveList(items: Record<string, ContentItem>): ContentItem[] {
   const now = new Date().toISOString();
   return Object.values(items)
@@ -266,32 +264,6 @@ function LivesList({ lives }: { lives: ContentItem[] }) {
 
 /* ---------- Promo Banner (1002:584) ---------- */
 
-/** Server mode: what the grid shows while the catalogue is read, if it failed, or when no shop has a product online yet. */
-function CatalogNotice({ status, message, onRetry }: { status: CatalogStatus; message?: string; onRetry: () => void }) {
-  if (status === 'loading') {
-    return (
-      <Text variant="bodyM" color={color.text.secondary}>
-        Chargement du catalogue…
-      </Text>
-    );
-  }
-  if (status === 'error') {
-    return (
-      <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-        <Text variant="bodyM" color={color.text.secondary}>
-          {message ?? 'Le catalogue YA YO n’a pas pu être chargé.'}
-        </Text>
-        <Button label="Réessayer" variant="secondary" onPress={onRetry} />
-      </View>
-    );
-  }
-  return (
-    <Text variant="bodyM" color={color.text.secondary}>
-      Aucun produit en ligne pour l’instant. Les boutiques validées par YA YO apparaîtront ici.
-    </Text>
-  );
-}
-
 function PromoBanner() {
   const go3 = products['jbl-go-3'];
   // The banner promotes a demo product: hidden when the catalogue comes from the server.
@@ -325,17 +297,25 @@ function PromoBanner() {
   );
 }
 
-/* ---------- Feed Post (1002:400, SC3 1055:443) ---------- */
+/* ---------- Feed Post (1002:400, SC3 1055:443, US-36) ---------- */
+
+type Slide = { image: number | string | undefined; clip: number | string | null };
 
 function FeedPost({
   post,
   width,
+  active,
+  preload,
   onBuy,
   onComments,
   onShare,
 }: {
   post: Post;
   width: number;
+  /** US-36 : la publication la plus visible de l'accueil ; elle seule lit sa vidéo. */
+  active: boolean;
+  /** Prépare le lecteur (la publication visible et ses voisines). */
+  preload: boolean;
   onBuy: (productId: string) => void;
   onComments: () => void;
   onShare: () => void;
@@ -349,7 +329,13 @@ function FeedPost({
   const toggle = (list: SocialToggle) => dispatch({ type: 'social/toggle', list, id: post.id });
   const mediaH = Math.round(width * (420 / 402));
   const [page, setPage] = useState(0);
-  const pages = post.kind === 'video' ? post.media.slice(0, 1) : post.media;
+  // US-36 : une vidéo seule, ou un carrousel de photos et de vidéos (clips alignés sur media).
+  const pages = useMemo<Slide[]>(
+    () => (post.kind === 'video' ? [{ image: post.poster ?? post.media[0], clip: post.video ?? null }] : post.media.map((image, i) => ({ image, clip: post.clips?.[i] ?? null }))),
+    [post],
+  );
+  const [ended, setEnded] = useState(false);
+  const [replay, setReplay] = useState(0);
 
   const burst = useSharedValue(0);
   const burstStyle = useAnimatedStyle(() => ({ opacity: burst.value, transform: [{ scale: 0.6 + burst.value * 0.6 }] }));
@@ -393,52 +379,85 @@ function FeedPost({
         </PressableScale>
       </View>
 
-      {/* Web : touchAction laisse le navigateur faire défiler le fil (vertical) et le carrousel (horizontal) quand le doigt part d'une publication ; sans lui, gesture-handler pose touch-action: none. */}
-      <GestureDetector gesture={taps} touchAction="manipulation">
-        <View
-          style={[styles.media, { height: mediaH }]}
-          accessible={post.kind === 'video'}
-          accessibilityRole={post.kind === 'video' ? 'button' : undefined}
-          accessibilityLabel={post.kind === 'video' ? `Vidéo de ${shop.name}` : undefined}
-          accessibilityHint={post.kind === 'video' ? 'Ouvre le fil vidéo' : undefined}
-        >
-          <FlatList
-            data={pages}
-            horizontal
-            pagingEnabled
-            // Web : scrollEnabled={false} pose touch-action: none (react-native-web) et bloque le défilement du fil depuis une photo seule.
-            scrollEnabled={pages.length > 1 || Platform.OS === 'web'}
-            showsHorizontalScrollIndicator={false}
-            keyExtractor={(_, i) => String(i)}
-            onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
-            getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-            renderItem={({ item: m, index }) => (
-              <Image
-                source={m}
-                style={{ width, height: mediaH }}
-                contentFit="cover"
-                transition={160}
-                accessibilityLabel={post.kind === 'video' ? undefined : `Photo ${index + 1} sur ${pages.length} de ${shop.name}`}
-              />
-            )}
-          />
-          <View style={styles.counter} pointerEvents="none">
-            <Text variant="labelS" color={color.text.inverse}>
-              {post.kind === 'video' ? 'Vidéo' : `${page + 1}/${Math.max(pages.length, 1)}`}
-            </Text>
-          </View>
-          {post.kind === 'video' ? (
-            <View style={styles.playWrap} pointerEvents="none">
-              <View style={styles.play}>
-                <Play size={28} color={color.icon.inverse} fill={color.icon.inverse} strokeWidth={0} />
+      <View>
+        {/* Web : touchAction laisse le navigateur faire défiler le fil (vertical) et le carrousel (horizontal) quand le doigt part d'une publication ; sans lui, gesture-handler pose touch-action: none. */}
+        <GestureDetector gesture={taps} touchAction="manipulation">
+          <View
+            style={[styles.media, { height: mediaH }]}
+            accessible={post.kind === 'video'}
+            accessibilityRole={post.kind === 'video' ? 'button' : undefined}
+            accessibilityLabel={post.kind === 'video' ? `Vidéo de ${shop.name}` : undefined}
+            accessibilityHint={post.kind === 'video' ? 'Ouvre le fil vidéo' : undefined}
+          >
+            <FlatList
+              data={pages}
+              horizontal
+              pagingEnabled
+              // Web : scrollEnabled={false} pose touch-action: none (react-native-web) et bloque le défilement du fil depuis une photo seule.
+              scrollEnabled={pages.length > 1 || Platform.OS === 'web'}
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(_, i) => String(i)}
+              // onScroll, pas onMomentumScrollEnd : le web ne l'émet pas, et la vidéo d'un carrousel doit partir dès qu'elle est affichée.
+              onScroll={(e) => {
+                const next = Math.round(e.nativeEvent.contentOffset.x / width);
+                if (next !== page) setPage(next);
+              }}
+              scrollEventThrottle={32}
+              getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+              renderItem={({ item: slide, index }) => (
+                <View style={{ width, height: mediaH }}>
+                  {slide.image != null ? (
+                    <Image
+                      source={slide.image}
+                      style={StyleSheet.absoluteFill}
+                      contentFit="cover"
+                      transition={160}
+                      accessibilityLabel={post.kind === 'video' ? undefined : `${slide.clip ? 'Vidéo' : 'Photo'} ${index + 1} sur ${pages.length} de ${shop.name}`}
+                    />
+                  ) : null}
+                  {/* US-36 : lecture automatique et muette ; une vidéo de carrousel tourne en boucle tant qu'elle est affichée. */}
+                  {slide.clip != null && preload && index === page ? (
+                    <FeedVideo source={slide.clip} playing={active && !ended} loop={post.kind !== 'video'} replay={replay} onEnded={post.kind === 'video' ? () => setEnded(true) : undefined} />
+                  ) : null}
+                </View>
+              )}
+            />
+            {/* US-36 : plus de badge « Vidéo » ni « 1/4 » ; un carrousel montre ses points de page. */}
+            {pages.length > 1 ? (
+              <View style={styles.dots} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {pages.map((_, i) => (
+                  <View key={i} style={[styles.dot, i === page && styles.dotOn]} />
+                ))}
               </View>
-            </View>
-          ) : null}
-          <Animated.View style={[styles.playWrap, burstStyle]} pointerEvents="none">
-            <Heart size={96} color={color.icon.inverse} fill={color.bg.accent} strokeWidth={1} />
-          </Animated.View>
-        </View>
-      </GestureDetector>
+            ) : null}
+            {post.kind === 'video' && !active && !ended ? (
+              <View style={styles.playWrap} pointerEvents="none">
+                <View style={styles.play}>
+                  <Play size={28} color={color.icon.inverse} fill={color.icon.inverse} strokeWidth={0} />
+                </View>
+              </View>
+            ) : null}
+            <Animated.View style={[styles.playWrap, burstStyle]} pointerEvents="none">
+              <Heart size={96} color={color.icon.inverse} fill={color.bg.accent} strokeWidth={1} />
+            </Animated.View>
+          </View>
+        </GestureDetector>
+        {/* US-36 · Fin de la vidéo dans le fil : la revoir, ou passer aux Réels en plein écran. Hors du GestureDetector : un toucher sur un bouton n'ouvre pas la vidéo. */}
+        {ended ? (
+          <View style={styles.ended}>
+            <Button
+              label="Revoir la vidéo"
+              variant="secondary"
+              leadingIcon={RotateCcw}
+              onPress={() => {
+                setEnded(false);
+                setReplay((r) => r + 1);
+              }}
+            />
+            <Button label="Regarder les autres Réels" variant="accent" onPress={open} />
+          </View>
+        ) : null}
+      </View>
 
       <View style={styles.actionsRow}>
         <PostAction
@@ -470,9 +489,7 @@ function FeedPost({
         <PostAction icon={Flag} label="Signaler" onPress={onShare} />
       </View>
 
-      <Text variant="bodyM" numberOfLines={3} style={styles.caption}>
-        {post.caption}
-      </Text>
+      <ExpandableCaption text={post.caption} width={width - space.lg * 2} style={styles.caption} />
 
       {featured && item?.buyButton !== false ? (
         <View style={styles.buyRow}>
@@ -536,35 +553,6 @@ function PostAction({
       <Icon size={24} color={tint} fill={active ? tint : 'transparent'} strokeWidth={2} />
       {count != null ? <Text variant="labelM">{formatCount(count)}</Text> : null}
     </PressableScale>
-  );
-}
-
-/* ---------- Product Card (1000:325) ---------- */
-
-function ProductCard({ product, index, width }: { product: Product; index: number; width: number }) {
-  const entering = useEnter(index);
-  const out = product.stock <= 0;
-  return (
-    <Animated.View entering={entering} style={{ width }}>
-      <PressableScale
-        accessibilityLabel={`${product.shortName}, ${formatFC(product.price)}${out ? ', en rupture' : ''}`}
-        onPress={() => router.push({ pathname: '/produit/[id]', params: { id: product.id } })}
-        scaleTo={pressScale.card}
-        style={styles.card}
-      >
-        <ProductImage product={product} style={{ width: '100%', aspectRatio: 1 }} rounded={radius.md} />
-        <View style={{ gap: 2 }}>
-          <Text variant="labelM" numberOfLines={2}>
-            {product.shortName}
-          </Text>
-          <Text variant="bodyS" color={color.text.secondary} numberOfLines={1}>
-            {getShop(product.shopId).name}
-          </Text>
-        </View>
-        <Text variant="priceS">{formatFC(product.price)}</Text>
-        {out ? <Badge label="Rupture" tone="neutral" /> : null}
-      </PressableScale>
-    </Animated.View>
   );
 }
 
@@ -634,17 +622,11 @@ const styles = StyleSheet.create({
   postShop: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md },
   more: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   media: { backgroundColor: color.bg.surfaceSunken, overflow: 'hidden' },
-  counter: {
-    position: 'absolute',
-    top: space.md,
-    right: space.md,
-    paddingHorizontal: space.sm,
-    height: 24,
-    borderRadius: radius.full,
-    backgroundColor: 'rgba(10,10,11,0.72)',
-    justifyContent: 'center',
-  },
   playWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  dots: { position: 'absolute', left: 0, right: 0, bottom: space.md, flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.55)' },
+  dotOn: { backgroundColor: '#fff' },
+  ended: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10,10,11,0.55)', alignItems: 'center', justifyContent: 'center', gap: space.md },
   play: {
     width: 64,
     height: 64,
@@ -663,7 +645,4 @@ const styles = StyleSheet.create({
   live: { flexDirection: 'row', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.sm, alignItems: 'center' },
   liveCover: { width: 96, height: 128, borderRadius: radius.md, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   liveBadge: { position: 'absolute', top: space.xs, left: space.xs, borderRadius: radius.full, paddingHorizontal: space.sm, paddingVertical: 2 },
-  gridWrap: { padding: space.screen, gap: space.md },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  card: { backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.sm, gap: space.sm },
 });

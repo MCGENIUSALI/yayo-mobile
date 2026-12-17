@@ -48,3 +48,31 @@ export const PICK_ERROR: Record<Exclude<PickResult, { ok: true }>['reason'], str
   denied: 'Autorise l’accès à l’appareil photo ou à tes photos dans les réglages du téléphone.',
   unavailable: 'L’appareil photo n’est pas disponible ici : choisis une image de démo.',
 };
+
+export type PickedMedia = { uri: string; video: boolean };
+export type PickManyResult = { ok: true; items: PickedMedia[] } | { ok: false; reason: 'cancelled' | 'denied' | 'unavailable' };
+
+/**
+ * Mixed carousel (US-36): several photos and videos picked at once in the gallery
+ * (`limit` = slots left). Photos are shrunk like single ones; videos are kept as they are.
+ */
+export async function pickMedia(limit: number): Promise<PickManyResult> {
+  try {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return { ok: false, reason: 'denied' };
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images', 'videos'],
+      allowsMultipleSelection: true,
+      selectionLimit: Math.max(1, limit),
+      orderedSelection: true,
+      quality: 0.8,
+      videoMaxDuration: 60,
+    });
+    if (r.canceled || !r.assets?.length) return { ok: false, reason: 'cancelled' };
+    const items: PickedMedia[] = [];
+    for (const a of r.assets.slice(0, limit)) items.push(a.type === 'video' ? { uri: a.uri, video: true } : { uri: await shrink(a), video: false });
+    return { ok: true, items };
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}

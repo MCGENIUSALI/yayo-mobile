@@ -1,11 +1,11 @@
-import { useEvent } from 'expo';
+import { useEvent, useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { ArrowLeft, Bookmark, Heart, MessageCircle, Pause, Repeat2, Search, Share2, Volume2 } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState as RNAppState, FlatList, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState as RNAppState, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   FadeIn,
@@ -25,6 +25,7 @@ import { useStore } from '@/store/AppStore';
 import { duration, pressScale, spring } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
+import { ExpandableCaption } from '@/ui/ExpandableCaption';
 import { useToast } from '@/ui/Feedback';
 import { haptic, PressableScale } from '@/ui/Pressable';
 import { QuickBuySheet } from '@/ui/QuickBuySheet';
@@ -75,6 +76,19 @@ export default function VideoFeed() {
     }
   }, []);
 
+  // US-36 : une vidéo terminée enchaîne sur la suivante ; après la dernière, le fil reprend au début.
+  const list = useRef<FlatList<Post>>(null);
+  const next = useCallback(
+    (from: number) => {
+      if (data.length < 2) return;
+      const to = from + 1 < data.length ? from + 1 : 0;
+      list.current?.scrollToIndex({ index: to, animated: true });
+      setActive(to);
+      setPausedId(null);
+    },
+    [data.length],
+  );
+
   const switchTab = (next: FeedTab) => {
     if (next === tab) return;
     haptic('selection');
@@ -87,6 +101,7 @@ export default function VideoFeed() {
       <StatusBar style="light" />
       {height > 0 && data.length > 0 ? (
         <FlatList
+          ref={list}
           key={tab}
           data={data}
           keyExtractor={(p) => p.id}
@@ -111,6 +126,7 @@ export default function VideoFeed() {
               preload={Math.abs(index - active) <= 1}
               paused={pausedId === item.id}
               onTogglePause={() => setPausedId((id) => (id === item.id ? null : item.id))}
+              onEnded={() => next(index)}
               onBuy={(productId) => {
                 dispatch({ type: 'content/track', postId: item.id, metric: 'click', productId });
                 setSheetProduct(productId);
@@ -189,6 +205,7 @@ function VideoPage({
   preload,
   paused,
   onTogglePause,
+  onEnded,
   onBuy,
   onComments,
   onShare,
@@ -199,11 +216,14 @@ function VideoPage({
   preload: boolean;
   paused: boolean;
   onTogglePause: () => void;
+  /** US-36 : fin de la vidéo, le fil passe à la suivante. */
+  onEnded: () => void;
   onBuy: (productId: string) => void;
   onComments: () => void;
   onShare: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { state, dispatch } = useStore();
   const toast = useToast();
   const reduced = useReducedMotion();
@@ -212,7 +232,8 @@ function VideoPage({
   const featured = item?.buyButton === false ? undefined : post.productIds[0];
 
   const player = useVideoPlayer(preload && post.video != null ? post.video : null, (p) => {
-    p.loop = true;
+    // US-36 : plus de boucle, la fin de la vidéo enchaîne sur la suivante.
+    p.loop = false;
     p.muted = true;
     p.timeUpdateEventInterval = 0.25;
   });
@@ -221,6 +242,14 @@ function VideoPage({
     if (playing && !paused) player.play();
     else player.pause();
   }, [player, playing, paused]);
+  // useEventListener always calls the latest onEnded.
+  useEventListener(player, 'playToEnd', () => {
+    if (playing) onEnded();
+  });
+  // Revenue à l'écran (fil qui reprend au début, retour en arrière), une vidéo déjà finie repart du début.
+  useEffect(() => {
+    if (playing && player.duration > 0 && player.currentTime >= player.duration - 0.25) player.replay();
+  }, [player, playing]);
 
   const is = (list: SocialToggle, id: string) => state.social[list].includes(id);
   const toggle = (list: SocialToggle) => dispatch({ type: 'social/toggle', list, id: post.id });
@@ -315,9 +344,7 @@ function VideoPage({
           </Text>
           <FollowButton shopId={shop.id} tone="chip" />
         </View>
-        <Text variant="bodyM" color={color.text.inverse} numberOfLines={2} style={[styles.caption, styles.shadow]}>
-          {post.caption}
-        </Text>
+        <ExpandableCaption text={post.caption} width={width - space.lg * 2 - 72} lines={2} color={color.text.inverse} moreColor={color.text.inverse} style={[styles.caption, styles.shadow]} />
         <View style={styles.sound}>
           <Volume2 size={14} color={color.icon.inverse} strokeWidth={2} />
           <Text variant="caption" color={color.text.inverse} numberOfLines={1}>

@@ -42,14 +42,12 @@ function TabItem({ focused, label, Icon, badge, onPress }: { focused: boolean; l
           </View>
         ) : null}
       </View>
-      <Text variant={focused ? 'labelS' : 'caption'} color={focused ? color.text.primary : color.text.tertiary} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-        {label}
-      </Text>
+      {/* US-36 : icônes seules, sans libellé ; le nom reste lu par le lecteur d'écran (accessibilityLabel). */}
     </PressableScale>
   );
 }
 
-/** Bottom Navigation (Figma 998:437), shared by the buyer and seller apps. */
+/** Bottom Navigation (Figma 998:437), shared by the buyer, seller and courier apps. US-36 : sans libellés. */
 export function BottomNavigation({ state, navigateToTab, tabs, badges }: BottomTabBarProps & { tabs: TabSpec; badges?: Record<string, number> }) {
   const insets = useSafeAreaInsets();
   return (

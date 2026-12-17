@@ -297,6 +297,11 @@ export interface Post {
   media: (number | string)[];
   /** Video: first frame, shown while the clip loads. */
   poster?: number | string;
+  /**
+   * Mixed carousel (US-36): the clip of each slide, aligned on `media`, which keeps its image
+   * (the photo, or the clip's cover). null = a photo. Absent = photos only.
+   */
+  clips?: (number | string | null)[];
   /** Products tagged in the post, first one is featured. */
   productIds: string[];
   /** Counts before the current buyer's own like / save / repost. */

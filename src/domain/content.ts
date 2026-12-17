@@ -51,11 +51,13 @@ export interface ContentItem {
   kind: ContentKind;
   status: ContentStatus;
   caption: string;
-  /** Photos (carousel), or the video cover. */
+  /** Photos (carousel), or the video cover. In a mixed carousel, a video slide keeps its cover here. */
   media: Photo[];
   video?: Photo;
   /** Video: first frame. */
   poster?: Photo;
+  /** Mixed carousel (US-36): the clip of each slide, aligned on `media` (null = photo). */
+  clips?: (Photo | null)[];
   /** Linked products (5 max). */
   productIds: string[];
   allowComments: boolean;
@@ -185,6 +187,8 @@ export interface ContentDraft {
   caption: string;
   media: Photo[];
   video?: Photo;
+  /** Mixed carousel (US-36): the clip of each slide, aligned on `media` (null = photo). */
+  clips?: (Photo | null)[];
   productIds: string[];
   allowComments: boolean;
   allowShare: boolean;
@@ -199,8 +203,8 @@ export function newDraft(kind: ContentKind): ContentDraft {
 /** What blocks publishing; `linkable` = ids the seller may link (online, in stock). */
 export function draftError(d: ContentDraft, linkable: string[]): string | null {
   if (d.kind === 'video' && !d.video) return 'Ajoute une vidéo.';
-  if (d.kind === 'photos' && d.media.length === 0) return 'Ajoute au moins une photo.';
-  if (d.kind === 'photos' && d.media.length > MAX_CAROUSEL_PHOTOS) return `${MAX_CAROUSEL_PHOTOS} photos au maximum.`;
+  if (d.kind === 'photos' && d.media.length === 0) return 'Ajoute au moins une photo ou une vidéo.';
+  if (d.kind === 'photos' && d.media.length > MAX_CAROUSEL_PHOTOS) return `${MAX_CAROUSEL_PHOTOS} photos et vidéos au maximum.`;
   if (d.kind === 'story' && d.media.length === 0) return 'Ajoute une photo pour ta story.';
   if (d.caption.length > MAX_CAPTION) return `La légende fait ${MAX_CAPTION} caractères au maximum.`;
   if (d.productIds.length > MAX_LINKED_PRODUCTS) return `${MAX_LINKED_PRODUCTS} produits liés au maximum.`;
@@ -270,6 +274,14 @@ export function percentChange(current: number, previous: number): number | null 
   return Math.round(((current - previous) / previous) * 100);
 }
 
+/* ---------- Mixed carousel (US-36) ---------- */
+
+/** The clips of a mixed carousel, aligned on its media; undefined when it holds photos only. */
+export function carouselClips(x: { kind: ContentKind; media: Photo[]; clips?: (Photo | null)[] }): (Photo | null)[] | undefined {
+  if (x.kind !== 'photos' || !x.clips?.some((c) => c != null)) return undefined;
+  return x.media.map((_, i) => x.clips?.[i] ?? null);
+}
+
 /* ---------- Buyer feed ---------- */
 
 /** A published video or photo content, as the buyer feed shows it. */
@@ -282,6 +294,7 @@ export function toPost(item: ContentItem, commentCount: number): Post {
     video: item.video,
     media: item.media,
     poster: item.poster,
+    clips: carouselClips(item),
     // Only products the buyer app can open (a product created in the seller demo has no buyer page yet).
     productIds: item.productIds.filter((id) => !!catalog[id]),
     likes: item.stats.likes,
@@ -325,6 +338,7 @@ const SEED_COMMENT_IDS = new Map<string, number>([
 export function seedContent(now: string): ContentState {
   const ago = (h: number) => new Date(ms(now) - h * 3_600_000).toISOString();
   const go3 = staticPosts.find((p) => p.id === 'P-go3')!;
+  const tune = staticPosts.find((p) => p.id === 'P-tune')!;
   const base = { allowComments: true, allowShare: true, buyButton: true };
   const item = (i: Omit<ContentItem, 'allowComments' | 'allowShare' | 'buyButton' | 'updatedAt'> & Partial<ContentItem>): ContentItem => ({
     ...base,
@@ -353,7 +367,9 @@ export function seedContent(now: string): ContentState {
       kind: 'photos',
       status: 'published',
       caption: 'Tune 520BT en 30 secondes : pliable, 57 h d’autonomie, livré en 24 h.',
-      media: staticPosts.find((p) => p.id === 'P-tune')!.media,
+      // Mixed carousel (US-36): a photo, then the clip with its cover.
+      media: [tune.media[0]!, tune.poster!],
+      clips: [null, tune.video!],
       productIds: ['P-3'],
       createdAt: ago(30),
       publishedAt: ago(30),
@@ -682,6 +698,7 @@ export function contentReduce(c: ContentState, a: ContentAction, ctx: ContentCtx
         media: d.media,
         video: d.video,
         poster: existing?.poster,
+        clips: carouselClips(d),
         productIds: d.productIds,
         allowComments: d.allowComments,
         allowShare: d.allowShare,

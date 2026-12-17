@@ -176,7 +176,7 @@ export default function SellerContents() {
         {verified ? (
           <>
             <AddRow icon={Video} title="Vidéo produit" subtitle="Filme ou importe, puis lie jusqu’à 5 produits" onPress={() => go(() => setAdding(false), { pathname: '/vendeur/contenu/nouveau', params: { kind: 'video' } })} />
-            <AddRow icon={ImageIcon} title="Photos produit" subtitle="Jusqu’à 10 photos en carrousel" onPress={() => go(() => setAdding(false), { pathname: '/vendeur/contenu/nouveau', params: { kind: 'photos' } })} />
+            <AddRow icon={ImageIcon} title="Carrousel" subtitle="Jusqu’à 10 photos et vidéos" onPress={() => go(() => setAdding(false), { pathname: '/vendeur/contenu/nouveau', params: { kind: 'photos' } })} />
             <AddRow icon={Sparkles} title="Story · 24 h" subtitle="Coulisses, arrivages, promos du jour" onPress={() => go(() => setAdding(false), '/vendeur/contenu/story')} />
             <AddRow icon={CalendarClock} title="Programmer un live" subtitle="Présente tes produits en direct" onPress={() => go(() => setAdding(false), '/vendeur/live/nouveau')} />
             <Alert tone="info" icon={ShieldCheck} title="Tout achat passe par le séquestre YA YO" body="Les acheteurs commandent depuis ton contenu et tu es payé à la livraison." />

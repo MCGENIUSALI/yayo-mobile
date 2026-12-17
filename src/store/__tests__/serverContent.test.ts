@@ -37,6 +37,16 @@ describe('serverContent mapping', () => {
     expect(it.stats).toMatchObject({ likes: 2, saves: 2, views: 0, sales: 0 });
   });
 
+  it('US-36 · a mixed carousel keeps its clips in order, each shown by its cover until it plays', () => {
+    const mixed = { ...row, media_paths: ['u1/posts/a-0.jpg', 'u1/posts/a-1.mp4', 'u1/posts/a-2.MOV'] };
+    const it = toContentItem(mixed, undefined, { liked: false, saved: false }, url);
+    expect(it.kind).toBe('photos');
+    expect(it.media).toEqual([url('u1/posts/a-0.jpg'), url('u1/posts/a-1-cover.jpg'), url('u1/posts/a-2-cover.jpg')]);
+    expect(it.clips).toEqual([null, url('u1/posts/a-1.mp4'), url('u1/posts/a-2.MOV')]);
+    // Photos only: no clips at all.
+    expect(toContentItem(row, undefined, { liked: false, saved: false }, url).clips).toBeUndefined();
+  });
+
   it('a post masked by YA YO is « Masqué » for its shop, archived is a draft', () => {
     expect(toContentItem({ ...row, status: 'masked', masked_reason: 'Coordonnées dans la légende' }, undefined, { liked: false, saved: false }, url)).toMatchObject({
       status: 'hidden',
