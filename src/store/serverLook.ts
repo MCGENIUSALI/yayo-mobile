@@ -5,7 +5,8 @@ import { normalizeSite, type SiteSettings } from '@/domain/minisite';
 import { resolveTheme, type ButtonKey, type CardKey, type FontKey, type PaletteKey, type TemplateKey } from '@/domain/shopTemplates';
 import { supabase } from '@/lib/supabase';
 import { rpcFailure, type OrdersFailure } from './serverOrders';
-import type { ServerRules } from './serverRules';
+import { loadRules, type ServerRules } from './serverRules';
+import { depositFunction } from './serverPayments';
 
 /**
  * US-33 · Apparence Premium de la boutique (migration 20261204000000_premium_look.sql).
@@ -509,7 +510,7 @@ export async function payPremium(plan: PremiumPlan, msisdn: string, c?: Supabase
   const r = await rpc<string>(db, 'start_premium_payment', { p_plan: plan, p_msisdn: msisdn });
   if (!r.ok || !db) return r.ok ? OFFLINE : r;
   try {
-    const { data, error } = await db.functions.invoke('pawapay-deposit', { body: { premiumPaymentId: r.value } });
+    const { data, error } = await db.functions.invoke(depositFunction(await loadRules()), { body: { premiumPaymentId: r.value } });
     const body = (data ?? (await (error as { context?: Response } | null)?.context?.json?.().catch(() => null))) as
       | { ok?: boolean; code?: string; message?: string }
       | null;

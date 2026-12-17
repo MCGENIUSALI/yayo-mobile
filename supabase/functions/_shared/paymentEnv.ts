@@ -6,7 +6,8 @@
 //   PAYMENT_MODE       sandbox (par défaut) | production
 //   pawaPay  sandbox     PAWAPAY_API_TOKEN        (en place)  → https://api.sandbox.pawapay.io
 //   pawaPay  production  PAWAPAY_API_TOKEN_LIVE   (à créer)   → https://api.pawapay.io
-//   Makuta               MAKUTA_BASE_URL, MAKUTA_CLIENT_ID, MAKUTA_CLIENT_SECRET, MAKUTA_PRIVATE_KEY, MAKUTA_EXTENSION
+//   Makuta               MAKUTA_CLIENT_ID, MAKUTA_CLIENT_SECRET, MAKUTA_PRIVATE_KEY, MAKUTA_EXTENSION
+//                        sandbox → dev-pg.makuta.cash, production → pg.makuta.cash (voir makuta.ts)
 //
 // Règles de sûreté :
 //   · la production n'utilise jamais le jeton sandbox, et inversement : une clé manquante bloque,
@@ -42,9 +43,12 @@ export function resolvePaymentEnv(env: Env): PaymentEnv {
     return { ok: true, provider, mode, baseUrl: baseUrl.replace(/\/+$/, ''), token };
   }
 
-  const missing = ['MAKUTA_BASE_URL', 'MAKUTA_CLIENT_ID', 'MAKUTA_CLIENT_SECRET', 'MAKUTA_PRIVATE_KEY'].filter((k) => !env[k]);
+  const missing = ['MAKUTA_CLIENT_ID', 'MAKUTA_CLIENT_SECRET', 'MAKUTA_PRIVATE_KEY', 'MAKUTA_EXTENSION'].filter((k) => !env[k]);
   if (missing.length) return { ok: false, provider, mode, reason: `${missing.join(', ')} manquant` };
-  return { ok: true, provider, mode, baseUrl: env.MAKUTA_BASE_URL!.replace(/\/+$/, ''), token: '' };
+  // Une URL de remplacement ne sert qu'en sandbox, et doit viser le dev de Makuta ou un faux serveur de test.
+  const baseUrl = mode === 'production' ? 'https://pg.makuta.cash' : (env.MAKUTA_BASE_URL ?? 'https://dev-pg.makuta.cash').replace(/\/+$/, '');
+  if (mode === 'sandbox' && baseUrl === 'https://pg.makuta.cash') return { ok: false, provider, mode, reason: 'MAKUTA_BASE_URL vise la production en mode sandbox' };
+  return { ok: true, provider, mode, baseUrl, token: '' };
 }
 
 /** Deuxième verrou : la base (payment_config) et les secrets doivent dire la même chose. */
