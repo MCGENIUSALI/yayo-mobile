@@ -808,6 +808,7 @@ select pg_temp.act(:B);
 select pg_temp.ok((select count(*) from public.courier_positions) = 1, 'l’acheteur voit la position');
 select pg_temp.ok((public.order_live_map(:'corder'::uuid) -> 'courier' ->> 'lat')::numeric = -4.32, 'carte D2 : position du livreur');
 select pg_temp.ok(public.order_live_map(:'corder'::uuid) -> 'shop' ->> 'lat' is not null, 'carte D2 : boutique');
+select pg_temp.ok(public.order_live_map(:'corder'::uuid) ->> 'transport' = 'Moto', 'carte D2 v2 : véhicule du livreur');
 select pg_temp.act(:S);
 select pg_temp.ok((select count(*) from public.courier_positions) = 1, 'la vendeuse voit la position');
 select pg_temp.act(:X);
@@ -818,3 +819,6 @@ reset role;
 -- Mission terminée : la position s'efface.
 update public.orders set delivery = 'delivered', delivered_at = now() where id = :'corder';
 select pg_temp.ok((select count(*) from public.courier_positions) = 0, 'position effacée après la livraison');
+select pg_temp.act(:B);
+select pg_temp.ok(public.order_live_map(:'corder'::uuid) ->> 'plate' is null, 'plaque cachée après la livraison');
+reset role;

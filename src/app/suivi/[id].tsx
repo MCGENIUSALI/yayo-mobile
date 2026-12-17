@@ -24,6 +24,7 @@ import { Card, Divider, Screen } from '@/ui/Layout';
 import { DeliveryStatusBadge, PaymentStatusBadge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
 import { IconButton, TopAppBar } from '@/ui/TopAppBar';
+import { LiveTrackingView, showLiveTracking } from '@/ui/LiveTracking';
 import { TrackingMap } from '@/ui/TrackingMap';
 
 const STEP_ICON: Record<StepKey, typeof Truck> = {
@@ -71,6 +72,73 @@ export default function TrackingScreen() {
   const shop = getShop(order.shopId);
   const time = etaLabel(order);
   const delivered = order.delivery === 'delivered';
+  const goBack = () => (router.canGoBack() ? router.back() : router.navigate('/commandes'));
+  const shareTracking = () => Share.share({ message: `Suivi de ma commande YA YO #${order.id}` }).catch(() => undefined);
+
+  // D2 v2 / v2b (Figma US-06) : pendant la mission, carte plein écran et feuille du bas.
+  if (showLiveTracking(order, live)) {
+    return (
+      <Screen>
+        <LiveTrackingView
+          order={order}
+          live={live}
+          onBack={goBack}
+          onShare={shareTracking}
+          details={
+            <>
+              <View accessibilityRole="list">
+                {timeline.map((s, i) => (
+                  <TimelineStep
+                    key={s.key}
+                    title={s.title}
+                    description={s.description}
+                    state={s.state}
+                    icon={STEP_ICON[s.key]}
+                    last={i === timeline.length - 1}
+                  />
+                ))}
+              </View>
+              {order.incident ? (
+                <Alert
+                  tone="danger"
+                  icon={TriangleAlert}
+                  title="Livraison impossible"
+                  body={`Motif signalé par le livreur : ${incidentLabel(order.incident.reason).short}. YA YO te contacte pour une nouvelle tentative ou un remboursement ; ton paiement reste bloqué d’ici là.`}
+                />
+              ) : null}
+              {order.dispute ? (
+                <Button
+                  label={`Voir le litige #${order.dispute.id}`}
+                  variant="outline"
+                  leadingIcon={TriangleAlert}
+                  onPress={() => router.push({ pathname: '/suivi/litige/[id]', params: { id: order.id } })}
+                  fill
+                />
+              ) : canDispute(order) ? (
+                <Button
+                  label="Signaler un problème"
+                  variant="ghost"
+                  size="M"
+                  leadingIcon={TriangleAlert}
+                  style={styles.report}
+                  onPress={() => router.push({ pathname: '/suivi/litige/[id]', params: { id: order.id } })}
+                />
+              ) : canCancel(order) ? (
+                <Button
+                  label="Annuler la commande"
+                  variant="outline"
+                  leadingIcon={Ban}
+                  haptic="selection"
+                  onPress={() => router.push({ pathname: '/suivi/annuler/[id]', params: { id: order.id } })}
+                  fill
+                />
+              ) : null}
+            </>
+          }
+        />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>

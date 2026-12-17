@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { liveLabel, metersBetween, nextStop, parseLiveMap, shouldShare } from '../liveTracking';
+import { liveEta, liveLabel, metersBetween, nextStop, parseLiveMap, routeLines, shouldShare, type LiveMapData } from '../liveTracking';
 
 const T = new Date('2026-12-17T12:00:00.000Z').getTime();
 const iso = (msAgo: number) => new Date(T - msAgo).toISOString();
@@ -37,5 +37,32 @@ describe('suivi du livreur en direct', () => {
     expect(map && nextStop(map, 'delivering')).toEqual({ lat: -4.33, lng: 15.29 });
     expect(parseLiveMap({ shop: null })).toBeNull();
     expect(parseLiveMap({ shop: gombe, dropoff: gombe, courier: null })?.courier).toBeNull();
+  });
+
+  it('temps d’arrivée estimé (D2 v2)', () => {
+    const map: LiveMapData = {
+      courierId: 'c1',
+      shop: gombe,
+      dropoff: { lat: gombe.lat - 0.018, lng: gombe.lng }, // ~2 km au sud
+      courier: { lat: gombe.lat - 0.009, lng: gombe.lng, heading: 180, speedKmh: 20, updatedAt: iso(0) },
+      plate: 'KN 4821',
+      transport: 'Moto',
+    };
+    // En livraison : ~1 km à vol d'oiseau, 1,35 km par les rues, 20 km/h → 4 min.
+    expect(liveEta(map, 'delivering', T)).toEqual({ minutes: 4, km: 1.4, arrival: new Date(T + 4 * 60_000) });
+    // Avant la collecte : passe par la boutique, + 5 min chez le vendeur.
+    expect(liveEta(map, 'picking_up', T)?.minutes).toBe(17);
+    expect(liveEta({ ...map, transport: 'À pied' }, 'delivering', T)?.minutes).toBe(16);
+    expect(liveEta({ ...map, courier: null }, 'delivering', T)).toBeNull();
+    expect(liveEta(map, 'delivered', T)).toBeNull();
+  });
+
+  it('trajet gris (fait) et orange (à faire)', () => {
+    const a = { lat: 1, lng: 1 };
+    const b = { lat: 2, lng: 2 };
+    const c = { lat: 1.5, lng: 1.5 };
+    expect(routeLines(a, b, null, 'unassigned')).toEqual({ done: [], todo: [], planned: [a, b] });
+    expect(routeLines(a, b, c, 'delivering')).toEqual({ done: [a, c], todo: [c, b], planned: [] });
+    expect(routeLines(a, b, c, 'picking_up')).toEqual({ done: [], todo: [c, a, b], planned: [] });
   });
 });
