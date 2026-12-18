@@ -422,7 +422,7 @@ function MissingShop() {
         <Text variant="bodyM" color={color.text.secondary} align="center">
           Elle a peut-être fermé ou changé de nom.
         </Text>
-        <Button label="Explorer les catégories" onPress={() => router.replace('/explorer')} />
+        <Button label="Voir les produits" onPress={() => router.replace('/explorer')} />
       </View>
     </Screen>
   );
