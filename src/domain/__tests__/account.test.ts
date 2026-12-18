@@ -101,6 +101,14 @@ describe('addresses (D13–D15)', () => {
     expect(s.draft.addressId).toBe(defaultAddressId(s));
   });
 
+  it('signing out empties the cart: a guest never sees the previous account’s cart', () => {
+    let s = signIn(createInitialState(T0), DEMO_PHONE_EXISTING);
+    expect(s.cart.length).toBeGreaterThan(0);
+    s = run(s, { type: 'auth/signOut' } as Action);
+    expect(s.cart).toEqual([]);
+    expect(s.promoCode).toBeUndefined();
+  });
+
   it('refuses an invalid address and an address from another account', () => {
     let s = signIn(createInitialState(T0), DEMO_PHONE_EXISTING);
     expect(reducer(s, { type: 'address/save', input: { ...home, label: '' }, makeDefault: false, at: at(20) }).lastError?.code).toBe('INVALID_ADDRESS');

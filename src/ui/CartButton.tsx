@@ -11,7 +11,8 @@ import { Text } from './Text';
 export function CartButton() {
   const { state } = useStore();
   const open = useOpenWithAccount();
-  const count = state.cart.reduce((n, l) => n + l.qty, 0);
+  // Without an account there is no cart (A9): no count, even if this device still holds lines.
+  const count = state.auth.session ? state.cart.reduce((n, l) => n + l.qty, 0) : 0;
   return (
     <PressableScale
       accessibilityLabel={`Panier, ${count} article${count > 1 ? 's' : ''}`}
