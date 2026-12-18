@@ -766,11 +766,14 @@ function reduceAuth(state: AppState, action: AuthAction & { at?: string }): AppS
     after && after.id !== before ? (roles.includes('seller') ? 'seller' : roles.includes('courier') ? 'courier' : 'buyer') : after ? state.mode : 'buyer';
   // A8 "Vendeur" / "Livreur": the new account lands in that app, on V1 or L1.
   if (action.type === 'auth/chooseRole' && action.role !== 'buyer') mode = action.role;
+  // The cart belongs to the account: signing out (or an expired session) empties it on this device.
+  const signedOut = !!before && !after;
   return {
     ...state,
     auth: r.auth,
     mode,
     lastError: undefined,
+    ...(signedOut ? { cart: [], promoCode: undefined, activeCheckoutId: undefined } : {}),
     // Security log: event type only, never the phone, e-mail or code (same rule as the dashboard).
     events: r.event ? log(state, { at, actor: 'buyer', type: r.event }) : state.events,
   };
