@@ -3,6 +3,8 @@ import { RefreshCw, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import type { PaymentFailureReason } from '@/domain/types';
+import { isServerMode } from '@/lib/supabase';
+import { retryPayment } from '@/store/serverPayments';
 import { useStore } from '@/store/AppStore';
 import { color, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -16,7 +18,7 @@ function reasonCopy(reason: PaymentFailureReason | undefined, operator: string) 
     case 'insufficient_funds':
       return {
         title: 'Solde Mobile Money insuffisant',
-        body: `Recharge ton compte ${operator} ou choisis le paiement à la livraison.`,
+        body: `Recharge ton compte ${operator} ou utilise un autre numéro Mobile Money.`,
       };
     case 'expired':
       return {
@@ -33,7 +35,7 @@ function reasonCopy(reason: PaymentFailureReason | undefined, operator: string) 
 
 /** C6 · Paiement échoué. Nothing was debited; orders are held 30 minutes. */
 export default function PaymentFailed() {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, server } = useStore();
   const toast = useToast();
   const ck = state.activeCheckoutId ? state.checkouts[state.activeCheckoutId] : undefined;
   const [retryAt, setRetryAt] = useState<string | null>(null);
@@ -96,8 +98,20 @@ export default function PaymentFailed() {
           leadingIcon={RefreshCw}
           loading={!!retryAt}
           haptic="medium"
-          onPress={() => {
+          onPress={async () => {
             setRetryAt(new Date().toISOString());
+            if (isServerMode()) {
+              // Nouvel essai sur les mêmes commandes gardées, puis la demande pawaPay.
+              const r = await retryPayment(ck.id, ck.method, ck.msisdn);
+              if (!r.ok) {
+                setRetryAt(null);
+                toast(r.message, 'danger');
+                if (r.code === 'HOLD_EXPIRED') router.dismissTo('/panier');
+                return;
+              }
+              await server.reloadOrders(ck.id);
+              return;
+            }
             dispatch({ type: 'checkout/pay' });
           }}
           fill

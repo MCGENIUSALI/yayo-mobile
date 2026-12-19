@@ -4,7 +4,7 @@ import { color, radius, space } from '@/theme/tokens';
 import { PressableScale, type HapticKind } from './Pressable';
 import { Text } from './Text';
 
-export type ButtonVariant = 'primary' | 'accent' | 'outline' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'destructive';
 export type ButtonSize = 'L' | 'M' | 'S';
 
 export interface ButtonProps {
@@ -37,12 +37,17 @@ function palette(variant: ButtonVariant, disabled: boolean) {
       return { bg: color.bg.brand, fg: color.text.inverse, border: undefined };
     case 'accent':
       return { bg: color.bg.accent, fg: color.text.inverse, border: undefined };
+    case 'secondary':
+      return { bg: color.bg.surfaceSunken, fg: color.text.primary, border: undefined };
     case 'outline':
       return { bg: 'transparent', fg: color.text.primary, border: color.border.strong };
     case 'ghost':
       return { bg: 'transparent', fg: color.text.primary, border: undefined };
     case 'danger':
       return { bg: color.bg.dangerSubtle, fg: color.text.danger, border: undefined };
+    case 'destructive':
+      // Irreversible action (L9 "Déclarer l’échec"): filled red, white label (4.9:1).
+      return { bg: color.text.danger, fg: color.text.inverse, border: undefined };
   }
 }
 
@@ -93,7 +98,8 @@ export function Button({
       ) : (
         <View style={styles.row}>
           {Leading ? <Leading size={s.icon} color={p.fg} strokeWidth={2} /> : null}
-          <Text variant={s.text} color={p.fg} numberOfLines={1}>
+          {/* A long label shrinks a little, then ends with « … », instead of spilling out of the button. */}
+          <Text variant={s.text} color={p.fg} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.label}>
             {label}
           </Text>
           {Trailing ? <Trailing size={s.icon} color={p.fg} strokeWidth={2} /> : null}
@@ -106,5 +112,6 @@ export function Button({
 const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center' },
   fill: { alignSelf: 'stretch' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, maxWidth: '100%', minWidth: 0 },
+  label: { flexShrink: 1, minWidth: 0 },
 });

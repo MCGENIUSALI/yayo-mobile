@@ -141,6 +141,7 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', gap: space.md, padding: space.md, minHeight: 112, borderRadius: radius.lg },
   info: { flex: 1, minWidth: 0, gap: space.xs },
   top: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
-  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // Narrow phones: the stepper goes under the price instead of spilling out of the card.
+  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.xs },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.screen, gap: space.xl },
 });
