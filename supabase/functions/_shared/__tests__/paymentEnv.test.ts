@@ -21,11 +21,13 @@ describe('Bascule sandbox → production des paiements', () => {
     expect(resolvePaymentEnv({ PAYMENT_MODE: 'live' })).toMatchObject({ ok: false });
     expect(resolvePaymentEnv({ PAYMENT_PROVIDER: 'flexpay' })).toMatchObject({ ok: false });
   });
-  it('Makuta : toutes les clés exigées', () => {
-    expect(resolvePaymentEnv({ PAYMENT_PROVIDER: 'makuta', MAKUTA_BASE_URL: 'https://x' })).toMatchObject({ ok: false });
-    expect(
-      resolvePaymentEnv({ PAYMENT_PROVIDER: 'makuta', MAKUTA_BASE_URL: 'https://x/', MAKUTA_CLIENT_ID: 'a', MAKUTA_CLIENT_SECRET: 'b', MAKUTA_PRIVATE_KEY: 'k' }),
-    ).toMatchObject({ ok: true, provider: 'makuta', baseUrl: 'https://x' });
+  it('Makuta : toutes les clés exigées, URL déduite du mode', () => {
+    const keys = { PAYMENT_PROVIDER: 'makuta', MAKUTA_CLIENT_ID: 'a', MAKUTA_CLIENT_SECRET: 'b', MAKUTA_PRIVATE_KEY: 'k', MAKUTA_EXTENSION: 'e' };
+    expect(resolvePaymentEnv({ PAYMENT_PROVIDER: 'makuta', MAKUTA_CLIENT_ID: 'a' })).toMatchObject({ ok: false });
+    expect(resolvePaymentEnv({ ...keys, MAKUTA_EXTENSION: undefined })).toMatchObject({ ok: false, reason: expect.stringMatching(/MAKUTA_EXTENSION/) });
+    expect(resolvePaymentEnv(keys)).toMatchObject({ ok: true, provider: 'makuta', mode: 'sandbox', baseUrl: 'https://dev-pg.makuta.cash' });
+    expect(resolvePaymentEnv({ ...keys, PAYMENT_MODE: 'production', MAKUTA_BASE_URL: 'https://x' })).toMatchObject({ ok: true, baseUrl: 'https://pg.makuta.cash' });
+    expect(resolvePaymentEnv({ ...keys, MAKUTA_BASE_URL: 'https://pg.makuta.cash/' })).toMatchObject({ ok: false });
   });
   it('deux verrous : la base doit dire la même chose que les secrets', () => {
     const live = resolvePaymentEnv({ PAYMENT_MODE: 'production', PAWAPAY_API_TOKEN_LIVE: 'live' });

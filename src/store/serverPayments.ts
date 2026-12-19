@@ -2,13 +2,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PaymentMethod } from '@/domain/types';
 import { supabase } from '@/lib/supabase';
 import { rpcFailure, type OrdersFailure } from './serverOrders';
-import type { ServerRules } from './serverRules';
+import { loadRules, type ServerRules } from './serverRules';
 
 /**
  * Mobile Money via pawaPay (C4, C6). La demande part de la fonction Edge
  * pawapay-deposit, qui relit montant, numéro et opérateur dans la base ; la
  * réponse arrive par le rappel pawaPay et l'app la voit en relisant le paiement.
+ * Avec le réglage payment_provider = 'makuta', la même demande part de makuta-deposit
+ * (même contrat) : YA YO change d'agrégateur sans nouvelle version de l'app.
  */
+
+/** Fonction Edge de l'agrégateur choisi par YA YO (pawaPay par défaut). */
+export const depositFunction = (rules: ServerRules | null) => (rules?.payment_provider === 'makuta' ? 'makuta-deposit' : 'pawapay-deposit');
 
 /** Fermé tant que YA YO n'a pas ouvert le réglage momo_enabled (après un paiement vérifié de bout en bout). */
 export const momoOpen = (rules: ServerRules | null) => rules?.momo_enabled === true;
@@ -25,7 +30,8 @@ function client(c?: SupabaseClient | null): SupabaseClient {
 /** Envoie (ou renvoie, sans doublon) la demande de l'essai en cours. */
 export async function requestDeposit(checkoutId: string, c?: SupabaseClient | null): Promise<DepositResult> {
   try {
-    const { data, error } = await client(c).functions.invoke('pawapay-deposit', { body: { checkoutId } });
+    const fn = depositFunction(await loadRules());
+    const { data, error } = await client(c).functions.invoke(fn, { body: { checkoutId } });
     // Réponse d'erreur HTTP : le corps porte code et message en français.
     const body = (data ?? (await (error as { context?: Response } | null)?.context?.json?.().catch(() => null))) as
       | { ok?: boolean; status?: string; code?: string; message?: string }
