@@ -316,7 +316,7 @@ export default function PaymentStep() {
           {gains > 0 ? <SummaryRow label="Mes gains utilisés" value={formatFC(-gains)} type="discount" /> : null}
           {gains > 0 ? <SummaryRow label="Reste à payer" value={formatFC(rest)} type="total" /> : null}
           <Text variant="caption" color={color.text.secondary} align="right">
-            {formatUSD(rest)} · taux indicatif
+            {formatUSD(rest)} · taux BCC du jour
           </Text>
         </Card>
         <EscrowBanner variant="detailed" />

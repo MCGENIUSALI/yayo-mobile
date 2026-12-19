@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { DEMO_PHONE_EXISTING } from '../auth';
-import { formatFC, formatUSD } from '../money';
+import { formatFC, formatUSD, getUsdRate, setUsdRate } from '../money';
 import { detectOperator, formatLocalMsisdn } from '../paymentProvider';
 import { applyOrderEvent, nextRoleEvents } from '../orderMachine';
 import { splitDiscount, summarizeCart } from '../pricing';
@@ -23,10 +23,18 @@ function run(state: AppState, ...actions: Action[]): AppState {
 }
 
 describe('money', () => {
-  it('formats francs and indicative dollars like the Figma screens', () => {
+  it('formats francs and dollars at the BCC rate of the day', () => {
     expect(formatFC(520_000)).toBe('520 000 FC');
-    expect(formatUSD(520_000)).toBe('≈ 186 $');
-    expect(formatUSD(95_000)).toBe('≈ 34 $');
+    expect(formatUSD(520_000)).toBe('≈ 229 $'); // taux BCC par défaut : 2 267 FC
+    expect(formatUSD(95_000)).toBe('≈ 42 $');
+  });
+  it('uses the rate read from the server, refuses implausible values', () => {
+    const before = getUsdRate();
+    expect(setUsdRate({ cdfPerUsd: 2500, date: '2027-01-05' })).toBe(true);
+    expect(formatUSD(95_000)).toBe('≈ 38 $');
+    expect(setUsdRate({ cdfPerUsd: 3, date: '2027-01-06' })).toBe(false);
+    expect(getUsdRate().cdfPerUsd).toBe(2500);
+    setUsdRate(before);
   });
 });
 

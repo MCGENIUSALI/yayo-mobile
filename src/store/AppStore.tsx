@@ -5,6 +5,7 @@ import { decidePayment } from '@/domain/paymentProvider';
 import { isServerMode, supabase } from '@/lib/supabase';
 import { replaceCatalog } from '@/domain/catalog';
 import { fetchCatalog } from './serverCatalog';
+import { loadUsdRate, restoreUsdRate } from './usdRate';
 import { loadSellerSpace } from './serverSeller';
 import { loadCourierSpace, saveCourierProfile, setCourierOnline, submitCourierDocs } from './serverCourier';
 import { loadAddresses, loadOrders } from './serverOrders';
@@ -302,7 +303,8 @@ function useServerCatalog(dispatch: (a: Action) => void): Store['catalog'] {
   useEffect(() => {
     if (!supabase) return;
     let cancelled = false;
-    void fetchCatalog().then((res) => {
+    // Taux BCC du jour lu avec le catalogue : les prix « ≈ … $ » se recalculent au même rendu.
+    void Promise.all([fetchCatalog(), restoreUsdRate().then(() => loadUsdRate())]).then(([res]) => {
       if (cancelled) return;
       if (!res.ok) {
         // Keeps what was already loaded; the screens say the catalogue could not be read.

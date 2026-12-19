@@ -10,6 +10,7 @@ Figma : page 07, section « US-33d · Renouveler Premium et fin de l'abonnement 
 |---|---|---|
 | Fin automatique | déjà en place | `premium_active()` (premium_until > maintenant) : à l'échéance, la page reprend l'apparence standard, les produits restent en ligne, les réglages sont gardés. |
 | Rappel J-3 et avis de fin par SMS | migration `20261216000000_premium_renewal.sql` + fonction `premium-reminders` | 1) appliquer la migration ; 2) déployer la fonction (Verify JWT coupé) ; 3) choisir un secret long, le mettre dans le secret `CRON_SECRET` des fonctions **et** dans le coffre : `select vault.create_secret('<secret>', 'yayo_cron_secret');` ; 4) lancer le bloc `yayo-premium` de `supabase/cron.sql`. |
+| Équivalent en dollars au taux du jour de la BCC | migration `20261219000000_bcc_rate.sql` + fonction `bcc-rate` | 1) appliquer la migration (crée `fx_rates` avec le dernier cours connu, 2 267 FC) ; 2) déployer la fonction (Verify JWT coupé, pas de secret) ; 3) lancer le bloc `yayo-taux-bcc` de `supabase/cron.sql`. Sans ces étapes, l'app affiche le dernier taux qu'elle connaît. |
 | Bouton « Renouveler » et alertes | app (Ma boutique, écran de paiement) | Arrive avec la fusion dans la branche de prod (Vercel). |
 
 Compte d'essai Infobip : seul le numéro vérifié de Rich-man reçoit les SMS. Les autres échouent, sont notés dans `premium_notices` et retentés pendant 24 h. Passer Infobip en compte payant et faire enregistrer l'expéditeur YAYO avant le lancement.
