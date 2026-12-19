@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, ChevronDown, ChevronRight, History, Search, Tag, Truck, X } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, History, LayoutGrid, Search, Tag, Truck, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
@@ -40,7 +40,9 @@ const SEARCH_LATENCY_MS = 350;
 const validPath = (v: string | undefined) => (v && splitPath(v).universe ? v : undefined);
 
 /**
- * Explorer tab: E3 · Catégories (idle), E4 · Recherche en cours (typing),
+ * Onglet Produits (route /explorer) : US-37, il s'ouvre sur tous les produits (B2 v2) ;
+ * E3 · Catégories n'est plus l'écran d'arrivée, il s'ouvre par « Voir tout » (E3 v2).
+ * E4 · Recherche en cours (typing),
  * B2 · Résultats, B3 · Filtres (sheet), E2 · Chargement, E5 · Aucun résultat.
  *
  * The committed query and category live in the route params (`q`, `cat`) so
@@ -61,6 +63,8 @@ export default function ExplorerScreen() {
   const [sort, setSort] = useState<SortKey>('relevance');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  // US-37 : page des catégories ouverte par « Voir tout », au-dessus des produits.
+  const [browsing, setBrowsing] = useState(false);
 
   // Follow param changes coming from other screens (B1 search pill, categories).
   const [seen, setSeen] = useState({ q, focus: params.focus, cat: params.cat });
@@ -80,7 +84,7 @@ export default function ExplorerScreen() {
   }, [editing]);
 
   const filters = useMemo<SearchFilters>(() => ({ ...sheetFilters, path: cat }), [sheetFilters, cat]);
-  const mode: 'browse' | 'typing' | 'results' = editing ? 'typing' : q || cat || sheetFilterCount(filters) ? 'results' : 'browse';
+  const mode: 'browse' | 'typing' | 'results' = editing ? 'typing' : browsing ? 'browse' : 'results';
 
   const commit = (raw: string) => {
     const query = raw.trim().replace(/\s+/g, ' ');
@@ -110,6 +114,7 @@ export default function ExplorerScreen() {
     // Hors Mode, les filtres Pour, Taille, Couleur, Style et Matière n'ont plus de sens.
     const { path: _p, ...rest } = withPath(filters, path);
     setSheetFilters({ ...noFilters, ...rest });
+    setBrowsing(false);
     router.setParams({ cat: path });
   };
 
@@ -121,21 +126,25 @@ export default function ExplorerScreen() {
           stopEditing();
           return true;
         }
-        if (mode === 'results') {
+        if (mode === 'browse') {
+          setBrowsing(false);
+          return true;
+        }
+        if (mode === 'results' && (q || cat || sheetFilterCount(filters))) {
           reset();
           return true;
         }
         return false;
       });
       return () => sub.remove();
-    }, [mode, reset, stopEditing]),
+    }, [mode, reset, stopEditing, q, cat, filters]),
   );
 
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        {mode === 'typing' ? (
-          <PressableScale accessibilityLabel="Retour" onPress={stopEditing} scaleTo={pressScale.icon} haptic="selection" style={styles.back}>
+        {mode === 'typing' || mode === 'browse' ? (
+          <PressableScale accessibilityLabel="Retour" onPress={mode === 'typing' ? stopEditing : () => setBrowsing(false)} scaleTo={pressScale.icon} haptic="selection" style={styles.back}>
             <ArrowLeft size={24} color={color.icon.primary} strokeWidth={2} />
           </PressableScale>
         ) : null}
@@ -157,7 +166,13 @@ export default function ExplorerScreen() {
       </View>
 
       {mode === 'browse' ? (
-        <Browse onPick={setPath} onPromos={() => setSheetFilters({ ...noFilters, onSale: true })} />
+        <Browse
+          onPick={setPath}
+          onPromos={() => {
+            setSheetFilters({ ...noFilters, onSale: true });
+            setBrowsing(false);
+          }}
+        />
       ) : mode === 'typing' ? (
         <Typing
           text={text}
@@ -172,6 +187,10 @@ export default function ExplorerScreen() {
           sort={sort}
           width={width}
           onPath={setPath}
+          onAllCategories={() => {
+            Keyboard.dismiss();
+            setBrowsing(true);
+          }}
           onOpenFilters={() => setFiltersOpen(true)}
           onToggle24h={() => setSheetFilters((f) => ({ ...f, fastDelivery: !f.fastDelivery }))}
           onSort={() => setSortOpen(true)}
@@ -179,7 +198,10 @@ export default function ExplorerScreen() {
             setSheetFilters(noFilters);
             router.setParams({ cat: undefined });
           }}
-          onReset={reset}
+          onReset={() => {
+            reset();
+            setBrowsing(true);
+          }}
         />
       )}
 
@@ -363,6 +385,7 @@ function Results({
   sort,
   width,
   onPath,
+  onAllCategories,
   onOpenFilters,
   onToggle24h,
   onSort,
@@ -374,6 +397,7 @@ function Results({
   sort: SortKey;
   width: number;
   onPath: (path: string | undefined) => void;
+  onAllCategories: () => void;
   onOpenFilters: () => void;
   onToggle24h: () => void;
   onSort: () => void;
@@ -409,7 +433,7 @@ function Results({
           ))}
         </ScrollView>
       )}
-      {universe && !category ? <CategoryStrip universe={universe} onPick={onPath} /> : null}
+      {universe && !category ? <CategoryStrip universe={universe} onPick={onPath} onAll={onAllCategories} /> : null}
       {category ? <CategoryHead category={category} path={filters.path!} onPath={onPath} /> : null}
       <QuickFilters filters={filters} onOpen={onOpenFilters} onToggle24h={onToggle24h} />
     </>
@@ -497,11 +521,10 @@ function Results({
   );
 }
 
-/** B2c · Catégories de l’univers en grille de deux lignes qui défile, « Voir tout » la déplie. */
-function CategoryStrip({ universe, onPick }: { universe: UniverseId; onPick: (path: string) => void }) {
-  const [all, setAll] = useState(false);
+/** B2c · Catégories de l’univers en grille de deux lignes qui défile ; US-37 : « Voir tout » ouvre la page des catégories (E3 v2). */
+function CategoryStrip({ universe, onPick, onAll }: { universe: UniverseId; onPick: (path: string) => void; onAll: () => void }) {
   const list = categoriesOf(universe);
-  const twoRows = list.length > 6 && !all;
+  const twoRows = list.length > 6;
   const tiles = list.map((c) => <CategoryTile key={c.id} category={c} onPress={() => onPick(c.id)} />);
   return (
     <View style={styles.strip}>
@@ -509,13 +532,20 @@ function CategoryStrip({ universe, onPick }: { universe: UniverseId; onPick: (pa
         <Text variant="h4" accessibilityRole="header">
           Catégories {getUniverse(universe).label}
         </Text>
-        {list.length > 6 ? (
-          <PressableScale accessibilityRole="button" onPress={() => setAll((v) => !v)} hitSlop={8} scaleTo={pressScale.icon}>
-            <Text variant="labelM" color={color.text.accent}>
-              {all ? 'Réduire' : 'Voir tout'}
-            </Text>
-          </PressableScale>
-        ) : null}
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Voir toutes les catégories"
+          onPress={onAll}
+          haptic="selection"
+          hitSlop={8}
+          scaleTo={pressScale.icon}
+          style={styles.allCats}
+        >
+          <LayoutGrid size={18} color={color.icon.accent} strokeWidth={2} />
+          <Text variant="labelM" color={color.text.accent}>
+            Voir tout
+          </Text>
+        </PressableScale>
       </View>
       {twoRows ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripScroll}>
@@ -672,6 +702,16 @@ const styles = StyleSheet.create({
   strip: { backgroundColor: color.bg.surface, paddingTop: space.sm, paddingBottom: space.md, gap: space.md },
   stripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.screen },
   stripScroll: { paddingHorizontal: space.screen },
+  allCats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingLeft: space.md,
+    paddingRight: space.md,
+    borderRadius: radius.full,
+    backgroundColor: color.bg.accentSubtle,
+  },
   tileRows: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.md },
   tileWrap: { paddingHorizontal: space.screen },
   tile: { width: TILE, alignItems: 'center', gap: 6 },

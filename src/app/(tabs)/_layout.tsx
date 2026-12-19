@@ -1,15 +1,15 @@
 import { Tabs } from 'expo-router/tabs';
-import { Bell, House, Package, Search, User } from 'lucide-react-native';
+import { Bell, House, Package, ShoppingBag, User } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { buyerNotices, unreadNotices } from '@/domain/notices';
 import { useStore } from '@/store/AppStore';
 import { color } from '@/theme/tokens';
 import { BottomNavigation, type TabSpec } from '@/ui/BottomNav';
 
-/** Buyer: Accueil, Explorer, Commandes, Alertes, Profil. */
+/** Buyer: Accueil, Produits (écran Explorer, route /explorer), Commandes, Alertes, Profil. */
 const TABS: TabSpec = {
   index: { label: 'Accueil', icon: House },
-  explorer: { label: 'Explorer', icon: Search },
+  explorer: { label: 'Produits', icon: ShoppingBag },
   commandes: { label: 'Commandes', icon: Package },
   alertes: { label: 'Alertes', icon: Bell },
   profil: { label: 'Profil', icon: User },
