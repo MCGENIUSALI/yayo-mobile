@@ -16,6 +16,19 @@ function buyer(): AppState {
 const run = (s: AppState, ...a: Action[]) => a.reduce(reducer, s);
 const toggle = (list: 'liked' | 'saved' | 'reposted' | 'following', id: string): Action => ({ type: 'social/toggle', list, id, at: T0 });
 
+describe('social toggle with a wanted state (resumed after sign-in)', () => {
+  it('applies on/off once and ignores a state already reached', () => {
+    const id = posts[0]!.id;
+    const like = (on: boolean): Action => ({ type: 'social/toggle', list: 'liked', id, at: T0, on });
+    const s1 = run(buyer(), like(true));
+    expect(s1.social.liked).toContain(id);
+    // Rejouer « aimer » sur une publication déjà aimée ne la retire pas.
+    const s2 = run(s1, like(true));
+    expect(s2).toBe(s1);
+    expect(run(s2, like(false)).social.liked).not.toContain(id);
+  });
+});
+
 describe('feed content', () => {
   it('only references existing shops and products', () => {
     for (const p of posts) {

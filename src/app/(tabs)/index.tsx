@@ -31,6 +31,7 @@ import { formatFC, formatUSD } from '@/domain/money';
 import { socialCount, type SocialToggle } from '@/domain/state';
 import type { Post } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
+import { useSocialAction } from '@/store/useRequireAccount';
 import { duration, pressScale, spring } from '@/theme/motion';
 import { color, HIT, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -326,7 +327,8 @@ function FeedPost({
   const item = state.content.items[post.id];
   const featured = post.productIds[0] ? products[post.productIds[0]] : undefined;
   const is = (list: SocialToggle) => state.social[list].includes(post.id);
-  const toggle = (list: SocialToggle) => dispatch({ type: 'social/toggle', list, id: post.id });
+  const act = useSocialAction();
+  const toggle = (list: SocialToggle) => act(list, post.id);
   // US-36 : une vidéo prend plus de hauteur (format 4:5, comme Instagram) ; photos inchangées.
   const mediaH = Math.round(width * (post.kind === 'video' ? 5 / 4 : 420 / 402));
   const [page, setPage] = useState(0);
@@ -344,7 +346,7 @@ function FeedPost({
     if (post.kind === 'video') router.push({ pathname: '/fil', params: { post: post.id } });
   };
   const like = () => {
-    if (!is('liked')) toggle('liked');
+    if (!act('liked', post.id, true)) return;
     haptic('light');
     if (!reduced) burst.set(withSequence(withSpring(1, spring.select), withTiming(0, { duration: duration.slow })));
   };
@@ -477,7 +479,8 @@ function FeedPost({
           count={socialCount(post.reposts, is('reposted'))}
           active={is('reposted')}
           activeColor={color.icon.success}
-          onPress={onShare}
+          // Invité : la feuille A9 s'ouvre tout de suite (la republication est faite après la connexion).
+          onPress={() => (state.auth.session ? onShare() : toggle('reposted'))}
         />
         <View style={styles.flex} />
         <PostAction

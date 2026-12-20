@@ -136,7 +136,7 @@ export type Action =
   /** Server mode: the posts, comments and the account's follows, likes and saves replace the local ones. */
   | { type: 'contentServer/loaded'; content: Omit<ContentState, 'seq'>; social?: Pick<SocialState, 'following' | 'liked' | 'saved' | 'folders'>; at: string }
   | { type: 'draft/update'; patch: Partial<CheckoutDraft> }
-  | { type: 'social/toggle'; list: SocialToggle; id: string; at: string }
+  | { type: 'social/toggle'; list: SocialToggle; id: string; at: string; /** État voulu (reprise après connexion) : sans effet s'il est déjà atteint. */ on?: boolean }
   | { type: 'social/hidePost'; postId: string }
   | { type: 'social/report'; postId: string; at: string }
   /** SC6: puts a saved post in a folder (null takes it out of any folder). */
@@ -484,7 +484,8 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'social/toggle': {
       const list = state.social[action.list];
-      const on = !list.includes(action.id);
+      const on = action.on ?? !list.includes(action.id);
+      if (on === list.includes(action.id)) return state;
       return {
         ...state,
         social: { ...state.social, [action.list]: on ? [...list, action.id] : list.filter((x) => x !== action.id) },

@@ -22,6 +22,7 @@ import { followingFeed, formatCount } from '@/domain/feed';
 import { socialCount, type SocialToggle } from '@/domain/state';
 import type { Post } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
+import { useSocialAction } from '@/store/useRequireAccount';
 import { duration, pressScale, spring } from '@/theme/motion';
 import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -252,7 +253,8 @@ function VideoPage({
   }, [player, playing]);
 
   const is = (list: SocialToggle, id: string) => state.social[list].includes(id);
-  const toggle = (list: SocialToggle) => dispatch({ type: 'social/toggle', list, id: post.id });
+  const act = useSocialAction();
+  const toggle = (list: SocialToggle) => act(list, post.id);
 
   // Double tap = like (never unlike), single tap = pause / play.
   const burst = useSharedValue(0);
@@ -261,10 +263,10 @@ function VideoPage({
     transform: [{ scale: 0.6 + burst.value * 0.6 }],
   }));
   const like = useCallback(() => {
-    if (!state.social.liked.includes(post.id)) dispatch({ type: 'social/toggle', list: 'liked', id: post.id });
+    if (!act('liked', post.id, true)) return;
     haptic('light');
     if (!reduced) burst.set(withSequence(withSpring(1, spring.select), withTiming(0, { duration: duration.slow })));
-  }, [state.social.liked, post.id, dispatch, reduced, burst]);
+  }, [act, post.id, reduced, burst]);
   // maxDistance : glisser pour passer à la vidéo suivante ne met pas en pause.
   const single = Gesture.Tap()
     .maxDistance(10)
@@ -321,8 +323,7 @@ function VideoPage({
           active={is('saved', post.id)}
           activeColor={color.icon.warning}
           onPress={() => {
-            toggle('saved');
-            if (!is('saved', post.id)) toast('Enregistré', 'success');
+            if (toggle('saved') && !is('saved', post.id)) toast('Enregistré', 'success');
           }}
         />
         <RailButton
