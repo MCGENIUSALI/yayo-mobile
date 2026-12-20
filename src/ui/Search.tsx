@@ -32,7 +32,7 @@ import {
   type Material,
 } from '@/domain/taxonomy';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space, type as typeScale } from '@/theme/tokens';
+import { color, radius, space, type as typeScale, themed } from '@/theme/tokens';
 import { Button } from './Button';
 import { Chip, Radio } from './Form';
 import { haptic, PressableScale } from './Pressable';
@@ -96,7 +96,7 @@ export function SearchField({ value, onChangeText, onFilter, filterCount = 0, on
         <SlidersHorizontal size={18} color={color.icon.inverse} strokeWidth={2} />
         {filterCount ? (
           <View style={styles.filterBadge}>
-            <Text variant="caption" color={color.text.inverse}>
+            <Text variant="caption" color={color.text.onAccent}>
               {filterCount}
             </Text>
           </View>
@@ -442,7 +442,7 @@ export function SortSheet({ visible, value, onClose, onChange }: { visible: bool
 /** react-native-web draws a focus outline inside the pill; the pill itself shows focus. */
 const noWebOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as TextStyle;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   field: {
     flex: 1,
@@ -525,4 +525,4 @@ const styles = StyleSheet.create({
   clearBtn: { paddingHorizontal: space.xl },
   sortList: { gap: space.xs },
   sortRow: { flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: space.md },
-});
+}));

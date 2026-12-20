@@ -7,7 +7,7 @@ import { formatDay } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Card, Content, Screen } from '@/ui/Layout';
 import { useSellerCatalog } from '@/ui/Content';
 import { SellerCommentCard } from '@/ui/ContentComments';
@@ -119,11 +119,11 @@ export default function ContentStats() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
   thumb: { width: 72, height: 96, borderRadius: radius.md, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   grid: { gap: space.md },
   row: { flexDirection: 'row', gap: space.md },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   link: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-});
+}));

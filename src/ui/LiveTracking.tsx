@@ -9,7 +9,7 @@ import { liveEta, liveLabel, type LiveMapData } from '@/domain/liveTracking';
 import { buildTimeline, etaLabel, showReceiptCode, type StepState } from '@/domain/tracking';
 import type { Order } from '@/domain/types';
 import { duration } from '@/theme/motion';
-import { color, elevation, radius, space } from '@/theme/tokens';
+import { color, elevation, radius, space, themed } from '@/theme/tokens';
 import { Avatar } from './Commerce';
 import { useToast } from './Feedback';
 import { LiveMap } from './LiveMap';
@@ -220,7 +220,7 @@ function ProgressBar({ state }: { state: StepState }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg.surfaceSunken },
   flex: { flex: 1, minWidth: 0 },
   topBar: { position: 'absolute', left: space.lg, right: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 1000 },
@@ -281,4 +281,4 @@ const styles = StyleSheet.create({
   codeDigits: { letterSpacing: 6 },
   details: { gap: space.lg },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: space.xs },
-});
+}));

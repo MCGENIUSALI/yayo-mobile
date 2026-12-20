@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { routeLines, type LivePoint } from '@/domain/liveTracking';
-import { color, elevation, font, radius } from '@/theme/tokens';
+import { color, elevation, font, radius, themed } from '@/theme/tokens';
 import { Text } from './Text';
 
 export interface LiveMapProps {
@@ -68,7 +68,7 @@ export function LiveMap({ shop, dropoff, courier, delivery, etaLabel, dropoffLab
         <Marker coordinate={ll(dropoff)} anchor={{ x: 0.5, y: 0.5 }} accessibilityLabel="Point de livraison">
           <View style={styles.dropWrap}>
             <View style={[styles.drop, { backgroundColor: color.bg.accent }]}>
-              <MapPin size={20} color={color.icon.inverse} strokeWidth={2} />
+              <MapPin size={20} color={color.icon.onAccent} strokeWidth={2} />
             </View>
             {dropoffLabel ? (
               <View style={styles.dropLabel}>
@@ -107,7 +107,7 @@ export function LiveMap({ shop, dropoff, courier, delivery, etaLabel, dropoffLab
 }
 
 const C = 120; // marqueur du livreur : la moto au centre, la bulle à droite.
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   pin: { width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   // La pastille au-dessus de l'épingle, l'épingle au centre (ancre du marqueur).
   dropWrap: { width: 200, height: 112, alignItems: 'center', justifyContent: 'center' },
@@ -147,4 +147,4 @@ const styles = StyleSheet.create({
   },
   eta: { position: 'absolute', left: C / 2 + 26, top: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.full, backgroundColor: color.bg.inverse },
   etaText: { fontFamily: font.semibold },
-});
+}));

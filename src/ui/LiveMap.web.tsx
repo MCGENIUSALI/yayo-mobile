@@ -38,7 +38,7 @@ const dropIcon = (label?: string) =>
     className: '',
     iconSize: [40, 40],
     iconAnchor: [20, 20],
-    html: `<div style="position:relative;width:40px;height:40px"><div style="width:40px;height:40px;border-radius:999px;background:${color.bg.accent};display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.16)">${svg(color.icon.inverse, PIN, 20)}</div>${
+    html: `<div style="position:relative;width:40px;height:40px"><div style="width:40px;height:40px;border-radius:999px;background:${color.bg.accent};display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.16)">${svg(color.icon.onAccent, PIN, 20)}</div>${
       label ? `<div style="position:absolute;left:50%;bottom:48px;transform:translateX(-50%)">${pill(color.bg.surface, color.text.primary, label, font.medium)}</div>` : ''
     }</div>`,
   });

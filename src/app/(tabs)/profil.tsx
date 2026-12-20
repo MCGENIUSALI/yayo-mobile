@@ -10,12 +10,12 @@ import { useCallback, useState } from 'react';
 import { useServerRules } from '@/store/serverRules';
 import { useSwitchMode } from '@/store/useSwitchMode';
 import { useStore } from '@/store/AppStore';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Avatar } from '@/ui/Commerce';
 import { useToast } from '@/ui/Feedback';
 import { Card } from '@/ui/Layout';
-import { MenuGroup, MenuRow } from '@/ui/Seller';
+import { AppearanceRow, MenuGroup, MenuRow } from '@/ui/Seller';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
 import { LargeTitleBar } from '@/ui/TopAppBar';
@@ -57,6 +57,7 @@ function GuestProfile() {
         <MenuGroup title="Aide et compte">
           <MenuRow icon={LifeBuoy} title="Centre d’aide" onPress={() => router.push('/aide')} />
           <MenuRow icon={Languages} title="Langue" value="Français" onPress={() => toast(LANGUAGE_NOTE)} />
+          <AppearanceRow />
         </MenuGroup>
       </ScrollView>
     </View>
@@ -181,6 +182,7 @@ function ProfileScreen() {
         <MenuGroup title="Aide et compte">
           <MenuRow icon={LifeBuoy} title="Centre d’aide et litiges" onPress={() => router.push('/aide')} />
           <MenuRow icon={Languages} title="Langue" value="Français" onPress={() => toast(LANGUAGE_NOTE)} />
+          <AppearanceRow />
           <MenuRow icon={LogOut} title="Se déconnecter" onPress={() => dispatch({ type: 'auth/signOut' })} />
           <MenuRow icon={Trash2} title="Supprimer mon compte" tone="danger" onPress={() => router.push('/compte/supprimer')} />
         </MenuGroup>
@@ -227,7 +229,7 @@ function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   content: { padding: space.screen, gap: space.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
@@ -240,7 +242,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
     borderRadius: radius.sm,
   },
-});
+}));
 
 /** Operator of the account's latest Mobile Money payment (D7 "Moyens de paiement"). */
 function lastPaymentOperator(state: AppState): string | undefined {

@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { BUTTONS, CARDS, CUSTOM_COLORS, FONTS, PALETTES, accentReadable, resolveTheme, textOn } from '@/domain/shopTemplates';
 import { SLOGAN_MAX, useLookDraft } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { TextField } from '@/ui/Form';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
@@ -297,7 +297,7 @@ function Tile({ on, label, wide, onPress, children }: { on: boolean; label: stri
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   preview: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
   previewCover: { height: 64, overflow: 'hidden' },
   previewBody: {
@@ -389,4 +389,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

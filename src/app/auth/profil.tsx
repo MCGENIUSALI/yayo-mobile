@@ -5,7 +5,7 @@ import { authReduce, CITIES, displayTarget, initialsOf, profileError } from '@/d
 import { useStore } from '@/store/AppStore';
 import { useCommunes } from '@/store/serverCommunes';
 import { saveProfile } from '@/store/serverAuth';
-import { color, space } from '@/theme/tokens';
+import { color, space, themed } from '@/theme/tokens';
 import { Checkbox, SelectField, StepLabel } from '@/ui/Auth';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
@@ -156,7 +156,7 @@ export default function CreateProfile() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: {
     width: 64,
@@ -166,4 +166,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

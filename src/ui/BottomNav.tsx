@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { duration } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
@@ -36,7 +36,7 @@ function TabItem({ focused, label, Icon, badge, onPress }: { focused: boolean; l
         {/* Same counter as the seller's bell (V1). */}
         {badge ? (
           <View style={styles.badge}>
-            <Text variant="caption" color={color.text.inverse}>
+            <Text variant="caption" color={color.text.onAccent}>
               {badge > 9 ? '9+' : badge}
             </Text>
           </View>
@@ -73,7 +73,7 @@ export function BottomNavigation({ state, navigateToTab, tabs, badges }: BottomT
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   bar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -102,4 +102,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

@@ -5,7 +5,7 @@ import { earnings, missionStage, missionTab } from '@/domain/courier';
 import { formatFC } from '@/domain/money';
 import { useCourier, openMission, useProposalActions } from '@/store/useCourier';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ActiveMissionCard, AvailabilityCard, ProposalCard, SectionHead } from '@/ui/Courier';
 import { Alert, useToast } from '@/ui/Feedback';
@@ -160,7 +160,7 @@ export default function CourierHome() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   content: { padding: space.screen, paddingTop: space.sm, gap: space.lg },
   flex: { flex: 1, minWidth: 0 },
@@ -168,4 +168,4 @@ const styles = StyleSheet.create({
   link: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   quiet: { backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg },
   next: { flexDirection: 'row', alignItems: 'center', backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg },
-});
+}));

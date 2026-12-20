@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LIMITS } from '@/domain/minisite';
 import { SLOGAN_MAX } from '@/store/serverLook';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { TextField } from '@/ui/Form';
@@ -86,7 +86,7 @@ export default function SiteIdentity() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   logoRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -104,4 +104,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-});
+}));

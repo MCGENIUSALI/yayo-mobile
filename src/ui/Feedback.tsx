@@ -4,17 +4,17 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, FadeOutUp, ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { duration } from '@/theme/motion';
-import { color, elevation, radius, space } from '@/theme/tokens';
+import { color, elevation, radius, space, themed } from '@/theme/tokens';
 import { Text } from './Text';
 
 /* ---------- Alert (997:346) ---------- */
 
-const alertTones = {
+const alertTones = themed(() => ({
   info: { bg: color.bg.infoSubtle, title: color.text.info, body: color.text.secondary, icon: color.icon.info, Icon: Info },
   danger: { bg: color.bg.dangerSubtle, title: color.text.danger, body: color.text.secondary, icon: color.icon.danger, Icon: CircleAlert },
   warning: { bg: color.bg.warningSubtle, title: color.text.warning, body: color.text.secondary, icon: color.icon.warning, Icon: CircleAlert },
   escrow: { bg: color.bg.inverse, title: color.text.inverse, body: color.text.inverse, icon: color.icon.success, Icon: Info },
-} as const;
+}) as const);
 
 export function Alert({
   tone,
@@ -78,7 +78,7 @@ export function TimelineStep({
   last?: boolean;
 }) {
   const dotBg = state === 'done' ? color.bg.success : state === 'current' ? color.bg.accent : color.bg.surfaceSunken;
-  const iconColor = state === 'upcoming' ? color.icon.secondary : color.icon.inverse;
+  const iconColor = state === 'upcoming' ? color.icon.secondary : color.icon.onAccent;
   const StepIcon = state === 'done' ? Check : Icon;
   return (
     <View
@@ -184,12 +184,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={toast.id}
             entering={reduced ? undefined : FadeInUp.duration(duration.base)}
             exiting={reduced ? undefined : FadeOutUp.duration(duration.fast)}
-            style={[styles.toast, toast.tone === 'danger' && { backgroundColor: color.text.danger }]}
+            style={[styles.toast, toast.tone === 'danger' && { backgroundColor: color.bg.danger }]}
             accessibilityLiveRegion="polite"
             accessibilityRole="alert"
           >
             {toast.tone === 'success' ? <Check size={18} color={color.icon.success} strokeWidth={2.5} /> : null}
-            <Text variant="labelM" color={color.text.inverse} style={styles.flex}>
+            <Text variant="labelM" color={toast.tone === 'danger' ? color.text.onAccent : color.text.inverse} style={styles.flex}>
               {toast.message}
             </Text>
           </Animated.View>
@@ -207,7 +207,7 @@ export function useEnter(index = 0) {
   return reduced ? undefined : FadeInDown.duration(duration.base).delay(Math.min(index, 6) * 40);
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: space['2xs'] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   alert: {
@@ -262,4 +262,4 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     ...elevation[2],
   },
-});
+}));

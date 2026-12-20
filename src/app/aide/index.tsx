@@ -9,7 +9,7 @@ import type { Order } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { useOpenWithAccount } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
 import { Content, Screen } from '@/ui/Layout';
 import { PressableScale } from '@/ui/Pressable';
@@ -128,7 +128,7 @@ function requestBadge(o: Order): { label: string; tone: 'neutral' | 'success' | 
   return { label: 'En cours', tone: 'warning' };
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: 2 },
   faq: { backgroundColor: color.bg.surface, borderRadius: radius.lg, paddingHorizontal: space.lg },
   faqItem: { paddingVertical: space.lg, gap: space.sm },
@@ -136,4 +136,4 @@ const styles = StyleSheet.create({
   faqHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   flip: { transform: [{ rotate: '180deg' }] },
   request: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg },
-});
+}));

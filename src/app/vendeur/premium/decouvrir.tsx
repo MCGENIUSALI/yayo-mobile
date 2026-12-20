@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { premiumPrice, startPremiumTrial, useLookDraft, type LookDraft } from '@/store/serverLook';
 import { useServerRules } from '@/store/serverRules';
-import { color, space } from '@/theme/tokens';
+import { space, themed, fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { PressableScale, haptic } from '@/ui/Pressable';
@@ -119,7 +119,7 @@ export default function PremiumHighlight() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: BG, paddingHorizontal: space.screen },
   close: {
     position: 'absolute',
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
     marginTop: space.lg,
-    backgroundColor: color.bg.brand,
+    backgroundColor: fixed.black,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 5,
@@ -155,4 +155,4 @@ const styles = StyleSheet.create({
     lineHeight: 44,
     color: '#FFFFFF',
   },
-});
+}));

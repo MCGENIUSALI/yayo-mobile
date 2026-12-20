@@ -10,7 +10,7 @@ import { confirmedOrders, orderTab, type OrderTab } from '@/domain/state';
 import type { Order } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ProductImage } from '@/ui/Commerce';
 import { HeroIcon, useEnter } from '@/ui/Feedback';
@@ -139,7 +139,7 @@ function OrdersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   flex: { flex: 1, minWidth: 0 },
   list: { paddingHorizontal: space.screen, paddingTop: space.sm, paddingBottom: space.lg, gap: space.lg },
@@ -155,4 +155,4 @@ const styles = StyleSheet.create({
   items: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   empty: { alignItems: 'center', gap: space.md, paddingTop: space.screen * 2 },
-});
+}));

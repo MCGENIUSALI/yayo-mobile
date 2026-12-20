@@ -3,7 +3,7 @@ import { Check, ImagePlus } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { ACCENTS, type AccentKey, type LookDraft, type SectionKey } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { PressableScale } from './Pressable';
 import { ShopTemplateView, type TemplateLook } from './ShopTemplate';
 import { Text } from './Text';
@@ -45,7 +45,7 @@ export function AccentSwatches({ value, onChange }: { value: AccentKey; onChange
             onPress={() => onChange(a.key)}
             style={[styles.ring, on && { borderColor: a.hex }]}
           >
-            <View style={[styles.dot, { backgroundColor: a.hex }]}>{on ? <Check size={14} color={color.icon.inverse} strokeWidth={3} /> : null}</View>
+            <View style={[styles.dot, { backgroundColor: a.hex }]}>{on ? <Check size={14} color={fixed.white} strokeWidth={3} /> : null}</View>
           </PressableScale>
         );
       })}
@@ -53,13 +53,13 @@ export function AccentSwatches({ value, onChange }: { value: AccentKey; onChange
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   banner: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xs },
   swatches: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
   ring: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   dot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-});
+}));
 
 /* ---------- US-33b · Parcours de personnalisation ---------- */
 
@@ -169,7 +169,7 @@ const stepStyles = StyleSheet.create({
   bars: { flex: 1, flexDirection: 'row', gap: 6 },
   bar: { flex: 1, height: 4, borderRadius: 2 },
 });
-const thumbStyles = StyleSheet.create({
+const thumbStyles = themed(() => StyleSheet.create({
   frame: {
     overflow: 'hidden',
     backgroundColor: color.bg.surface,
@@ -177,4 +177,4 @@ const thumbStyles = StyleSheet.create({
     borderColor: color.border.default,
   },
   selected: { borderWidth: 3, borderColor: color.bg.brand },
-});
+}));

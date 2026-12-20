@@ -8,7 +8,7 @@ import { formatDay, formatTime, plural } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import type { Order } from '@/domain/types';
 import { pressScale } from '@/theme/motion';
-import { color, elevation, radius, space } from '@/theme/tokens';
+import { color, elevation, radius, space, themed } from '@/theme/tokens';
 import { Button } from './Button';
 import { useEnter } from './Feedback';
 import { haptic, PressableScale } from './Pressable';
@@ -73,7 +73,7 @@ export function Stop({ kind, title, line }: { kind: 'pickup' | 'dropoff'; title:
   return (
     <View style={styles.stop}>
       <View style={[styles.stopIcon, { backgroundColor: pickup ? color.bg.inverse : color.bg.accent }]}>
-        <Icon size={16} color={color.icon.inverse} strokeWidth={2} />
+        <Icon size={16} color={pickup ? color.icon.inverse : color.icon.onAccent} strokeWidth={2} />
       </View>
       <View style={styles.flex}>
         <Text variant="labelM" numberOfLines={1}>
@@ -363,7 +363,7 @@ export function SectionHead({ title, action }: { title: string; action?: ReactNo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   overline: { letterSpacing: 0.6 },
@@ -404,4 +404,4 @@ const styles = StyleSheet.create({
   box: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: color.bg.inverse },
   boxOff: { borderWidth: 1.5, borderColor: color.border.strong, backgroundColor: color.bg.surface },
-});
+}));

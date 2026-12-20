@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Ban, CircleCheck, CircleHelp, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Alert } from '@/ui/Feedback';
 import { Content, Screen } from '@/ui/Layout';
 import { PressableScale } from '@/ui/Pressable';
@@ -62,9 +62,9 @@ function Group({ title, icon: Icon, items }: { title: string; icon: LucideIcon; 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: { backgroundColor: color.bg.surface, borderRadius: radius.lg, paddingHorizontal: space.lg },
   row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, alignItems: 'center' },
   divider: { borderTopWidth: 1, borderTopColor: color.border.subtle },
   icon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.bg.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
-});
+}));

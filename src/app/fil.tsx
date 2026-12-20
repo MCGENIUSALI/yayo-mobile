@@ -23,7 +23,7 @@ import { socialCount, type SocialToggle } from '@/domain/state';
 import type { Post } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { duration, pressScale, spring } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ExpandableCaption } from '@/ui/ExpandableCaption';
 import { useToast } from '@/ui/Feedback';
@@ -147,7 +147,7 @@ export default function VideoFeed() {
           haptic="selection"
           style={styles.topIcon}
         >
-          <ArrowLeft size={24} color={color.icon.inverse} strokeWidth={2} />
+          <ArrowLeft size={24} color={fixed.white} strokeWidth={2} />
         </PressableScale>
         <View style={styles.tabs} accessibilityRole="tablist">
           <TopTab label="Abonnements" active={tab === 'following'} onPress={() => switchTab('following')} />
@@ -160,7 +160,7 @@ export default function VideoFeed() {
           haptic="selection"
           style={styles.topIcon}
         >
-          <Search size={24} color={color.icon.inverse} strokeWidth={2} />
+          <Search size={24} color={fixed.white} strokeWidth={2} />
         </PressableScale>
       </View>
 
@@ -174,7 +174,7 @@ export default function VideoFeed() {
 function TopTab({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="tab" accessibilityState={{ selected: active }} onPress={onPress} scaleTo={pressScale.icon} hitSlop={8}>
-      <Text variant={active ? 'h4' : 'labelL'} color={active ? color.text.inverse : 'rgba(255,255,255,0.6)'} style={styles.shadow}>
+      <Text variant={active ? 'h4' : 'labelL'} color={active ? fixed.white : 'rgba(255,255,255,0.6)'} style={styles.shadow}>
         {label}
       </Text>
     </PressableScale>
@@ -184,8 +184,8 @@ function TopTab({ label, active, onPress }: { label: string; active: boolean; on
 function EmptyFollowing({ onDiscover }: { onDiscover: () => void }) {
   return (
     <Animated.View entering={FadeIn.duration(duration.base)} style={styles.empty}>
-      <Heart size={40} color={color.icon.inverse} strokeWidth={1.5} />
-      <Text variant="h3" color={color.text.inverse} align="center">
+      <Heart size={40} color={fixed.white} strokeWidth={1.5} />
+      <Text variant="h3" color={fixed.white} align="center">
         Aucune vidéo de tes abonnements
       </Text>
       <Text variant="bodyM" color="rgba(255,255,255,0.7)" align="center">
@@ -286,12 +286,12 @@ function VideoPage({
           {paused ? (
             <View style={styles.center} pointerEvents="none">
               <View style={styles.pauseBadge}>
-                <Pause size={32} color={color.icon.inverse} fill={color.icon.inverse} strokeWidth={0} />
+                <Pause size={32} color={fixed.white} fill={fixed.white} strokeWidth={0} />
               </View>
             </View>
           ) : null}
           <Animated.View style={[styles.center, burstStyle]} pointerEvents="none">
-            <Heart size={110} color={color.icon.inverse} fill={color.bg.accent} strokeWidth={1} />
+            <Heart size={110} color={fixed.white} fill={color.bg.accent} strokeWidth={1} />
           </Animated.View>
         </View>
       </GestureDetector>
@@ -339,15 +339,15 @@ function VideoPage({
       {/* Caption, product and actions */}
       <View style={[styles.bottom, { paddingBottom: insets.bottom + space.lg }]} pointerEvents="box-none">
         <View style={styles.authorRow}>
-          <Text variant="labelL" color={color.text.inverse} style={styles.shadow}>
+          <Text variant="labelL" color={fixed.white} style={styles.shadow}>
             @{shop.handle ?? shop.id}
           </Text>
           <FollowButton shopId={shop.id} tone="chip" />
         </View>
-        <ExpandableCaption text={post.caption} width={width - space.lg * 2 - 72} lines={2} color={color.text.inverse} moreColor={color.text.inverse} style={[styles.caption, styles.shadow]} />
+        <ExpandableCaption text={post.caption} width={width - space.lg * 2 - 72} lines={2} color={fixed.white} moreColor={fixed.white} style={[styles.caption, styles.shadow]} />
         <View style={styles.sound}>
-          <Volume2 size={14} color={color.icon.inverse} strokeWidth={2} />
-          <Text variant="caption" color={color.text.inverse} numberOfLines={1}>
+          <Volume2 size={14} color={fixed.white} strokeWidth={2} />
+          <Text variant="caption" color={fixed.white} numberOfLines={1}>
             Son original · {shop.name}
           </Text>
         </View>
@@ -408,12 +408,12 @@ function RailButton({
       <Animated.View style={[styles.railIcon, style]}>
         <Icon
           size={24}
-          color={active && activeColor ? activeColor : color.icon.inverse}
+          color={active && activeColor ? activeColor : fixed.white}
           fill={active && activeColor ? activeColor : 'transparent'}
           strokeWidth={2}
         />
       </Animated.View>
-      <Text variant="caption" color={color.text.inverse} style={styles.shadow}>
+      <Text variant="caption" color={fixed.white} style={styles.shadow}>
         {text ?? formatCount(count ?? 0)}
       </Text>
     </PressableScale>
@@ -438,7 +438,7 @@ function Progress({ player, active }: { player: VideoPlayer; active: boolean }) 
 
 const shadow = { textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
   flex: { flex: 1 },
   shadow,
@@ -485,4 +485,4 @@ const styles = StyleSheet.create({
   progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
   progressFill: { height: 3, backgroundColor: color.bg.accent, borderRadius: radius.full },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, paddingHorizontal: space.screen },
-});
+}));

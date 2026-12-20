@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 import { useLookDraft, type LookDraft } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
@@ -242,7 +242,7 @@ function Option({ icon: Icon, title, body, on, disabled, onPress }: { icon: Luci
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   pad: { paddingHorizontal: space.screen, gap: space.md, paddingTop: 72 },
   cover: {
     height: COVER_H,
@@ -352,4 +352,4 @@ const styles = StyleSheet.create({
     borderColor: color.bg.brand,
     backgroundColor: color.bg.accentSubtle,
   },
-});
+}));

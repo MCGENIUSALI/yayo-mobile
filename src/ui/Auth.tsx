@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { OTP_LENGTH } from '@/domain/auth';
 import { duration, easing, pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Radio } from './Form';
 import { haptic, PressableScale } from './Pressable';
 import { Sheet } from './Sheet';
@@ -128,26 +128,26 @@ export function AnimatedSplash({ ready, onDone }: { ready: boolean; onDone: () =
       <Animated.View style={[styles.splashCenter, centerStyle]}>
         <View style={styles.logo} accessibilityRole="header" accessibilityLabel="YA YO">
           <Animated.View style={yaStyle}>
-            <Text variant="display" color={color.text.inverse} style={styles.logoXL}>
+            <Text variant="display" color={fixed.white} style={styles.logoXL}>
               YA
             </Text>
           </Animated.View>
-          <Animated.View style={[styles.yo, styles.yoXL, styles.yoClip, { backgroundColor: color.bg.surface }, blockStyle]}>
+          <Animated.View style={[styles.yo, styles.yoXL, styles.yoClip, { backgroundColor: fixed.white }, blockStyle]}>
             <Animated.View style={wordStyle}>
-              <Text variant="display" color={color.text.primary} style={styles.logoXL}>
+              <Text variant="display" color={fixed.black} style={styles.logoXL}>
                 YO!
               </Text>
             </Animated.View>
           </Animated.View>
         </View>
         <Animated.View style={taglineStyle}>
-          <Text variant="bodyM" color={color.text.inverse}>
+          <Text variant="bodyM" color={fixed.white}>
             Vendre mieux, acheter ensemble.
           </Text>
         </Animated.View>
       </Animated.View>
       <Animated.View style={footerStyle}>
-        <Text variant="caption" color={color.text.inverse} align="center">
+        <Text variant="caption" color={fixed.white} align="center">
           Paiement sécurisé · Livraison suivie
         </Text>
       </Animated.View>
@@ -349,7 +349,7 @@ export function RoleCard({
       style={[styles.role, selected ? styles.roleOn : styles.roleOff]}
     >
       <View style={[styles.roleIcon, { backgroundColor: selected ? color.bg.accent : color.bg.surfaceSunken }]}>
-        <Icon size={24} color={selected ? color.icon.inverse : color.icon.primary} strokeWidth={2} />
+        <Icon size={24} color={selected ? color.icon.onAccent : color.icon.primary} strokeWidth={2} />
       </View>
       <View style={[styles.flex, { gap: space.xs }]}>
         <Text variant="labelL">{title}</Text>
@@ -393,14 +393,14 @@ export function StepLabel({ children }: { children: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   logo: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   yo: { borderRadius: radius.sm, paddingHorizontal: 6 },
   yoXL: { borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 2 },
   logoXL: { fontSize: 44, lineHeight: 52 },
   yoClip: { overflow: 'hidden' },
-  splash: { flex: 1, backgroundColor: color.bg.inverse, justifyContent: 'space-between' },
+  splash: { flex: 1, backgroundColor: fixed.night, justifyContent: 'space-between' },
   splashCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md },
   otp: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
   cell: { flex: 1, maxWidth: 52, height: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
@@ -443,5 +443,5 @@ const styles = StyleSheet.create({
   },
   or: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   orLine: { flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: color.border.default },
-});
+}));
 

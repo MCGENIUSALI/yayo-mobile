@@ -24,7 +24,7 @@ import {
 import { audiences, categoriesOf, getUniverse, singleUniverse, splitPath, universes, type CategoryNode, type UniverseId } from '@/domain/taxonomy';
 import { useStore } from '@/store/AppStore';
 import { duration, pressScale } from '@/theme/motion';
-import { color, HIT, radius, space } from '@/theme/tokens';
+import { color, HIT, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { GridSkeleton, ProductGrid } from '@/ui/Catalog';
 import { TaxonomyIcon } from '@/ui/categoryIcons';
@@ -672,7 +672,7 @@ function CategoryChip({ label, selected, onPress }: { label: string; selected: b
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   flex: { flex: 1, minWidth: 0 },
   header: {
@@ -778,4 +778,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: space.sm,
   },
-});
+}));

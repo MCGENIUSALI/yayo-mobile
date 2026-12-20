@@ -24,7 +24,7 @@ import {
   type Withdrawal,
 } from '@/store/serverAffiliate';
 import { useServerRules } from '@/store/serverRules';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ProductImage } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
@@ -335,16 +335,16 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   hero: { backgroundColor: '#0A0A0B', borderRadius: 20, padding: space.lg, gap: 4 },
   stats: { flexDirection: 'row', gap: space.sm },
   stat: { flex: 1, backgroundColor: color.bg.surface, borderRadius: radius.md, paddingVertical: space.md, alignItems: 'center', gap: 2 },
   kicker: { letterSpacing: 0.8 },
   step: { flexDirection: 'row', gap: space.md },
-  num: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFEDD5', alignItems: 'center', justifyContent: 'center' },
+  num: { width: 26, height: 26, borderRadius: 13, backgroundColor: color.bg.accentSoft, alignItems: 'center', justifyContent: 'center' },
   shareRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   wa: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#25D366', borderRadius: radius.full, paddingHorizontal: space.md, paddingVertical: space.sm },
   sale: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.md, padding: space.md },
   strike: { textDecorationLine: 'line-through' },
   code: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.md, padding: space.md },
-});
+}));

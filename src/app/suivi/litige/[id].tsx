@@ -9,7 +9,7 @@ import { DISPUTE_REASONS } from '@/domain/account';
 import { canDispute, MAX_DISPUTE_PHOTOS } from '@/domain/orderMachine';
 import type { DisputeReason, Order } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { SummaryRow } from '@/ui/Commerce';
 import { Alert, TimelineStep, useToast } from '@/ui/Feedback';
@@ -232,7 +232,7 @@ function DisputeStatus({ order }: { order: Order }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -248,4 +248,4 @@ const styles = StyleSheet.create({
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, flexWrap: 'wrap' },
   demo: { borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: color.border.strong, padding: space.md, gap: space.sm },
-});
+}));

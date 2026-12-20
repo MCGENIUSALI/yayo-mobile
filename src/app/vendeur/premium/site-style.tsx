@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Columns2, LayoutGrid, LayoutList, Rows3, Shapes, Square } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { BACKGROUNDS, CARDS, CORNERS, LAYOUTS, TITLE_FONTS, type LayoutKey } from '@/domain/minisite';
-import { color, space } from '@/theme/tokens';
+import { color, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { BottomBar, Screen } from '@/ui/Layout';
 import { premiumGate } from '@/ui/PremiumGate';
@@ -116,7 +116,7 @@ export default function SiteStyle() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   top: { paddingHorizontal: space.screen, paddingBottom: space.md },
   body: {
     paddingHorizontal: space.screen,
@@ -145,4 +145,4 @@ const styles = StyleSheet.create({
   },
   cardFlat: { backgroundColor: color.bg.surfaceSunken },
   bgRow: { flexDirection: 'row', gap: space.sm },
-});
+}));

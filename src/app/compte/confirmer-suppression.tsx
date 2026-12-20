@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { authReduce, displayTarget, lockMinutesLeft, OTP_LENGTH, OTP_RESEND_AFTER_MS } from '@/domain/auth';
 import { useStore } from '@/store/AppStore';
 import { demoOtpCode } from '@/store/otpProvider';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { OtpInput } from '@/ui/Auth';
 import { Button } from '@/ui/Button';
 import { Alert, useCountdown, useToast } from '@/ui/Feedback';
@@ -140,7 +140,7 @@ export default function ConfirmDeletion() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   demo: {
     borderRadius: radius.md,
     borderWidth: 1,
@@ -149,4 +149,4 @@ const styles = StyleSheet.create({
     padding: space.md,
     gap: 2,
   },
-});
+}));

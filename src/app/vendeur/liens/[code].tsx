@@ -6,7 +6,7 @@ import { formatTime } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { linkUrl, STATUS_LABEL, STATUS_TONE, timeLeft, type PayLink } from '@/domain/payLinks';
 import { extendLink, loadLinkEvents, loadMyLinks, type LinkEvent } from '@/store/serverPayLinks';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert, useToast } from '@/ui/Feedback';
 import { BottomBar, Card, Content, Screen } from '@/ui/Layout';
@@ -152,10 +152,10 @@ export default function PayLinkDetail() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   url: { padding: space.sm, borderRadius: radius.sm, backgroundColor: color.bg.surfaceSunken },
   event: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
   two: { flexDirection: 'row', gap: space.md },
-});
+}));

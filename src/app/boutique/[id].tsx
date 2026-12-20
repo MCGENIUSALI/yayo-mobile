@@ -18,7 +18,7 @@ import type { Shop } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { accentHex, loadShopLook, type ShopLook } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ProductGrid, StarsS } from '@/ui/Catalog';
 import { HeroIcon } from '@/ui/Feedback';
@@ -428,7 +428,7 @@ function MissingShop() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   story: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.md, marginHorizontal: space.screen, marginTop: space.md },
   storyRing: { width: 56, height: 56, borderRadius: 28, overflow: 'hidden', borderWidth: 2, borderColor: color.bg.accent, backgroundColor: color.bg.surfaceSunken },
   flex: { flex: 1, minWidth: 0, gap: space.xs },
@@ -455,4 +455,4 @@ const styles = StyleSheet.create({
   gridWrap: { paddingHorizontal: space.screen, paddingTop: space.lg },
   emptyShop: { padding: space.screen, gap: space.sm },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.screen },
-});
+}));

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LOW_STOCK, parseAmount, productInfoError, productPriceError, type ProductDraft } from '@/domain/seller';
 import { useSeller, useSellerActions } from '@/store/useSeller';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { TextField } from '@/ui/Form';
@@ -185,8 +185,8 @@ export default function EditProduct() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   two: { flexDirection: 'row', gap: space.md },
   warn: { flexDirection: 'row', gap: space.md, backgroundColor: color.bg.warningSubtle, borderRadius: radius.md, padding: space.md },
   alt: { flexDirection: 'row', gap: space.md, backgroundColor: color.bg.infoSubtle, borderRadius: radius.md, padding: space.md },
-});
+}));

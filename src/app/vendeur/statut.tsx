@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { formatDay } from '@/domain/format';
 import { isServerMode } from '@/lib/supabase';
 import { useSeller } from '@/store/useSeller';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { HeroIcon, TimelineStep, useToast } from '@/ui/Feedback';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
@@ -92,8 +92,8 @@ export default function ShopStatus() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   hero: { alignItems: 'center', gap: space.md, paddingHorizontal: space.sm },
   demo: { borderWidth: 1, borderStyle: 'dashed', borderColor: color.border.strong, borderRadius: radius.lg, padding: space.lg, gap: space.md },
   demoTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-});
+}));

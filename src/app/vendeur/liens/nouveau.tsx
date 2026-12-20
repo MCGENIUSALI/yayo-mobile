@@ -7,7 +7,7 @@ import { formatFC } from '@/domain/money';
 import { linkUrl } from '@/domain/payLinks';
 import { createLink } from '@/store/serverPayLinks';
 import { useSeller } from '@/store/useSeller';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { QuantityStepper } from '@/ui/Commerce';
 import { Alert, HeroIcon, useToast } from '@/ui/Feedback';
@@ -152,10 +152,10 @@ export default function NewPayLink() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   product: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.default },
   selected: { borderColor: color.border.focus, borderWidth: 2 },
   thumb: { width: 48, height: 48, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   url: { flexDirection: 'row', alignItems: 'center', padding: space.md, borderRadius: radius.md, backgroundColor: color.bg.surfaceSunken },
   two: { flexDirection: 'row', gap: space.md },
-});
+}));

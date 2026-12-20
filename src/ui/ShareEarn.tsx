@@ -15,7 +15,7 @@ import { useStore } from '@/store/AppStore';
 import { activeSellerSpace } from '@/domain/state';
 import { affiliationOpen, myRefCode } from '@/store/serverAffiliate';
 import { useServerRules } from '@/store/serverRules';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from './Button';
 import { useToast } from './Feedback';
 import { haptic, PressableScale } from './Pressable';
@@ -293,7 +293,7 @@ function SmallTile({ kind }: { kind: Side }) {
   return <View style={styles.smallTile}>{inner}</View>;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(10,10,11,0.55)', alignItems: 'center', justifyContent: 'center', padding: space.lg },
   card: { width: '100%', maxWidth: 400, borderRadius: 28, backgroundColor: color.bg.surface, overflow: 'hidden', padding: 8 },
   art: { height: 176, borderRadius: 22, overflow: 'hidden' },
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   dotOn: { backgroundColor: color.text.primary },
   wa: { height: 52, borderRadius: radius.full, backgroundColor: WA_GREEN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   two: { flexDirection: 'row', gap: space.sm },
-});
+}));
 
 /** Profil · « Mes gains » (maquette p. 20-21) : carte orange en pointillés avant la première vente, noire avec le montant ensuite. */
 export function GainsCard({ available, sales, onPress }: { available: number | null; sales: number; onPress: () => void }) {
@@ -348,9 +348,9 @@ export function GainsCard({ available, sales, onPress }: { available: number | n
   );
 }
 
-const gainStyles = StyleSheet.create({
+const gainStyles = themed(() => StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg },
-  light: { backgroundColor: '#FFF7ED', borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#FDBA74' },
+  light: { backgroundColor: color.bg.earn, borderWidth: 1.5, borderStyle: 'dashed', borderColor: color.border.earn },
   dark: { backgroundColor: '#0A0A0B' },
   fc: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#FB7800', alignItems: 'center', justifyContent: 'center' },
-});
+}));

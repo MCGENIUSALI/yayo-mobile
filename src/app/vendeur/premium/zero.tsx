@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { blankSite, LAYOUTS, LIMITS, type BrandColorKey, type LayoutKey } from '@/domain/minisite';
 import { SLOGAN_MAX } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { Radio, TextField } from '@/ui/Form';
@@ -151,7 +151,7 @@ export default function SiteFromScratch() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   body: {
     paddingHorizontal: space.screen,
     paddingBottom: space.screen,
@@ -185,4 +185,4 @@ const styles = StyleSheet.create({
     borderColor: color.border.subtle,
   },
   optionOn: { borderWidth: 2, borderColor: color.text.primary },
-});
+}));

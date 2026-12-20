@@ -4,7 +4,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { formatFC, formatUSD } from '@/domain/money';
 import type { Product, Shop } from '@/domain/types';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
@@ -250,7 +250,7 @@ export function Rating({ value, count }: { value: number; count?: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: 20 },
   shrink: { flex: 1, minWidth: 0 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -306,5 +306,5 @@ const styles = StyleSheet.create({
     backgroundColor: color.bg.surfaceSunken,
   },
   imageTile: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-});
+}));
 

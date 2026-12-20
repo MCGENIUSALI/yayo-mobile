@@ -6,7 +6,7 @@ import { formatFC } from '@/domain/money';
 import { dashboard, sellerNotices, trend } from '@/domain/seller';
 import { useSeller, useSellerOrderNav } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert } from '@/ui/Feedback';
 import { PressableScale } from '@/ui/Pressable';
@@ -60,7 +60,7 @@ export default function SellerDashboard() {
             <Bell size={24} color={color.icon.primary} strokeWidth={2} />
             {unread ? (
               <View style={styles.dot}>
-                <Text variant="caption" color={color.text.inverse}>
+                <Text variant="caption" color={color.text.onAccent}>
                   {unread > 9 ? '9+' : unread}
                 </Text>
               </View>
@@ -138,7 +138,7 @@ function safeShop(id: string) {
   }
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   header: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md, backgroundColor: color.bg.surface, paddingHorizontal: space.screen, paddingBottom: space.md },
   bell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -162,4 +162,4 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.sm },
   link: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   quiet: { backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg },
-});
+}));

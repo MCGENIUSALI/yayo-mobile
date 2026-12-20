@@ -7,10 +7,10 @@ import { maskPhone } from '@/domain/seller';
 import { canUseSellerMode } from '@/domain/state';
 import { useCourier } from '@/store/useCourier';
 import { useSwitchMode } from '@/store/useSwitchMode';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Avatar } from '@/ui/Commerce';
 import { useToast } from '@/ui/Feedback';
-import { MenuGroup, MenuRow } from '@/ui/Seller';
+import { AppearanceRow, MenuGroup, MenuRow } from '@/ui/Seller';
 import { Text } from '@/ui/Text';
 import { LargeTitleBar } from '@/ui/TopAppBar';
 
@@ -72,6 +72,7 @@ export default function CourierProfile() {
           ) : (
             <MenuRow icon={ShieldCheck} title="Terminer mon inscription" subtitle="Profil, véhicule et documents" onPress={() => router.push(courier ? '/livreur/documents' : '/livreur/inscription')} />
           )}
+          <AppearanceRow />
           <MenuRow icon={CircleHelp} title="Centre d’aide livreur" onPress={() => toast('Le centre d’aide sera branché avec le serveur YA YO.')} />
           {canUseSellerMode(state) ? <MenuRow icon={Store} title="Passer en mode vendeur" onPress={() => switchTo('seller', '/vendeur/tableau')} /> : null}
           <MenuRow icon={ShoppingBag} title="Passer en mode acheteur" onPress={() => switchTo('buyer', '/')} />
@@ -82,9 +83,9 @@ export default function CourierProfile() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   content: { padding: space.screen, paddingTop: space.sm, gap: space.xl },
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg },
   rating: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
-});
+}));

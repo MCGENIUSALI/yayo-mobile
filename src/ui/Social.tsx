@@ -6,7 +6,7 @@ import { formatFC, formatUSD } from '@/domain/money';
 import type { Post, Shop } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Button } from './Button';
 import { ProductImage } from './Commerce';
 import { PressableScale } from './Pressable';
@@ -65,7 +65,7 @@ export function FollowButton({ shopId, tone = 'light' }: { shopId: string; tone?
         scaleTo={pressScale.icon}
         style={[styles.chip, following && styles.chipOn]}
       >
-        <Text variant="labelS" color={following ? color.text.inverse : color.text.accent}>
+        <Text variant="labelS" color={following ? fixed.white : color.text.accent}>
           {following ? 'Abonné' : 'Suivre'}
         </Text>
       </PressableScale>
@@ -97,7 +97,7 @@ export function FollowBadge({ shopId }: { shopId: string }) {
       hitSlop={8}
       style={styles.plus}
     >
-      <Plus size={12} color={color.icon.inverse} strokeWidth={3} />
+      <Plus size={12} color={color.icon.onAccent} strokeWidth={3} />
     </PressableScale>
   );
 }
@@ -122,11 +122,11 @@ export function ProductTag({
     <View style={[styles.tag, dark ? styles.tagDark : styles.tagLight]}>
       <ProductImage product={p} size={48} rounded={radius.sm} />
       <View style={styles.flex}>
-        <Text variant="labelM" color={dark ? color.text.inverse : color.text.primary} numberOfLines={1}>
+        <Text variant="labelM" color={dark ? fixed.white : color.text.primary} numberOfLines={1}>
           {p.shortName}
         </Text>
         <View style={styles.row}>
-          <Text variant="priceS" color={dark ? color.text.inverse : color.text.primary}>
+          <Text variant="priceS" color={dark ? fixed.white : color.text.primary}>
             {formatFC(p.price)}
           </Text>
           <Text variant="caption" color={dark ? 'rgba(255,255,255,0.7)' : color.text.tertiary} numberOfLines={1}>
@@ -159,7 +159,7 @@ export async function sharePost(post: Post) {
   }
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
   avatar: { backgroundColor: color.bg.accentSubtle, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
@@ -187,4 +187,4 @@ const styles = StyleSheet.create({
   tag: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.sm, borderRadius: radius.lg },
   tagDark: { backgroundColor: 'rgba(10,10,11,0.72)' },
   tagLight: { backgroundColor: color.bg.surfaceMuted },
-});
+}));

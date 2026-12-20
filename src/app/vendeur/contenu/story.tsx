@@ -8,7 +8,7 @@ import { formatDayTime } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import type { Photo } from '@/domain/seller';
 import { useSeller } from '@/store/useSeller';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { LinkedProductRow, ProductPickerSheet, useSellerCatalog } from '@/ui/Content';
 import { Alert, useCountdown, useToast } from '@/ui/Feedback';
@@ -62,7 +62,7 @@ function NewStory() {
               <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" />
               {text ? (
                 <View style={styles.overlay}>
-                  <Text variant="h3" color={color.text.inverse}>
+                  <Text variant="h3" color={fixed.white}>
                     {text}
                   </Text>
                 </View>
@@ -153,12 +153,12 @@ function MyStory({ id }: { id: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  canvas: { height: 420, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.bg.inverse, alignItems: 'center', justifyContent: 'center' },
+const styles = themed(() => StyleSheet.create({
+  canvas: { height: 420, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: fixed.night, alignItems: 'center', justifyContent: 'center' },
   overlay: { position: 'absolute', left: space.lg, top: '40%', backgroundColor: color.bg.accent, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.xs, transform: [{ rotate: '-6deg' }] },
   remove: { position: 'absolute', right: space.md, bottom: space.md },
   badge: { position: 'absolute', top: space.md, right: space.md },
   head: { flexDirection: 'row', gap: space.md },
   thumb: { width: 110, height: 160, borderRadius: radius.md, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   row: { flexDirection: 'row', gap: space.md },
-});
+}));

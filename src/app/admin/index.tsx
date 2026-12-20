@@ -7,7 +7,7 @@ import { currentAccount } from '@/domain/auth';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { decideCourier, decideShop, loadReviewQueue, mediaUrl, reviewLook, signedDocs, type QueueCourier, type QueueLook, type QueueShop, type ReviewQueue } from '@/store/serverAdmin';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert, useToast } from '@/ui/Feedback';
 import { Segmented, TextField } from '@/ui/Form';
@@ -189,8 +189,8 @@ function Pieces({ items }: { items: { label: string; url?: string }[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   two: { flexDirection: 'row', gap: space.md },
   piece: { flex: 1, gap: space.xs },
   pieceImg: { height: 110, borderRadius: radius.md, backgroundColor: color.bg.surfaceSunken },
-});
+}));

@@ -7,7 +7,7 @@ import { trend } from '@/domain/seller';
 import { formatFC } from '@/domain/money';
 import { useCourier, openMission } from '@/store/useCourier';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { SummaryRow } from '@/ui/Commerce';
 import { HistoryRow, SectionHead } from '@/ui/Courier';
@@ -126,7 +126,7 @@ export default function CourierEarnings() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   content: { padding: space.screen, paddingTop: space.sm, gap: space.lg },
   tiles: { flexDirection: 'row', gap: space.md },
@@ -134,4 +134,4 @@ const styles = StyleSheet.create({
   total: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   link: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   list: { backgroundColor: color.bg.surface, borderRadius: radius.lg, paddingHorizontal: space.lg },
-});
+}));

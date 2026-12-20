@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useSellerCatalog } from '@/ui/Content';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
@@ -79,10 +79,10 @@ export default function Collections() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   cover: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   orderRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: color.bg.surface, borderRadius: radius.md, padding: space.md },
   move: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.bg.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.4 },
-});
+}));

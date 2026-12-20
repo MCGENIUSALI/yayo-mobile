@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { Camera, ChevronRight, Image as ImageIcon, ShieldCheck, Sparkles, TrendingDown, TrendingUp, X, type LucideIcon } from 'lucide-react-native';
+import { Camera, ChevronRight, Image as ImageIcon, Moon, ShieldCheck, Sparkles, TrendingDown, TrendingUp, X, type LucideIcon } from 'lucide-react-native';
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -8,8 +9,9 @@ import { formatTime } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { orderNet, type Photo } from '@/domain/seller';
 import type { Order } from '@/domain/types';
+import { APPEARANCE_LABEL, useAppearance } from '@/store/appearance';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, fixed, radius, space, themed } from '@/theme/tokens';
 import { Button } from './Button';
 import { useEnter } from './Feedback';
 import { PageIndicator } from './Form';
@@ -190,6 +192,12 @@ export function MenuRow({
   );
 }
 
+/** US-38 · ligne « Apparence » des profils acheteur, vendeur et livreur (ouvre D23). */
+export function AppearanceRow() {
+  const { preference } = useAppearance();
+  return <MenuRow icon={Moon} title="Apparence" value={APPEARANCE_LABEL[preference]} onPress={() => router.push('/compte/apparence')} />;
+}
+
 /* ---------- Switch row (V14 "Produit en ligne") ---------- */
 
 export function SwitchRow({ title, subtitle, value, onChange }: { title: string; subtitle: string; value: boolean; onChange: (v: boolean) => void }) {
@@ -209,7 +217,7 @@ export function SwitchRow({ title, subtitle, value, onChange }: { title: string;
           onChange(v);
         }}
         trackColor={{ false: color.border.strong, true: color.bg.success }}
-        thumbColor={color.bg.surface}
+        thumbColor={fixed.white}
         ios_backgroundColor={color.border.strong}
       />
     </View>
@@ -325,7 +333,7 @@ export function EmptyState({ icon: Icon, title, body, action }: { icon: LucideIc
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   steps: { flexDirection: 'row', alignItems: 'center', gap: space.md },
@@ -387,4 +395,4 @@ const styles = StyleSheet.create({
   galleryItem: { width: 96, height: 96, borderRadius: radius.md },
   empty: { alignItems: 'center', gap: space.md, paddingTop: space.screen * 2, paddingHorizontal: space.lg },
   emptyIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: color.bg.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
-});
+}));

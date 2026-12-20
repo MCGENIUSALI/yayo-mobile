@@ -3,7 +3,7 @@ import { ChevronRight, MapPin, MapPinned } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import type { Address } from '@/domain/types';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
@@ -44,7 +44,7 @@ export function MapPointRow({ address }: { address: Address }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -61,4 +61,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: { flex: 1, minWidth: 0, gap: 2 },
-});
+}));

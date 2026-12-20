@@ -6,7 +6,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { liveLabel, type LiveMapData } from '@/domain/liveTracking';
 import type { DeliveryStatus } from '@/domain/types';
 import { duration, easing } from '@/theme/motion';
-import { color, elevation, radius, space } from '@/theme/tokens';
+import { color, elevation, radius, space, themed } from '@/theme/tokens';
 import { LiveMap } from './LiveMap';
 import { Text } from './Text';
 
@@ -132,7 +132,7 @@ function PlaceholderMap({ status, width }: { status: DeliveryStatus; width: numb
         <Store size={16} color={color.icon.inverse} strokeWidth={2} />
       </View>
       <View style={[styles.pin, { backgroundColor: color.bg.accent, left: end.x * scale - 16, top: end.y * scale - 16 }]}>
-        <MapPin size={16} color={color.icon.inverse} strokeWidth={2} />
+        <MapPin size={16} color={color.icon.onAccent} strokeWidth={2} />
       </View>
       {showCourier ? (
         <Animated.View style={[styles.courier, courier]}>
@@ -143,7 +143,7 @@ function PlaceholderMap({ status, width }: { status: DeliveryStatus; width: numb
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   map: { overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   chip: {
     position: 'absolute',
@@ -174,4 +174,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...elevation[2],
   },
-});
+}));

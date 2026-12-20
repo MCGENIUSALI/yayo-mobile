@@ -13,7 +13,7 @@ import { useStore } from '@/store/AppStore';
 import { parseRefCode, trackRef } from '@/store/serverAffiliate';
 import { useRequireAccount } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
-import { color, space } from '@/theme/tokens';
+import { color, space, fixed, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { EscrowBanner, PriceBlock, ProductImage, QuantityStepper, Rating, VendorHeader } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
@@ -170,7 +170,7 @@ export default function ProductScreen() {
           {gain ? (
             <PressableScale onPress={() => setSharing(true)} accessibilityRole="button" accessibilityLabel={`Partager et gagner ${formatFC(gain)}`} haptic="selection" scaleTo={pressScale.card} style={styles.earn}>
               <View style={styles.earnIcon}>
-                <Gift size={18} color={color.text.inverse} strokeWidth={2} />
+                <Gift size={18} color={fixed.white} strokeWidth={2} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="labelM">Partage et gagne {formatFC(gain)}</Text>
@@ -269,8 +269,8 @@ function ProductGallery({
   );
 }
 
-const styles = StyleSheet.create({
-  earn: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: '#FDBA74', backgroundColor: '#FFF7ED' },
+const styles = themed(() => StyleSheet.create({
+  earn: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: color.border.earn, backgroundColor: color.bg.earn },
   earnIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#FB7800', alignItems: 'center', justifyContent: 'center' },
   missing: { padding: space.screen, gap: space.lg },
   gallery: { height: 340, overflow: 'hidden' },
@@ -291,4 +291,4 @@ const styles = StyleSheet.create({
   options: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.md },
   swatchRing: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 30, height: 30, borderRadius: 15 },
-});
+}));
