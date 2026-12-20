@@ -46,7 +46,7 @@ export function Logo({ size = 'M', inverse = false }: { size?: 'M' | 'XL'; inver
 /* ---------- A1 · Splash (boot screen while the session loads) ---------- */
 
 /** Durées de l'intro A1 (ms). L'app s'ouvre au plus tôt à la fin de l'intro. */
-const INTRO = { pop: 0, word: 260, ya: 420, tagline: 760, footer: 900, hold: 1750, exit: 380 } as const;
+const INTRO = { pop: 0, word: 320, ya: 520, tagline: 940, footer: 1100, hold: 2250, exit: 450 } as const;
 const popSpring = { damping: 11, stiffness: 190, mass: 0.7 } as const;
 
 /**
@@ -79,11 +79,11 @@ export function AnimatedSplash({ ready, onDone }: { ready: boolean; onDone: () =
     } else {
       block.set(withDelay(INTRO.pop, withSpring(1, popSpring)));
       word.set(withDelay(INTRO.word, withTiming(1, { duration: duration.slow, easing: easing.enter })));
-      ya.set(withDelay(INTRO.ya, withTiming(1, { duration: 420, easing: easing.enter })));
+      ya.set(withDelay(INTRO.ya, withTiming(1, { duration: 480, easing: easing.enter })));
       tagline.set(withDelay(INTRO.tagline, withTiming(1, { duration: duration.slow, easing: easing.enter })));
       footer.set(withDelay(INTRO.footer, withTiming(1, { duration: duration.slow, easing: easing.enter })));
     }
-    const t = setTimeout(() => setIntroDone(true), reduced ? 700 : INTRO.hold);
+    const t = setTimeout(() => setIntroDone(true), reduced ? 1000 : INTRO.hold);
     return () => clearTimeout(t);
   }, [reduced, block, word, ya, tagline, footer]);
 
