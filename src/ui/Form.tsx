@@ -3,7 +3,7 @@ import { useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'r
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 import { duration, pressScale, spring } from '@/theme/motion';
-import { color, radius, space, type as typeScale } from '@/theme/tokens';
+import { color, radius, space, type as typeScale, themed } from '@/theme/tokens';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
@@ -314,7 +314,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: 2 },
   radio: { width: 24, height: 24, borderRadius: 12, backgroundColor: color.bg.surface },
   selectCard: {
@@ -378,4 +378,4 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 1,
   },
-});
+}));

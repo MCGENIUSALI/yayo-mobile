@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { BLOCK_INFO, LIMITS, SOURCE_LABEL, type ProductSource, type SiteBlock } from '@/domain/minisite';
 import { formatFC } from '@/domain/money';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ProductImage } from '@/ui/Commerce';
 import { useToast } from '@/ui/Feedback';
@@ -221,7 +221,7 @@ function SitePreviewImage({ uri }: { uri: string }) {
   return <Image source={uri} style={styles.mediaFill} contentFit="cover" />;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   media: {
     height: 180,
     borderRadius: radius.lg,
@@ -247,4 +247,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   boxOn: { backgroundColor: color.bg.brand, borderColor: color.bg.brand },
-});
+}));

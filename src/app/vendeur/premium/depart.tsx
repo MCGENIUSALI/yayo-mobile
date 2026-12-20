@@ -3,7 +3,7 @@ import { PencilRuler } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { PRESETS, presetSite, type SiteSettings } from '@/domain/minisite';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Screen } from '@/ui/Layout';
 import { MiniSiteView } from '@/ui/MiniSite';
 import { premiumGate } from '@/ui/PremiumGate';
@@ -108,7 +108,7 @@ export default function SiteStart() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   body: {
     paddingHorizontal: space.screen,
     paddingBottom: space.screen,
@@ -147,4 +147,4 @@ const styles = StyleSheet.create({
     backgroundColor: color.bg.surfaceMuted,
   },
   cardText: { padding: space.md, gap: 2 },
-});
+}));

@@ -5,7 +5,7 @@ import {
   Inter_700Bold,
   useFonts,
 } from '@expo-google-fonts/inter';
-import { router, SplashScreen, Stack } from 'expo-router';
+import { router, SplashScreen, Stack, usePathname } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,12 +15,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { authGate } from '@/domain/auth';
 import { effectiveMode } from '@/domain/state';
 import { isServerMode } from '@/lib/supabase';
+import { AppearanceProvider, useAppearance } from '@/store/appearance';
 import { AppStoreProvider, useStore } from '@/store/AppStore';
 import { useShareCourierPosition } from '@/store/liveTracking';
 import { useCourier } from '@/store/useCourier';
 import { useGoogleReturn } from '@/store/useGoogleSignIn';
 import { AccountGateProvider, clearPendingIntent, runIntent, takePendingIntent } from '@/store/useRequireAccount';
-import { color } from '@/theme/tokens';
+import { color, themed } from '@/theme/tokens';
 import { AnimatedSplash, SplashBackdrop } from '@/ui/Auth';
 import { ToastProvider } from '@/ui/Feedback';
 
@@ -29,8 +30,20 @@ export { ErrorBoundary } from 'expo-router';
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
+  return <AppearanceProvider>{(appearanceReady) => <App appearanceReady={appearanceReady} />}</AppearanceProvider>;
+}
+
+/**
+ * US-38 : quand l'apparence change (réglage ou téléphone en mode Système), la pile
+ * d'écrans est remontée avec la nouvelle palette. Sur le web l'adresse ne change pas ;
+ * sur téléphone on rouvre l'écran où était la personne.
+ */
+let lastShownPath: string | null = null;
+
+function App({ appearanceReady }: { appearanceReady: boolean }) {
   const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
-  const ready = fontsLoaded || !!fontError;
+  const ready = (fontsLoaded || !!fontError) && appearanceReady;
+  const { scheme } = useAppearance();
 
   // A1 animé : l'écran natif (fond noir, sans logo) laisse la place à l'intro du logo,
   // qui reste au-dessus de l'app jusqu'à ce que la session soit chargée.
@@ -51,9 +64,9 @@ export default function RootLayout() {
         <ToastProvider>
           <AppStoreProvider fallback={<SplashBackdrop />}>
             <BootSignal onBoot={markBooted} />
-            <StatusBar style="dark" />
+            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
             <AccountGateProvider>
-              <RootStack />
+              <RootStack key={scheme} />
               <CourierPositionSharer />
             </AccountGateProvider>
           </AppStoreProvider>
@@ -118,6 +131,7 @@ function RootStack() {
   const browsing = gate === 'app' || gate === 'guest';
   useResumeAfterSignIn(gate, state.auth.signedOutReason);
   useGoogleReturn();
+  useRestoreAfterSchemeChange();
   return (
     <Stack
       screenOptions={{
@@ -143,6 +157,7 @@ function RootStack() {
         <Stack.Screen name="boutique/[id]" />
         <Stack.Screen name="fil" options={{ animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
         <Stack.Screen name="aide/index" />
+        <Stack.Screen name="compte/apparence" />
         <Stack.Screen name="enregistrements" />
         <Stack.Screen name="favoris" />
         <Stack.Screen name="compte/supprime" options={{ gestureEnabled: false, animation: 'fade' }} />
@@ -240,6 +255,23 @@ function RootStack() {
   );
 }
 
+/** Après un changement d'apparence, rouvre l'écran affiché avant (téléphone ; le web garde l'adresse). */
+function useRestoreAfterSchemeChange() {
+  const pathname = usePathname();
+  // Au montage : la pile vient d'être remontée (nouvelle apparence) si un écran était déjà affiché.
+  useEffect(() => {
+    const target = lastShownPath;
+    if (!target || target === pathname) return;
+    const t = setTimeout(() => router.push(target as never), RESUME_DELAY_MS);
+    return () => clearTimeout(t);
+    // Une seule fois, au montage de la pile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    lastShownPath = pathname;
+  }, [pathname]);
+}
+
 /** The protected-screen swap resets the stack: the next screen is pushed once it has settled. */
 const RESUME_DELAY_MS = 350;
 
@@ -271,6 +303,6 @@ function useResumeAfterSignIn(gate: ReturnType<typeof authGate>, reason: 'expire
   }, [gate, reason, dispatch]);
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg.canvas },
-});
+}));

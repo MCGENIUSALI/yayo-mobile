@@ -18,7 +18,7 @@ import { useStore } from '@/store/AppStore';
 import { myRefCode } from '@/store/serverAffiliate';
 import { useOpenWithAccount } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space, type as typeScale } from '@/theme/tokens';
+import { color, radius, space, type as typeScale, themed, fixed } from '@/theme/tokens';
 import { Button } from './Button';
 import { Chip, TextField } from './Form';
 import { useToast } from './Feedback';
@@ -185,7 +185,7 @@ export function CommentsSheet({ post, onClose, resumeHref }: { post: Post | null
                   <Text variant="labelM">{c.author}</Text>
                   {c.seller ? (
                     <View style={styles.sellerBadge}>
-                      <Text variant="caption" color={color.text.inverse}>
+                      <Text variant="caption" color={color.text.onAccent}>
                         Vendeur
                       </Text>
                     </View>
@@ -395,7 +395,7 @@ function ShareTarget({ label, bg, icon: Icon, dark = false, onPress }: { label: 
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} haptic="selection" scaleTo={pressScale.icon} style={styles.target}>
       <View style={[styles.targetIcon, { backgroundColor: bg }]}>
-        <Icon size={24} color={dark ? color.icon.primary : color.icon.inverse} strokeWidth={2} />
+        <Icon size={24} color={dark ? fixed.black : fixed.white} strokeWidth={2} />
       </View>
       <Text variant="labelS" align="center" numberOfLines={2}>
         {label}
@@ -454,7 +454,7 @@ export function FolderSheet({ postId, onClose }: { postId: string | null; onClos
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   list: { maxHeight: 420 },
@@ -484,4 +484,4 @@ const styles = StyleSheet.create({
   targetIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   shareRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-});
+}));

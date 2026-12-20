@@ -32,7 +32,7 @@ import { socialCount, type SocialToggle } from '@/domain/state';
 import type { Post } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { duration, pressScale, spring } from '@/theme/motion';
-import { color, HIT, radius, space } from '@/theme/tokens';
+import { color, HIT, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { CartButton } from '@/ui/CartButton';
 import { iconFor } from '@/ui/categoryIcons';
@@ -238,7 +238,7 @@ function LivesList({ lives }: { lives: ContentItem[] }) {
           >
             <View style={styles.liveCover}>
               {l.media[0] ? <Image source={l.media[0]} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-              <View style={[styles.liveBadge, { backgroundColor: onAir ? color.text.danger : 'rgba(10,10,11,0.72)' }]}>
+              <View style={[styles.liveBadge, { backgroundColor: onAir ? color.bg.danger : 'rgba(10,10,11,0.72)' }]}>
                 <Text variant="caption" color={color.text.inverse}>
                   {onAir ? 'EN DIRECT' : 'PROGRAMMÉ'}
                 </Text>
@@ -251,7 +251,7 @@ function LivesList({ lives }: { lives: ContentItem[] }) {
               <Text variant="bodyS" color={color.text.secondary} numberOfLines={1}>
                 {shop.name}
               </Text>
-              <Text variant="bodyS" color={onAir ? color.text.danger : color.text.secondary}>
+              <Text variant="bodyS" color={onAir ? color.bg.danger : color.text.secondary}>
                 {onAir ? `${formatCount(l.live!.viewers ?? 0)} spectateurs` : formatDayTime(l.live!.startsAt)}
               </Text>
             </View>
@@ -286,7 +286,7 @@ function PromoBanner() {
             scaleTo={pressScale.button}
             style={styles.promoCta}
           >
-            <Text variant="labelM" color={color.text.inverse}>
+            <Text variant="labelM" color={color.text.onAccent}>
               J’en profite
             </Text>
           </PressableScale>
@@ -557,7 +557,7 @@ function PostAction({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   flex: { flex: 1, minWidth: 0 },
   header: {
@@ -646,4 +646,4 @@ const styles = StyleSheet.create({
   live: { flexDirection: 'row', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.sm, alignItems: 'center' },
   liveCover: { width: 96, height: 128, borderRadius: radius.md, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   liveBadge: { position: 'absolute', top: space.xs, left: space.xs, borderRadius: radius.full, paddingHorizontal: space.sm, paddingVertical: 2 },
-});
+}));

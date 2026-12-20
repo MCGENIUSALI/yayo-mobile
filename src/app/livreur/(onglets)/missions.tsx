@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { missionStage, missionTab, type MissionTab } from '@/domain/courier';
 import { formatTime } from '@/domain/format';
 import { useCourier, openMission, useProposalActions } from '@/store/useCourier';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ActiveMissionCard, HistoryRow, MissionRow, ProposalCard } from '@/ui/Courier';
 import { Segmented } from '@/ui/Form';
@@ -106,10 +106,10 @@ export default function Missions() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   content: { padding: space.screen, paddingTop: space.sm, gap: space.lg },
   group: { gap: space.sm, backgroundColor: color.bg.surface, borderRadius: radius.lg, paddingTop: space.lg, paddingHorizontal: space.xs },
   overline: { letterSpacing: 0.6, paddingHorizontal: space.md },
   list: { backgroundColor: color.bg.surface, borderRadius: radius.lg, paddingHorizontal: space.lg },
-});
+}));

@@ -6,7 +6,7 @@ import { formatDay } from '@/domain/format';
 import { isServerMode } from '@/lib/supabase';
 import { useCourier } from '@/store/useCourier';
 import { useSwitchMode } from '@/store/useSwitchMode';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert, HeroIcon, TimelineStep, useToast } from '@/ui/Feedback';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
@@ -104,8 +104,8 @@ export default function CourierStatus() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   hero: { alignItems: 'center', gap: space.md, paddingHorizontal: space.sm, paddingTop: space.xl },
   demo: { borderWidth: 1, borderStyle: 'dashed', borderColor: color.border.strong, borderRadius: radius.lg, padding: space.lg, gap: space.md },
   demoTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-});
+}));

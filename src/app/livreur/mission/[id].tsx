@@ -10,7 +10,7 @@ import { pickupCodeFor } from '@/domain/seller';
 import { isServerMode } from '@/lib/supabase';
 import { useLiveMap, useShareStatus } from '@/store/liveTracking';
 import { useCourier, useMissionSteps, type MissionStep } from '@/store/useCourier';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { SummaryRow } from '@/ui/Commerce';
 import { Chip, CodeInput, RouteStops } from '@/ui/Courier';
@@ -308,7 +308,7 @@ export default function MissionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.screen },
   content: { paddingHorizontal: space.screen, paddingTop: space.xl, paddingBottom: space.xl, gap: space.lg },
@@ -319,4 +319,4 @@ const styles = StyleSheet.create({
   demo: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   actions: { flexDirection: 'row', gap: space.md },
   soft: { flex: 1 },
-});
+}));

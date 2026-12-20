@@ -10,7 +10,7 @@ import type { Photo } from '@/domain/seller';
 import { isServerMode } from '@/lib/supabase';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { LinkedProductRow, ProductPickerSheet, ScheduleSheet, useSellerCatalog } from '@/ui/Content';
 import { Alert, useToast } from '@/ui/Feedback';
@@ -45,7 +45,7 @@ const DEMO_SLIDES: Slide[] = [
 function ClipMark() {
   return (
     <View style={styles.clipMark} pointerEvents="none">
-      <Play size={14} color={color.icon.inverse} fill={color.icon.inverse} strokeWidth={0} />
+      <Play size={14} color={fixed.white} fill={fixed.white} strokeWidth={0} />
     </View>
   );
 }
@@ -179,7 +179,7 @@ export default function NewPublication() {
           <View style={styles.videoRow}>
             <View style={styles.preview}>
               {d.media[0] ? <Image source={d.media[0]} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-              <View style={styles.previewIcon}>{d.video ? <Play size={28} color={color.icon.inverse} strokeWidth={2} /> : <Film size={28} color={color.icon.secondary} strokeWidth={2} />}</View>
+              <View style={styles.previewIcon}>{d.video ? <Play size={28} color={fixed.white} strokeWidth={2} /> : <Film size={28} color={color.icon.secondary} strokeWidth={2} />}</View>
               {!d.video ? (
                 <Text variant="caption" color={color.text.secondary} style={styles.previewNote}>
                   Aucune vidéo
@@ -406,7 +406,7 @@ export default function NewPublication() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   videoRow: { flexDirection: 'row', gap: space.lg },
   preview: { width: 140, height: 200, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
   previewIcon: { alignItems: 'center', justifyContent: 'center' },
@@ -419,4 +419,4 @@ const styles = StyleSheet.create({
   demoTile: { width: 64, height: 64, borderRadius: radius.md },
   addTile: { width: 80, height: 80, borderRadius: radius.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: color.border.strong, alignItems: 'center', justifyContent: 'center', gap: space.xs },
   clipMark: { position: 'absolute', left: 6, bottom: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(10,10,11,0.6)', alignItems: 'center', justifyContent: 'center' },
-});
+}));

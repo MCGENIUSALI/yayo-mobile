@@ -14,7 +14,7 @@ import {
 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import type { DeliveryStatus, Order, PaymentStatus } from '@/domain/types';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Text } from './Text';
 
 interface BadgeTone {
@@ -23,7 +23,7 @@ interface BadgeTone {
   icon: string;
 }
 
-const tones = {
+const tones = themed(() => ({
   neutral: { bg: color.bg.surfaceSunken, fg: color.text.secondary, icon: color.icon.secondary },
   warning: { bg: color.bg.warningSubtle, fg: color.text.warning, icon: color.icon.warning },
   info: { bg: color.bg.infoSubtle, fg: color.text.info, icon: color.icon.info },
@@ -31,7 +31,7 @@ const tones = {
   danger: { bg: color.bg.dangerSubtle, fg: color.text.danger, icon: color.icon.danger },
   escrow: { bg: color.bg.inverse, fg: color.text.inverse, icon: color.icon.inverse },
   accent: { bg: color.bg.accentSubtle, fg: color.text.accent, icon: color.icon.accent },
-} satisfies Record<string, BadgeTone>;
+}) satisfies Record<string, BadgeTone>);
 
 export type BadgeToneName = keyof typeof tones;
 

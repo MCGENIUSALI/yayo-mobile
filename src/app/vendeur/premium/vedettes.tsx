@@ -10,7 +10,7 @@ import { useStore } from '@/store/AppStore';
 import { DROP_TITLE_MAX, FEATURED_MAX, HOURS_MAX, moveSection, SECTION_LABEL, STORY_MAX, toggleFeatured, useLookDraft, type LookDraft, type SectionKey } from '@/store/serverLook';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ProductImage } from '@/ui/Commerce';
 import { useToast } from '@/ui/Feedback';
@@ -343,7 +343,7 @@ function Mover({ label, icon: Icon, disabled, onPress }: { label: string; icon: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   section: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -401,4 +401,4 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   photo: { width: 56, height: 56, borderRadius: radius.md },
-});
+}));

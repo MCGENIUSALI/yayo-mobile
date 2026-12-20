@@ -7,7 +7,7 @@ import type { Photo } from '@/domain/seller';
 import type { IncidentReason } from '@/domain/types';
 import { useCourier, useMissionSteps } from '@/store/useCourier';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert, useToast } from '@/ui/Feedback';
 import { Radio } from '@/ui/Form';
@@ -108,7 +108,7 @@ export default function DeliveryIncident() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.md, borderWidth: 1, borderColor: color.border.subtle, padding: space.lg },
   optionOn: { borderWidth: 2, borderColor: color.border.focus, padding: space.lg - 1 },
-});
+}));

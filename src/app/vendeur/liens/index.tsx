@@ -6,7 +6,7 @@ import { formatFC } from '@/domain/money';
 import { linkStats, STATUS_LABEL, STATUS_TONE, type PayLink, type Period } from '@/domain/payLinks';
 import { isServerMode } from '@/lib/supabase';
 import { loadMyLinks } from '@/store/serverPayLinks';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert } from '@/ui/Feedback';
 import { Segmented } from '@/ui/Form';
@@ -130,11 +130,11 @@ export default function MyPayLinks() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   pad: { padding: space.lg },
   scroll: { padding: space.lg, gap: space.lg, paddingBottom: space.xl * 2 },
   tiles: { flexDirection: 'row', gap: space.md },
   tile: { flex: 1 },
   collected: { flexDirection: 'row', gap: space.md, backgroundColor: color.bg.successSubtle, borderRadius: radius.md, padding: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.md, padding: space.md },
-});
+}));

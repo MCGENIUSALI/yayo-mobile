@@ -8,7 +8,7 @@ import { addToCartError } from "@/domain/state";
 import { useStore } from "@/store/AppStore";
 import { useRequireAccount } from "@/store/useRequireAccount";
 import { pressScale } from "@/theme/motion";
-import { color, radius, space } from "@/theme/tokens";
+import { color, radius, space, themed } from "@/theme/tokens";
 import { Button } from "./Button";
 import { EscrowBanner, ProductImage, QuantityStepper } from "./Commerce";
 import { Alert, useToast } from "./Feedback";
@@ -170,7 +170,7 @@ function SheetBody({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: "row", alignItems: "baseline", gap: space.xs },
   product: {
@@ -198,4 +198,4 @@ const styles = StyleSheet.create({
   },
   swatch: { width: 30, height: 30, borderRadius: 15 },
   actions: { flexDirection: "row", gap: space.md },
-});
+}));

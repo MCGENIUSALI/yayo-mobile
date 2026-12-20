@@ -6,7 +6,7 @@ import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '@/store/AppStore';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Logo } from '@/ui/Auth';
 import { Button } from '@/ui/Button';
 import { PageIndicator } from '@/ui/Form';
@@ -133,7 +133,7 @@ function OnboardingPage({ page, width, index, maxVisual }: { page: Page; width: 
           <View style={styles.escrow}>
             <View style={styles.escrowHead}>
               <ShieldCheck size={22} color={color.icon.success} strokeWidth={2} />
-              <Text variant="labelL" color={color.text.inverse}>
+              <Text variant="labelL" color={fixed.white}>
                 Protection YA YO Escrow
               </Text>
             </View>
@@ -168,7 +168,7 @@ function OnboardingPage({ page, width, index, maxVisual }: { page: Page; width: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   flex: { flex: 1, minWidth: 0 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.screen, height: 48 },
@@ -189,4 +189,4 @@ const styles = StyleSheet.create({
   map: { position: 'absolute', left: space.lg, right: space.lg, bottom: space.lg, borderRadius: radius.lg, overflow: 'hidden', height: 150 },
   text: { gap: space.sm },
   bottom: { paddingHorizontal: space.screen, paddingTop: space.lg, gap: space.sm },
-});
+}));

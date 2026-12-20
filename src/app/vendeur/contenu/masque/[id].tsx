@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { MAX_APPEAL, MAX_CAPTION, moderateText } from '@/domain/content';
 import { formatDayTime } from '@/domain/format';
 import { useSeller } from '@/store/useSeller';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert, useToast } from '@/ui/Feedback';
 import { TextField } from '@/ui/Form';
@@ -126,9 +126,9 @@ export default function HiddenContent() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
   thumb: { width: 96, height: 96, borderRadius: radius.md, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   footer: { flex: 1, flexDirection: 'row', gap: space.md },
   demo: { borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: color.border.strong, padding: space.md, gap: space.sm },
-});
+}));

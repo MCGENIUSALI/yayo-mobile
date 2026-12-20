@@ -8,7 +8,7 @@ import { formatCount } from '@/domain/feed';
 import { formatFC } from '@/domain/money';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Chip } from '@/ui/Form';
 import { Card, Content, Screen } from '@/ui/Layout';
@@ -104,9 +104,9 @@ export default function ContentPerformance() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', gap: space.md },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   top: { flexDirection: 'row', gap: space.md, alignItems: 'center', backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.sm },
   thumb: { width: 48, height: 64, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
-});
+}));

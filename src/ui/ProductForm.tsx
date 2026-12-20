@@ -17,7 +17,7 @@ import {
   type ProductAttributes,
 } from '@/domain/taxonomy';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space, type as typeScale } from '@/theme/tokens';
+import { color, radius, space, type as typeScale, themed, fixed } from '@/theme/tokens';
 import { SelectField } from './Auth';
 import { Chip, TextField } from './Form';
 import { haptic, PressableScale } from './Pressable';
@@ -57,7 +57,7 @@ export function PhotoStrip({ photos, onChange }: { photos: ProductDraft['photos'
           <PhotoTile photo={ph} label={i === 0 ? 'Photo de couverture' : `Photo ${i + 1}`} onRemove={() => onChange(photos.filter((_, j) => j !== i))} />
           {i === 0 ? (
             <View style={styles.cover}>
-              <Text variant="caption" color={color.text.inverse}>
+              <Text variant="caption" color={fixed.white}>
                 Couverture
               </Text>
             </View>
@@ -328,7 +328,7 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: 'suc
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   strip: { gap: space.sm },
   cover: { position: 'absolute', left: 6, bottom: 6, backgroundColor: 'rgba(10,10,11,0.7)', borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 2 },
   area: {
@@ -349,4 +349,4 @@ const styles = StyleSheet.create({
   colors: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   details: { gap: space.xl, paddingTop: space.sm },
   addColor: { flexDirection: 'row', alignItems: 'center', gap: space.xs, height: 36, paddingHorizontal: space.md, borderRadius: radius.full, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.bg.surface },
-});
+}));

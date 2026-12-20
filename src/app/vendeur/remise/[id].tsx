@@ -6,7 +6,7 @@ import { plural } from '@/domain/format';
 import { pickupCodeFor } from '@/domain/seller';
 import { isServerMode } from '@/lib/supabase';
 import { useSeller } from '@/store/useSeller';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Avatar } from '@/ui/Commerce';
 import { Alert, HeroIcon, useToast } from '@/ui/Feedback';
@@ -153,7 +153,7 @@ export default function HandOver() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   courier: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg },
   code: {
@@ -171,4 +171,4 @@ const styles = StyleSheet.create({
   digit: { width: 52, height: 60, borderRadius: radius.md, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center' },
   demo: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   done: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, paddingHorizontal: space.screen },
-});
+}));

@@ -6,7 +6,7 @@ import { formatDayTime } from '@/domain/format';
 import { sellerNotices, type SellerNotice, type SellerNoticeKind } from '@/domain/seller';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, space } from '@/theme/tokens';
+import { color, space, themed } from '@/theme/tokens';
 import { PressableScale } from '@/ui/Pressable';
 import { EmptyState } from '@/ui/Seller';
 import { Text } from '@/ui/Text';
@@ -90,10 +90,10 @@ export default function SellerNotifications() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.surface },
   count: { paddingHorizontal: space.screen, paddingVertical: space.sm },
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingHorizontal: space.screen, paddingVertical: space.lg },
   icon: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: color.border.default, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.bg.accent, marginTop: 6 },
-});
+}));

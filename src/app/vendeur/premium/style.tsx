@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { TEMPLATES, fontOf, type TemplateKey } from '@/domain/shopTemplates';
 import { pickTemplate, useLookDraft } from '@/store/serverLook';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Chip } from '@/ui/Form';
 import { BottomBar, Screen } from '@/ui/Layout';
@@ -131,7 +131,7 @@ export default function LookTemplates() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   intro: { paddingHorizontal: space.screen, paddingTop: space.md },
   caption: {
     gap: space.xs,
@@ -156,4 +156,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.screen,
     paddingTop: space.lg,
   },
-});
+}));

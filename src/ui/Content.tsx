@@ -9,7 +9,7 @@ import { formatFC, formatUSD } from '@/domain/money';
 import type { SellerProduct } from '@/domain/seller';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Button } from './Button';
 import { Alert } from './Feedback';
 import { Chip, TextField } from './Form';
@@ -48,7 +48,7 @@ export function ContentTile({ item, width, badge, onPress }: { item: ContentItem
       {cover ? <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       {item.kind === 'video' ? (
         <View style={styles.play}>
-          <Play size={16} color={color.icon.inverse} strokeWidth={2} />
+          <Play size={16} color={fixed.white} strokeWidth={2} />
         </View>
       ) : null}
       {badge ? (
@@ -59,8 +59,8 @@ export function ContentTile({ item, width, badge, onPress }: { item: ContentItem
         </View>
       ) : null}
       <View style={styles.views}>
-        <Eye size={14} color={color.icon.inverse} strokeWidth={2} />
-        <Text variant="caption" color={color.text.inverse}>
+        <Eye size={14} color={fixed.white} strokeWidth={2} />
+        <Text variant="caption" color={fixed.white}>
           {formatCount(item.stats.views)}
         </Text>
       </View>
@@ -154,7 +154,7 @@ export function ProductPickerSheet({
                   {`${formatFC(p.price)} · ${p.stock > 0 ? `${p.stock} en stock` : 'Rupture'}${p.status !== 'online' ? ' · hors ligne' : ''}`}
                 </Text>
               </View>
-              <View style={[styles.check, on && styles.checkOn]}>{on ? <Check size={16} color={color.icon.inverse} strokeWidth={3} /> : null}</View>
+              <View style={[styles.check, on && styles.checkOn]}>{on ? <Check size={16} color={color.icon.onAccent} strokeWidth={3} /> : null}</View>
             </PressableScale>
           );
         })}
@@ -228,7 +228,7 @@ export function ScheduleSheet({ visible, onClose, onConfirm }: { visible: boolea
 
 export const inMinutes = (min: number) => addMs(new Date().toISOString(), min * 60_000);
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
@@ -242,4 +242,4 @@ const styles = StyleSheet.create({
   pickOn: { borderColor: color.border.focus, borderWidth: 2, padding: space.sm - 1 },
   check: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: color.border.strong, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: color.bg.accent, borderColor: color.bg.accent },
-});
+}));

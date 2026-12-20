@@ -4,7 +4,7 @@ import { nextRoleEvents, type OrderEvent, type OrderEventType } from '@/domain/o
 import { pickupCodeFor } from '@/domain/seller';
 import type { Order } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from './Button';
 import { Text } from './Text';
 
@@ -65,7 +65,7 @@ export function DemoConsole({ order }: { order: Order }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: {
     borderWidth: 1,
     borderStyle: 'dashed',
@@ -75,4 +75,4 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   title: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-});
+}));

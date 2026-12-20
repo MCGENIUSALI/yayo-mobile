@@ -6,7 +6,7 @@ import { MAX_SUPPORT_MESSAGE, SUPPORT_AGENT, type SupportMessage } from '@/domai
 import { formatTime } from '@/domain/format';
 import { useStore } from '@/store/AppStore';
 import { pressScale } from '@/theme/motion';
-import { color, HIT, radius, space, type as typeScale } from '@/theme/tokens';
+import { color, HIT, radius, space, type as typeScale, themed } from '@/theme/tokens';
 import { Avatar } from '@/ui/Commerce';
 import { BottomBar, Screen } from '@/ui/Layout';
 import { PressableScale } from '@/ui/Pressable';
@@ -96,7 +96,7 @@ export default function SupportChat() {
           scaleTo={pressScale.icon}
           style={[styles.send, !text.trim() && styles.sendOff]}
         >
-          <Send size={20} color={text.trim() ? color.icon.inverse : color.icon.disabled} strokeWidth={2} />
+          <Send size={20} color={text.trim() ? color.icon.onAccent : color.icon.disabled} strokeWidth={2} />
         </PressableScale>
       </BottomBar>
     </Screen>
@@ -124,7 +124,7 @@ function Bubble({ message: m }: { message: SupportMessage }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   agent: {
     flexDirection: 'row',
@@ -157,4 +157,4 @@ const styles = StyleSheet.create({
   input: { color: color.text.primary, paddingVertical: space.sm, minHeight: HIT - 2, textAlignVertical: 'center' },
   send: { width: HIT, height: HIT, borderRadius: radius.full, backgroundColor: color.bg.accent, alignItems: 'center', justifyContent: 'center' },
   sendOff: { backgroundColor: color.bg.surfaceSunken },
-});
+}));

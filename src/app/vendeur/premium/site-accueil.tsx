@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, StyleSheet, Switch, View } from 'react-native';
 import { addProductsBlock, BLOCK_INFO, LIMITS, moveBlock, SOURCE_LABEL, type ProductSource, type SiteBlock } from '@/domain/minisite';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
 import { premiumGate } from '@/ui/PremiumGate';
@@ -210,7 +210,7 @@ function BlockRow({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: {
     height: ROW_H,
     flexDirection: 'row',
@@ -244,4 +244,4 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingVertical: space.md,
   },
-});
+}));

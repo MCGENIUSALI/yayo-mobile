@@ -8,7 +8,7 @@ import type { Address } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { useAddressActions } from '@/store/useAddresses';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { Radio } from '@/ui/Form';
@@ -115,7 +115,7 @@ function AddressRow({ address: a, isDefault, onDefault }: { address: Address; is
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -131,4 +131,4 @@ const styles = StyleSheet.create({
   body: { flex: 1, flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   flex: { flex: 1, minWidth: 0, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-});
+}));

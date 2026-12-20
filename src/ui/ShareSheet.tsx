@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Copy, MessageCircle, Share2, Wallet } from 'lucide-react-native';
 import { Linking, Platform, Share, StyleSheet, View } from 'react-native';
 import { formatFC } from '@/domain/money';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from './Button';
 import { useToast } from './Feedback';
 import { Sheet } from './Sheet';
@@ -76,8 +76,8 @@ export function ShareSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   body: { gap: space.md },
   gain: { flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.md, borderRadius: radius.lg, backgroundColor: color.bg.surface },
   gainIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.canvas },
-});
+}));

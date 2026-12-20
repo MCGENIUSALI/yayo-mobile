@@ -7,7 +7,7 @@ import { formatTime } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { orderNet } from '@/domain/seller';
 import { useSeller, useSellerActions } from '@/store/useSeller';
-import { color, space } from '@/theme/tokens';
+import { color, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { SummaryRow } from '@/ui/Commerce';
 import { Alert, TimelineStep, useToast, type TimelineState } from '@/ui/Feedback';
@@ -200,9 +200,9 @@ export default function SellerOrderDetail() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   caps: { letterSpacing: 0.6 },
   client: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: color.bg.accentSubtle, alignItems: 'center', justifyContent: 'center' },
-});
+}));

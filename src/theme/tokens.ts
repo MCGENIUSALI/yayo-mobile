@@ -4,12 +4,14 @@
  * Never hardcode a colour, radius or spacing in a screen: import from here.
  */
 
-export const color = {
+const lightColor = {
   text: {
     primary: '#0a0a0b',
     secondary: '#56565d',
     tertiary: '#76767e',
     inverse: '#ffffff',
+    /** Texte posé sur l'orange, le rouge ou le vert plein : blanc dans les deux modes. */
+    onAccent: '#ffffff',
     accent: '#db6200',
     success: '#007a64',
     info: '#12519a',
@@ -31,6 +33,13 @@ export const color = {
     infoSubtle: '#eaf3ff',
     warningSubtle: '#fff8e1',
     dangerSubtle: '#feecec',
+    /** Fond plein des boutons de danger. */
+    danger: '#c42a23',
+    /** Carte « Partage et gagne » (pointillés orange). */
+    earn: '#fff7ed',
+    accentSoft: '#ffedd5',
+    /** Bulle d'aperçu WhatsApp. */
+    whatsappBubble: '#e7f8e5',
   },
   border: {
     subtle: '#eeeef0',
@@ -39,12 +48,14 @@ export const color = {
     focus: '#0a0a0b',
     accent: '#fb7800',
     success: '#00957a',
+    earn: '#fdba74',
   },
   icon: {
     primary: '#0a0a0b',
     secondary: '#76767e',
     disabled: '#a1a1a8',
     inverse: '#ffffff',
+    onAccent: '#ffffff',
     accent: '#fb7800',
     success: '#00957a',
     info: '#1f7ae0',
@@ -53,7 +64,113 @@ export const color = {
   },
   /** Focus/Accent effect: 3 px ring, #FB7800 at 25 %. */
   focusRing: 'rgba(251,120,0,0.25)',
+}
+
+/** Mode « Dark » de la collection Figma YY Color (page 08_Mode_sombre). */
+const darkColor: Palette = {
+  text: {
+    primary: '#ffffff',
+    secondary: '#c9c9ce',
+    tertiary: '#a1a1a8',
+    inverse: '#0a0a0b',
+    onAccent: '#ffffff',
+    accent: '#ffa54d',
+    success: '#5cccb0',
+    info: '#7db4f5',
+    warning: '#ffd15c',
+    danger: '#f28c87',
+  },
+  bg: {
+    canvas: '#0a0a0b',
+    surface: '#141417',
+    surfaceMuted: '#232327',
+    surfaceSunken: '#232327',
+    brand: '#ffffff',
+    inverse: '#ffffff',
+    accent: '#fb7800',
+    accentSubtle: '#592600',
+    success: '#00957a',
+    successSubtle: '#00332a',
+    info: '#1f7ae0',
+    infoSubtle: '#0a2a52',
+    warningSubtle: '#4d3300',
+    dangerSubtle: '#4d0f0d',
+    danger: '#e5372f',
+    earn: '#2a1606',
+    accentSoft: '#592600',
+    whatsappBubble: '#123321',
+  },
+  border: {
+    subtle: '#232327',
+    default: '#3a3a40',
+    strong: '#56565d',
+    focus: '#ffffff',
+    accent: '#ff8f1f',
+    success: '#5cccb0',
+    earn: '#8a4a12',
+  },
+  icon: {
+    primary: '#ffffff',
+    secondary: '#a1a1a8',
+    disabled: '#56565d',
+    inverse: '#0a0a0b',
+    onAccent: '#ffffff',
+    accent: '#ff8f1f',
+    success: '#5cccb0',
+    info: '#7db4f5',
+    warning: '#ffd15c',
+    danger: '#f28c87',
+  },
+  focusRing: 'rgba(251,120,0,0.25)',
+};
+
+type Palette = { [G in keyof typeof lightColor]: (typeof lightColor)[G] extends string ? string : { [K in keyof (typeof lightColor)[G]]: string } };
+
+export type ColorScheme = 'light' | 'dark';
+const palettes: Record<ColorScheme, Palette> = { light: lightColor, dark: darkColor };
+let active: ColorScheme = 'light';
+
+/** Mode affiché maintenant. Changé seulement par AppearanceProvider (src/store/appearance.tsx). */
+export function activeScheme(): ColorScheme {
+  return active;
+}
+export function setActiveScheme(scheme: ColorScheme) {
+  active = scheme;
+}
+
+/**
+ * Couleurs du mode affiché : `color.text.primary` se lit au rendu et suit le mode
+ * (clair ou sombre). Les couleurs fixes, quel que soit le mode, sont dans `fixed`.
+ */
+export const color: Palette = new Proxy({} as Palette, {
+  get: (_t, key) => (palettes[active] as Record<string | symbol, unknown>)[key],
+  has: (_t, key) => key in palettes[active],
+  ownKeys: () => Reflect.ownKeys(palettes[active]),
+  getOwnPropertyDescriptor: (_t, key) => ({ ...Object.getOwnPropertyDescriptor(palettes[active], key), configurable: true }),
+});
+
+/** Couleurs qui ne changent pas avec le mode : texte sur photo ou vidéo, écran de démarrage, fil vidéo. */
+export const fixed = {
+  white: '#ffffff',
+  black: '#0a0a0b',
+  /** Fond du fil vidéo et du splash, noir dans les deux modes. */
+  night: '#0a0a0b',
 } as const;
+
+/**
+ * Styles qui suivent le mode : `const styles = themed(() => StyleSheet.create({...}))`.
+ * La fabrique est rejouée une fois par mode, puis gardée.
+ */
+export function themed<T extends object>(factory: () => T): T {
+  const cache: Partial<Record<ColorScheme, T>> = {};
+  const current = () => (cache[active] ??= factory());
+  return new Proxy({} as T, {
+    get: (_t, key) => (current() as Record<string | symbol, unknown>)[key],
+    has: (_t, key) => key in current(),
+    ownKeys: () => Reflect.ownKeys(current()),
+    getOwnPropertyDescriptor: (_t, key) => ({ ...Object.getOwnPropertyDescriptor(current(), key), configurable: true }),
+  });
+}
 
 export const space = {
   '2xs': 2,

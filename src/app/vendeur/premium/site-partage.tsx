@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LIMITS, shortUrl, siteUrl } from '@/domain/minisite';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ProductImage } from '@/ui/Commerce';
 import { TextField } from '@/ui/Form';
@@ -70,9 +70,9 @@ export default function SiteShare() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   bubble: {
-    backgroundColor: '#E7F8E5',
+    backgroundColor: color.bg.whatsappBubble,
     borderRadius: radius.lg,
     padding: space.sm,
     width: '78%',
@@ -84,4 +84,4 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   img: { width: '100%', aspectRatio: 4 / 5 },
-});
+}));

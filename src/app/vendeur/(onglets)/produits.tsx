@@ -8,7 +8,7 @@ import { formatFC, formatUSD } from '@/domain/money';
 import { filterProducts, LOW_STOCK, productFilter, type ProductFilter, type SellerProduct } from '@/domain/seller';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, elevation, radius, space } from '@/theme/tokens';
+import { color, elevation, radius, space, themed } from '@/theme/tokens';
 import { StarsS } from '@/ui/Catalog';
 import { useEnter } from '@/ui/Feedback';
 import { Chip } from '@/ui/Form';
@@ -122,7 +122,7 @@ export default function SellerProducts() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   flex: { flex: 1, minWidth: 0, gap: 2 },
   list: { paddingHorizontal: space.screen, paddingTop: space.sm, paddingBottom: 96, gap: space.md },
@@ -145,4 +145,4 @@ const styles = StyleSheet.create({
     height: 48,
     ...elevation[2],
   },
-});
+}));

@@ -7,7 +7,7 @@ import { blankSite, BRAND_COLORS, type SiteSettings } from '@/domain/minisite';
 import { useStore } from '@/store/AppStore';
 import { useLookDraft, type LookDraft } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { MiniSiteView, type MiniSiteVideo } from './MiniSite';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
@@ -215,7 +215,7 @@ export function IconBox({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   preview: {
     borderRadius: radius.lg,
     overflow: 'hidden',
@@ -264,4 +264,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

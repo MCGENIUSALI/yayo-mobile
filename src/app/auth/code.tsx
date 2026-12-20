@@ -7,7 +7,7 @@ import { useStore } from '@/store/AppStore';
 import { demoOtpCode } from '@/store/otpProvider';
 import { sendCode, verifyCode } from '@/store/serverAuth';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { OtpInput } from '@/ui/Auth';
 import { Button } from '@/ui/Button';
 import { Alert, useCountdown, useToast } from '@/ui/Feedback';
@@ -227,7 +227,7 @@ export default function CodeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   timer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
   demo: {
     borderRadius: radius.md,
@@ -237,4 +237,4 @@ const styles = StyleSheet.create({
     padding: space.md,
     gap: 2,
   },
-});
+}));

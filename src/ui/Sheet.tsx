@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } fr
 import Animated, { FadeIn, SlideInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { duration, pressScale, spring } from '@/theme/motion';
-import { color, space } from '@/theme/tokens';
+import { color, space, themed } from '@/theme/tokens';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
@@ -66,7 +66,7 @@ function SheetBody({ title, onClose, footer, children }: { title: string; onClos
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { backgroundColor: 'rgba(10,10,11,0.5)' },
   sheet: {
@@ -96,4 +96,4 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: color.border.subtle,
   },
-});
+}));

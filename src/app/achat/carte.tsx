@@ -7,7 +7,7 @@ import { communeCenter, inKinshasa } from '@/domain/kinshasa';
 import { buyerAddresses } from '@/domain/state';
 import { useStore } from '@/store/AppStore';
 import { useAddressActions } from '@/store/useAddresses';
-import { color, elevation, radius, space } from '@/theme/tokens';
+import { color, elevation, radius, space, themed, fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
@@ -112,7 +112,7 @@ export default function MapPointScreen() {
         {/* Épingle fixe : la pointe est au centre exact de la carte. */}
         <View pointerEvents="none" style={styles.pinWrap}>
           <View style={styles.pin}>
-            <MapPin size={40} color={color.icon.inverse} fill={color.bg.accent} strokeWidth={1.75} />
+            <MapPin size={40} color={fixed.white} fill={color.bg.accent} strokeWidth={1.75} />
           </View>
           <View style={styles.pinDot} />
         </View>
@@ -147,7 +147,7 @@ export default function MapPointScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   map: { flex: 1, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   pinWrap: {
     position: 'absolute',
@@ -171,4 +171,4 @@ const styles = StyleSheet.create({
   },
   locate: { position: 'absolute', right: space.lg, bottom: space.lg },
   footerText: { gap: 2 },
-});
+}));

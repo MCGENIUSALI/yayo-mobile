@@ -9,7 +9,7 @@ import { discountPercent } from '@/domain/search';
 import type { Product } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { duration, pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { ProductImage } from './Commerce';
 import { useEnter } from './Feedback';
 import { PressableScale } from './Pressable';
@@ -100,7 +100,7 @@ export function ProductGridCard({ product, width, index = 0 }: { product: Produc
           ) : null}
           {out ? (
             <View style={styles.out}>
-              <Text variant="labelS" color={color.text.inverse}>
+              <Text variant="labelS" color={fixed.white}>
                 Rupture
               </Text>
             </View>
@@ -173,7 +173,7 @@ export function GridSkeleton({ width, count = 4 }: { width: number; count?: numb
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   card: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
   media: { backgroundColor: color.bg.surfaceSunken },
@@ -207,4 +207,4 @@ const styles = StyleSheet.create({
   strike: { textDecorationLine: 'line-through' },
   skelMedia: { backgroundColor: color.bg.surfaceSunken },
   bone: { height: 12, borderRadius: radius.sm, backgroundColor: color.bg.surfaceSunken },
-});
+}));

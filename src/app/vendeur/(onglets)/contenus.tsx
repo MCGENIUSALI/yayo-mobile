@@ -25,7 +25,7 @@ import { formatCount } from '@/domain/feed';
 import { formatFC } from '@/domain/money';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { ContentTile, outOfStockLinks, ProductPickerSheet, useSellerCatalog } from '@/ui/Content';
 import { Alert, useToast } from '@/ui/Feedback';
@@ -304,7 +304,7 @@ function ActionRow({ icon: Icon, title, subtitle, danger = false, onPress }: { i
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   content: { paddingHorizontal: space.screen, paddingBottom: 120, gap: space.lg },
   stats: { flexDirection: 'row', gap: space.md },
@@ -327,4 +327,4 @@ const styles = StyleSheet.create({
   shield: { width: 64, height: 64, borderRadius: 32, backgroundColor: color.bg.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
   action: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
   actionIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.bg.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
-});
+}));

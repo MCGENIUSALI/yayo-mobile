@@ -9,7 +9,7 @@ import { formatDayTime } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { useSeller } from '@/store/useSeller';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { LinkedProductRow, useSellerCatalog } from '@/ui/Content';
 import { Alert, useToast } from '@/ui/Feedback';
@@ -119,28 +119,28 @@ function LiveRoom({ id }: { id: string }) {
       <View style={styles.scrim} />
       <View style={[styles.roomTop, { paddingTop: insets.top + space.sm }]}>
         <View style={styles.onAir}>
-          <Text variant="labelS" color={color.text.inverse}>
+          <Text variant="labelS" color={fixed.white}>
             EN DIRECT
           </Text>
         </View>
-        <Text variant="labelM" color={color.text.inverse} style={{ flex: 1 }}>
+        <Text variant="labelM" color={fixed.white} style={{ flex: 1 }}>
           {`Depuis ${formatDayTime(live.startedAt!)}`}
         </Text>
         <PressableScale accessibilityLabel="Terminer le live" onPress={() => setEnding(true)} scaleTo={pressScale.icon} style={styles.close}>
-          <X size={24} color={color.icon.inverse} strokeWidth={2} />
+          <X size={24} color={fixed.white} strokeWidth={2} />
         </PressableScale>
       </View>
       <View style={styles.demoBanner}>
-        <Text variant="bodyS" color={color.text.inverse}>
+        <Text variant="bodyS" color={fixed.white}>
           Mode démo : aucune vidéo n’est diffusée et il n’y a pas de spectateurs réels. Les commandes affichées sont les vraies commandes passées dans l’app pendant le live.
         </Text>
       </View>
       <View style={[styles.roomBottom, { paddingBottom: insets.bottom + space.lg }]}>
         <View style={styles.salesPill}>
           <ShieldCheck size={14} color={color.icon.success} strokeWidth={2} />
-          <Text variant="labelS" color={color.text.inverse}>{`${during.length} vente${during.length > 1 ? 's' : ''} · ${formatFC(amount)}`}</Text>
+          <Text variant="labelS" color={fixed.white}>{`${during.length} vente${during.length > 1 ? 's' : ''} · ${formatFC(amount)}`}</Text>
         </View>
-        <Text variant="labelM" color={color.text.inverse}>
+        <Text variant="labelM" color={fixed.white}>
           Produit épinglé
         </Text>
         {pinned ? <LinkedProductRow product={pinned} /> : null}
@@ -159,7 +159,7 @@ function LiveRoom({ id }: { id: string }) {
                 scaleTo={pressScale.card}
                 style={[styles.pinChip, on && styles.pinChipOn]}
               >
-                <Text variant="labelS" color={on ? color.text.primary : color.text.inverse} numberOfLines={1}>
+                <Text variant="labelS" color={on ? fixed.black : fixed.white} numberOfLines={1}>
                   {p.name}
                 </Text>
               </PressableScale>
@@ -220,18 +220,18 @@ function LiveEnded({ id }: { id: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', gap: space.md },
   poster: { width: 96, height: 140, borderRadius: radius.md, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: space.md },
   room: { flex: 1, backgroundColor: '#000' },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
   roomTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg },
-  onAir: { backgroundColor: color.text.danger, borderRadius: radius.sm, paddingHorizontal: space.sm, paddingVertical: 2 },
+  onAir: { backgroundColor: color.bg.danger, borderRadius: radius.sm, paddingHorizontal: space.sm, paddingVertical: 2 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   demoBanner: { marginHorizontal: space.lg, marginTop: space.sm, backgroundColor: 'rgba(10,10,11,0.72)', borderRadius: radius.md, padding: space.md },
   roomBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, gap: space.sm },
   salesPill: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', backgroundColor: 'rgba(10,10,11,0.72)', borderRadius: radius.full, paddingHorizontal: space.sm, paddingVertical: 4 },
   pinChip: { borderRadius: radius.full, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', paddingHorizontal: space.md, paddingVertical: space.xs, maxWidth: 200 },
-  pinChipOn: { backgroundColor: color.bg.surface, borderColor: color.bg.surface },
-});
+  pinChipOn: { backgroundColor: fixed.white, borderColor: fixed.white },
+}));

@@ -8,7 +8,7 @@ import { socialCount } from '@/domain/state';
 import type { Post } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed, fixed } from '@/theme/tokens';
 import { Chip, Segmented } from '@/ui/Form';
 import { Content, Screen } from '@/ui/Layout';
 import { PressableScale } from '@/ui/Pressable';
@@ -95,12 +95,12 @@ export default function SavedPosts() {
                 <Image source={p.poster ?? p.media[0]} style={StyleSheet.absoluteFill} contentFit="cover" />
                 {p.kind === 'video' ? (
                   <View style={styles.play}>
-                    <Play size={16} color={color.icon.inverse} strokeWidth={2} />
+                    <Play size={16} color={fixed.white} strokeWidth={2} />
                   </View>
                 ) : null}
                 <View style={styles.likes}>
-                  <Heart size={14} color={color.icon.inverse} strokeWidth={2} />
-                  <Text variant="caption" color={color.text.inverse}>
+                  <Heart size={14} color={fixed.white} strokeWidth={2} />
+                  <Text variant="caption" color={fixed.white}>
                     {formatCount(socialCount(p.likes, state.social.liked.includes(p.id)))}
                   </Text>
                 </View>
@@ -119,7 +119,7 @@ export default function SavedPosts() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   chips: { gap: space.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tile: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
@@ -132,4 +132,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
-});
+}));

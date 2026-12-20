@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useStore } from '@/store/AppStore';
 import { useOpenWithAccount } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
-import { color, HIT, radius } from '@/theme/tokens';
+import { color, HIT, radius, themed } from '@/theme/tokens';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
@@ -24,7 +24,7 @@ export function CartButton() {
       <ShoppingCart size={24} color={color.icon.primary} strokeWidth={2} />
       {count > 0 ? (
         <View style={styles.count}>
-          <Text variant="caption" color={color.text.inverse}>
+          <Text variant="caption" color={color.text.onAccent}>
             {count}
           </Text>
         </View>
@@ -33,7 +33,7 @@ export function CartButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   iconBtn: { width: HIT, height: HIT, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   count: {
     position: 'absolute',
@@ -47,4 +47,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

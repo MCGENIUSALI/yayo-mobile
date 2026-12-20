@@ -5,7 +5,7 @@ import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { formatDay } from '@/domain/format';
 import { shortUrl, siteUrl } from '@/domain/minisite';
 import { restoreSite, useLookDraft } from '@/store/serverLook';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { HeroIcon, useToast } from '@/ui/Feedback';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
@@ -115,7 +115,7 @@ export default function SitePublished() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: {
     backgroundColor: color.bg.surface,
     borderRadius: radius.lg,
@@ -136,4 +136,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
   },
-});
+}));

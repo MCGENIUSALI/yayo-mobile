@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { BRAND_COLORS, CORNERS, LAYOUTS, TITLE_FONTS, blocksSummary, shortUrl, siteUrl } from '@/domain/minisite';
 import { publishSite } from '@/store/serverLook';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert, useToast } from '@/ui/Feedback';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
@@ -156,7 +156,7 @@ export default function MySite() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   status: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -191,4 +191,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

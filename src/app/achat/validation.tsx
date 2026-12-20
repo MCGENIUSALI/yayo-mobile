@@ -8,7 +8,7 @@ import { formatFC } from '@/domain/money';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { requestDeposit } from '@/store/serverPayments';
-import { color, space } from '@/theme/tokens';
+import { color, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Alert, HeroIcon, TimerPill, useCountdown, useToast } from '@/ui/Feedback';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
@@ -147,7 +147,7 @@ export default function PaymentValidation() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { alignItems: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.screen },
   pulse: {
@@ -157,4 +157,4 @@ const styles = StyleSheet.create({
     borderRadius: 56,
     backgroundColor: color.bg.accent,
   },
-});
+}));

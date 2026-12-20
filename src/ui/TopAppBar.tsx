@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ArrowLeft, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { color, HIT, radius, space } from '@/theme/tokens';
+import { color, HIT, radius, space, themed } from '@/theme/tokens';
 import { pressScale } from '@/theme/motion';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
@@ -70,7 +70,7 @@ export function LargeTitleBar({ title, subtitle }: { title: string; subtitle?: s
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   iconButton: {
     width: HIT,
     height: HIT,
@@ -93,4 +93,4 @@ const styles = StyleSheet.create({
     paddingBottom: space.md,
     gap: space.xs,
   },
-});
+}));

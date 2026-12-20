@@ -15,13 +15,13 @@ import { hideLook, premiumOpen, useLookDraft, type LookDraft } from '@/store/ser
 import { useServerRules } from '@/store/serverRules';
 import { useSeller, useSellerActions } from '@/store/useSeller';
 import { useSwitchMode } from '@/store/useSwitchMode';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Avatar, Rating } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
 import { TextField } from '@/ui/Form';
 import { haptic } from '@/ui/Pressable';
-import { EmptyState, MenuGroup, MenuRow } from '@/ui/Seller';
+import { AppearanceRow, EmptyState, MenuGroup, MenuRow } from '@/ui/Seller';
 import { Sheet } from '@/ui/Sheet';
 import { Badge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
@@ -87,6 +87,7 @@ export default function MyShop() {
           onPress={() => router.push('/vendeur/statut')}
         />
       ) : null}
+      <AppearanceRow />
       <MenuRow icon={CircleHelp} title="Centre d’aide vendeur" onPress={() => toast('Le centre d’aide sera branché avec le serveur YA YO.')} />
       <MenuRow icon={ShoppingBag} title="Passer en mode acheteur" onPress={() => switchTo('buyer', '/')} />
       <MenuRow icon={LogOut} title="Se déconnecter" onPress={() => dispatch({ type: 'auth/signOut' })} />
@@ -272,10 +273,10 @@ export default function MyShop() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   content: { padding: space.screen, paddingTop: space.sm, gap: space.xl },
   card: { backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   badges: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
-});
+}));

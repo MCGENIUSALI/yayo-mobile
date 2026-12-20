@@ -6,14 +6,14 @@ import { formatDayTime } from '@/domain/format';
 import { buyerNotices, type NoticeKind } from '@/domain/notices';
 import { useStore } from '@/store/AppStore';
 import { pressScale } from '@/theme/motion';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { HeroIcon } from '@/ui/Feedback';
 import { PressableScale } from '@/ui/Pressable';
 import { GuestPrompt } from '@/ui/Guest';
 import { Text } from '@/ui/Text';
 import { LargeTitleBar } from '@/ui/TopAppBar';
 
-const LOOK: Record<NoticeKind, { icon: LucideIcon; tint: string }> = {
+const LOOK: Record<NoticeKind, { icon: LucideIcon; tint: string }> = themed(() => ({
   secured: { icon: ShieldCheck, tint: color.icon.success },
   payment_failed: { icon: CircleX, tint: color.icon.danger },
   ready: { icon: Store, tint: color.icon.accent },
@@ -23,7 +23,7 @@ const LOOK: Record<NoticeKind, { icon: LucideIcon; tint: string }> = {
   dispute_decided: { icon: Scale, tint: color.icon.info },
   refund: { icon: Undo2, tint: color.icon.success },
   delivered: { icon: PackageCheck, tint: color.icon.success },
-};
+}));
 
 export default function AlertsTab() {
   const { state } = useStore();
@@ -95,11 +95,11 @@ function NoticeIcon({ kind }: { kind: NoticeKind }) {
   return <Icon size={20} color={tint} strokeWidth={2} />;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   list: { padding: space.screen, gap: space.md },
   row: { flexDirection: 'row', gap: space.md, backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg },
   icon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.bg.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, minWidth: 0, gap: 2 },
   empty: { alignItems: 'center', gap: space.md, paddingTop: space.screen * 2 },
-});
+}));

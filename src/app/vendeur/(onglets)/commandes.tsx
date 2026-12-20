@@ -4,7 +4,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { plural } from '@/domain/format';
 import { sellerTab, type SellerOrderTab } from '@/domain/seller';
 import { useSeller, useSellerOrderNav } from '@/store/useSeller';
-import { color, space } from '@/theme/tokens';
+import { color, space, themed } from '@/theme/tokens';
 import { Segmented } from '@/ui/Form';
 import { EmptyState, SellerOrderCard } from '@/ui/Seller';
 import { LargeTitleBar } from '@/ui/TopAppBar';
@@ -57,7 +57,7 @@ export default function SellerOrders() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   list: { paddingHorizontal: space.screen, paddingTop: space.sm, paddingBottom: space.lg, gap: space.lg },
-});
+}));

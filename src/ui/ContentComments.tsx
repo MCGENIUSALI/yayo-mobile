@@ -4,7 +4,7 @@ import { initialsOf } from '@/domain/auth';
 import type { Comment } from '@/domain/content';
 import { formatAgo } from '@/domain/format';
 import { useStore } from '@/store/AppStore';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from './Button';
 import { useToast } from './Feedback';
 import { useRefusal } from './SocialSheets';
@@ -75,7 +75,7 @@ export function SellerCommentCard({ comment: c }: { comment: Comment }) {
             <Text variant="labelM">{c.author}</Text>
             {c.seller ? (
               <View style={styles.seller}>
-                <Text variant="caption" color={color.text.inverse}>
+                <Text variant="caption" color={color.text.onAccent}>
                   Vendeur
                 </Text>
               </View>
@@ -102,7 +102,7 @@ export function SellerCommentCard({ comment: c }: { comment: Comment }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: { backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   tag: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', borderRadius: radius.full, paddingHorizontal: space.sm, paddingVertical: 2 },
   row: { flexDirection: 'row', gap: space.md },
@@ -111,4 +111,4 @@ const styles = StyleSheet.create({
   seller: { backgroundColor: color.bg.accent, borderRadius: radius.full, paddingHorizontal: space.sm, paddingVertical: 1 },
   likes: { alignItems: 'center', gap: 2 },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
-});
+}));

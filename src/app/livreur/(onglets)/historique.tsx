@@ -5,7 +5,7 @@ import { finishedAt, missionPay, missionTab } from '@/domain/courier';
 import { formatDay } from '@/domain/format';
 import { formatFC } from '@/domain/money';
 import { useCourier, openMission } from '@/store/useCourier';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { HistoryRow } from '@/ui/Courier';
 import { Segmented } from '@/ui/Form';
 import { EmptyState } from '@/ui/Seller';
@@ -62,8 +62,8 @@ export default function CourierHistory() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   content: { padding: space.screen, paddingTop: space.sm, gap: space.lg },
   list: { backgroundColor: color.bg.surface, borderRadius: radius.lg, paddingHorizontal: space.lg },
-});
+}));

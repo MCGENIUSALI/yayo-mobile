@@ -17,7 +17,7 @@ import { distanceOpen, pointKey, useDeliveryQuotes } from '@/store/serverDeliver
 import { momoOpen, requestDeposit } from '@/store/serverPayments';
 import { useServerRules } from '@/store/serverRules';
 import { useOpenWithAccount } from '@/store/useRequireAccount';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { EscrowBanner, SummaryRow } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
@@ -334,10 +334,10 @@ export default function PayLinkScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   photo: { width: '100%', aspectRatio: 1, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
   shop: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   price: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   addBtn: { alignSelf: 'flex-start', paddingHorizontal: 0 },
-});
+}));

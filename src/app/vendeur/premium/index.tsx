@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { premiumPrice, startPremiumTrial, useLookDraft } from '@/store/serverLook';
 import { useServerRules } from '@/store/serverRules';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { Section } from '@/ui/Form';
@@ -100,8 +100,8 @@ export default function PremiumOffer() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   hero: { backgroundColor: color.bg.accentSubtle, borderRadius: radius.lg, padding: space.xl, gap: space.sm },
   perk: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   perkIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.bg.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
-});
+}));

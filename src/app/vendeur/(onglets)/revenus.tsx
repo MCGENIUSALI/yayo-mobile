@@ -8,7 +8,7 @@ import { detectOperator } from '@/domain/paymentProvider';
 import { maskPhone, parseAmount, revenue, trend } from '@/domain/seller';
 import { isServerMode } from '@/lib/supabase';
 import { useSeller } from '@/store/useSeller';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { SummaryRow } from '@/ui/Commerce';
 import { Alert, useToast } from '@/ui/Feedback';
@@ -166,7 +166,7 @@ export default function SellerRevenue() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.canvas },
   header: { backgroundColor: color.bg.surface, paddingHorizontal: space.screen, paddingBottom: space.md, gap: space.xs },
   content: { padding: space.screen, paddingTop: space.sm, gap: space.lg },
@@ -175,4 +175,4 @@ const styles = StyleSheet.create({
   card: { backgroundColor: color.bg.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   move: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   moveIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-});
+}));
