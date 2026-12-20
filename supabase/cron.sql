@@ -24,3 +24,15 @@ select cron.schedule('yayo-premium', '0 8-18 * * *', $job$
     body := '{}'::jsonb,
     timeout_milliseconds := 30000)
 $job$);
+
+-- · yayo-taux-bcc : taux du jour de la Banque Centrale du Congo (USD → CDF) dans public.fx_rates,
+--   à 9 h 05, 12 h 05 et 16 h 05 à Kinshasa (la BCC publie le cours du jour le matin).
+--   Avant : déployer la fonction Edge bcc-rate (Verify JWT coupé ; pas de secret).
+select cron.unschedule(jobid) from cron.job where jobname = 'yayo-taux-bcc';
+select cron.schedule('yayo-taux-bcc', '5 8,11,15 * * *', $job$
+  select net.http_post(
+    url := 'https://yllteyygjmetckkcxfxx.supabase.co/functions/v1/bcc-rate',
+    headers := jsonb_build_object('Content-Type', 'application/json'),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000)
+$job$);

@@ -113,7 +113,7 @@ export default function CartScreen() {
               <Divider />
               <SummaryRow label="Total à payer" value={formatFC(summary.total)} type="total" />
               <Text variant="caption" color={color.text.secondary} align="right">
-                {formatUSD(summary.total)} · taux indicatif du jour
+                {formatUSD(summary.total)} · taux BCC du jour
               </Text>
             </Card>
             <EscrowBanner />
