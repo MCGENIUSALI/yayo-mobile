@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import { Image } from 'expo-image';
 import { Bookmark, Copy, EyeOff, Flag, Heart, MessageCircle, MoreHorizontal, Repeat2, Send, Share2, Wallet } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,7 +16,7 @@ import type { Post } from '@/domain/types';
 import { isServerMode } from '@/lib/supabase';
 import { useStore } from '@/store/AppStore';
 import { myRefCode } from '@/store/serverAffiliate';
-import { useOpenWithAccount } from '@/store/useRequireAccount';
+import { useOpenWithAccount, useSocialAction } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space, type as typeScale } from '@/theme/tokens';
 import { Button } from './Button';
@@ -296,10 +296,12 @@ function ShareSheetBody({ post, onClose }: { post: Post; onClose: () => void }) 
     toast('Lien copié : colle-le où tu veux, l’aperçu s’affichera.', 'success');
     onClose();
   };
+  const act = useSocialAction();
+  const openWithAccount = useOpenWithAccount();
+  // A9 « connexion requise » : la feuille de partage se ferme, puis A9 s'ouvre.
   const needAccount = (what: string) => {
     onClose();
-    toast(`Connecte-toi pour ${what}.`);
-    router.push('/auth/connexion');
+    openWithAccount({ pathname: '/publication/[id]', params: { id: post.id } }, `Connecte-toi pour ${what}`);
   };
 
   return (
@@ -348,9 +350,8 @@ function ShareSheetBody({ post, onClose }: { post: Post; onClose: () => void }) 
           title={reposted ? 'Retirer de mon profil' : 'Republier sur mon profil'}
           subtitle="Visible par tes abonnés, avec le produit lié"
           onPress={() => {
-            if (!signedIn) return needAccount('republier');
-            dispatch({ type: 'social/toggle', list: 'reposted', id: post.id });
             onClose();
+            if (!act('reposted', post.id)) return;
             toast(reposted ? 'Retiré de ton profil.' : 'Republié sur ton profil', 'success');
           }}
         />
@@ -359,8 +360,8 @@ function ShareSheetBody({ post, onClose }: { post: Post; onClose: () => void }) 
           title={saved ? 'Retirer des enregistrements' : 'Enregistrer pour plus tard'}
           subtitle="Privé, dans « Mes enregistrements »"
           onPress={() => {
-            dispatch({ type: 'social/toggle', list: 'saved', id: post.id });
             onClose();
+            if (!act('saved', post.id)) return;
             toast(saved ? 'Retiré de tes enregistrements.' : 'Enregistré', 'success');
           }}
         />

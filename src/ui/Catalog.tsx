@@ -8,6 +8,7 @@ import { formatFC, formatUSD } from '@/domain/money';
 import { discountPercent } from '@/domain/search';
 import type { Product } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
+import { useSocialAction } from '@/store/useRequireAccount';
 import { duration, pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
 import { ProductImage } from './Commerce';
@@ -23,9 +24,10 @@ export function gridCardWidth(screenWidth: number) {
 /* ---------- Wishlist heart ---------- */
 
 export function useWishlist(productId: string) {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
+  const act = useSocialAction();
   const on = state.social.wishlist.includes(productId);
-  const toggle = () => dispatch({ type: 'social/toggle', list: 'wishlist', id: productId });
+  const toggle = () => act('wishlist', productId);
   return { on, toggle };
 }
 

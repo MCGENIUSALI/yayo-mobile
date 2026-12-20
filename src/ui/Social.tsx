@@ -5,6 +5,7 @@ import { getProduct, getShop } from '@/domain/catalog';
 import { formatFC, formatUSD } from '@/domain/money';
 import type { Post, Shop } from '@/domain/types';
 import { useStore } from '@/store/AppStore';
+import { useSocialAction } from '@/store/useRequireAccount';
 import { pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
 import { Button } from './Button';
@@ -45,9 +46,10 @@ export function ShopAvatar({ shop, size = 40, ring = false }: { shop: Shop; size
 /* ---------- Follow ---------- */
 
 export function useFollow(shopId: string) {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
+  const act = useSocialAction();
   const following = state.social.following.includes(shopId);
-  const toggle = () => dispatch({ type: 'social/toggle', list: 'following', id: shopId });
+  const toggle = () => act('following', shopId);
   return { following, toggle };
 }
 

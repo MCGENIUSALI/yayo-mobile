@@ -89,7 +89,8 @@ export function planContentSync(a: Action, before: AppState): SyncPlan {
 
     case 'social/toggle': {
       if (!acc || a.list === 'reposted' || a.list === 'wishlist') return LOCAL;
-      const on = !before.social[a.list].includes(a.id);
+      const on = a.on ?? !before.social[a.list].includes(a.id);
+      if (on === before.social[a.list].includes(a.id)) return LOCAL;
       if (a.list === 'liked') return { kind: 'write', run: () => server.setLike(acc.id, a.id, on) };
       if (a.list === 'saved') return { kind: 'write', run: () => server.setSave(acc.id, a.id, on) };
       return { kind: 'write', run: () => server.setFollow(acc.id, a.id, on) };
