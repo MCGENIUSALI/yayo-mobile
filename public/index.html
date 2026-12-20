@@ -30,6 +30,20 @@
         background-color: #0a0a0b;
       }
     </style>
+    <!-- Lien « première visite » (…/?premiere-visite) : efface la session et les données gardées
+         par le navigateur pour revoir l'app à zéro (splash, introduction, compte invité). -->
+    <script>
+      (function () {
+        try {
+          var url = new URL(window.location.href);
+          if (!url.searchParams.has('premiere-visite')) return;
+          window.localStorage.clear();
+          window.sessionStorage.clear();
+          url.searchParams.delete('premiere-visite');
+          window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        } catch (e) {}
+      })();
+    </script>
   </head>
 
   <body>
