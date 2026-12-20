@@ -24,6 +24,11 @@
         height: 100%;
         flex: 1;
       }
+      /* A1 · Splash : fond noir avant le premier rendu (pas d'éclair blanc avant l'animation du logo). */
+      html:has(#root:empty),
+      body:has(#root:empty) {
+        background-color: #0a0a0b;
+      }
     </style>
   </head>
 

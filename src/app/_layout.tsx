@@ -8,7 +8,7 @@ import {
 import { router, SplashScreen, Stack } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -21,7 +21,7 @@ import { useCourier } from '@/store/useCourier';
 import { useGoogleReturn } from '@/store/useGoogleSignIn';
 import { AccountGateProvider, clearPendingIntent, runIntent, takePendingIntent } from '@/store/useRequireAccount';
 import { color } from '@/theme/tokens';
-import { Splash } from '@/ui/Auth';
+import { AnimatedSplash, SplashBackdrop } from '@/ui/Auth';
 import { ToastProvider } from '@/ui/Feedback';
 
 export { ErrorBoundary } from 'expo-router';
@@ -31,6 +31,13 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const ready = fontsLoaded || !!fontError;
+
+  // A1 animé : l'écran natif (fond noir, sans logo) laisse la place à l'intro du logo,
+  // qui reste au-dessus de l'app jusqu'à ce que la session soit chargée.
+  const [booted, setBooted] = useState(false);
+  const [splashGone, setSplashGone] = useState(false);
+  const markBooted = useCallback(() => setBooted(true), []);
+  const hideSplash = useCallback(() => setSplashGone(true), []);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
@@ -42,13 +49,15 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <ToastProvider>
-          <AppStoreProvider fallback={<Splash />}>
+          <AppStoreProvider fallback={<SplashBackdrop />}>
+            <BootSignal onBoot={markBooted} />
             <StatusBar style="dark" />
             <AccountGateProvider>
               <RootStack />
               <CourierPositionSharer />
             </AccountGateProvider>
           </AppStoreProvider>
+          {!splashGone && <AnimatedSplash ready={booted} onDone={hideSplash} />}
         </ToastProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -80,6 +89,12 @@ function openedFromSharedLink(): boolean {
  * la boutique ou vers le client), son téléphone partage sa position, quel que
  * soit l'écran ouvert. Rien n'est affiché ici.
  */
+/** Monté seulement quand la session est chargée : dit au splash qu'il peut s'effacer. */
+function BootSignal({ onBoot }: { onBoot: () => void }) {
+  useEffect(onBoot, [onBoot]);
+  return null;
+}
+
 function CourierPositionSharer() {
   const { missions } = useCourier();
   const active = isServerMode() && missions.some((o) => !o.cancellation && (o.delivery === 'picking_up' || o.delivery === 'delivering'));

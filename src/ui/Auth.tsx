@@ -1,10 +1,21 @@
 import { Check, ChevronDown, ShieldCheck, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, {
+  interpolate,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { OTP_LENGTH } from '@/domain/auth';
-import { pressScale } from '@/theme/motion';
+import { duration, easing, pressScale } from '@/theme/motion';
 import { color, radius, space } from '@/theme/tokens';
 import { Radio } from './Form';
 import { haptic, PressableScale } from './Pressable';
@@ -34,21 +45,119 @@ export function Logo({ size = 'M', inverse = false }: { size?: 'M' | 'XL'; inver
 
 /* ---------- A1 · Splash (boot screen while the session loads) ---------- */
 
-export function Splash() {
+/** Durées de l'intro A1 (ms). L'app s'ouvre au plus tôt à la fin de l'intro. */
+const INTRO = { pop: 0, word: 260, ya: 420, tagline: 760, footer: 900, hold: 1750, exit: 380 } as const;
+const popSpring = { damping: 11, stiffness: 190, mass: 0.7 } as const;
+
+/**
+ * A1 · Splash animé : le bloc « YO! » surgit en rebondissant, le mot monte
+ * dans le bloc, « YA » glisse à côté, puis la phrase et la mention de confiance
+ * apparaissent. Quand l'app est prête (`ready`) et l'intro finie, l'écran
+ * s'efface en grossissant légèrement, puis `onDone` est appelé.
+ * Mise en page identique au cadre Figma A1 (logo XL, phrase, pied de page).
+ * Mouvement réduit : simple fondu, sans rebond ni glissement.
+ */
+export function AnimatedSplash({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
+  const block = useSharedValue(0);
+  const word = useSharedValue(0);
+  const ya = useSharedValue(0);
+  const tagline = useSharedValue(0);
+  const footer = useSharedValue(0);
+  const exit = useSharedValue(0);
+  const [introDone, setIntroDone] = useState(false);
+
+  useEffect(() => {
+    if (reduced) {
+      const fade = { duration: duration.slow, easing: easing.enter };
+      block.set(withTiming(1, fade));
+      word.set(withTiming(1, fade));
+      ya.set(withTiming(1, fade));
+      tagline.set(withDelay(120, withTiming(1, fade)));
+      footer.set(withDelay(120, withTiming(1, fade)));
+    } else {
+      block.set(withDelay(INTRO.pop, withSpring(1, popSpring)));
+      word.set(withDelay(INTRO.word, withTiming(1, { duration: duration.slow, easing: easing.enter })));
+      ya.set(withDelay(INTRO.ya, withTiming(1, { duration: 420, easing: easing.enter })));
+      tagline.set(withDelay(INTRO.tagline, withTiming(1, { duration: duration.slow, easing: easing.enter })));
+      footer.set(withDelay(INTRO.footer, withTiming(1, { duration: duration.slow, easing: easing.enter })));
+    }
+    const t = setTimeout(() => setIntroDone(true), reduced ? 700 : INTRO.hold);
+    return () => clearTimeout(t);
+  }, [reduced, block, word, ya, tagline, footer]);
+
+  useEffect(() => {
+    if (!ready || !introDone) return;
+    exit.set(
+      withTiming(1, { duration: INTRO.exit, easing: easing.exit }, (finished) => {
+        if (finished) runOnJS(onDone)();
+      }),
+    );
+  }, [ready, introDone, exit, onDone]);
+
+  const screenStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.value }));
+  const centerStyle = useAnimatedStyle(() => ({ transform: [{ scale: reduced ? 1 : 1 + exit.value * 0.08 }] }));
+  const blockStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, block.value * 2),
+    transform: reduced
+      ? []
+      : [{ scale: interpolate(block.value, [0, 1], [0.2, 1]) }, { rotate: `${interpolate(block.value, [0, 1], [-14, 0])}deg` }],
+  }));
+  const wordStyle = useAnimatedStyle(() => ({
+    opacity: word.value,
+    transform: reduced ? [] : [{ translateY: interpolate(word.value, [0, 1], [44, 0]) }],
+  }));
+  const yaStyle = useAnimatedStyle(() => ({
+    opacity: ya.value,
+    transform: reduced ? [] : [{ translateX: interpolate(ya.value, [0, 1], [56, 0]) }],
+  }));
+  const taglineStyle = useAnimatedStyle(() => ({
+    opacity: tagline.value * 0.72,
+    transform: reduced ? [] : [{ translateY: interpolate(tagline.value, [0, 1], [10, 0]) }],
+  }));
+  const footerStyle = useAnimatedStyle(() => ({ opacity: footer.value * 0.56 }));
+
   return (
-    <View style={[styles.splash, { paddingTop: insets.top, paddingBottom: insets.bottom + space.xl }]}>
-      <View style={styles.splashCenter}>
-        <Logo size="XL" inverse />
-        <Text variant="bodyM" color="rgba(255,255,255,0.72)">
-          Vendre mieux, acheter ensemble.
+    <Animated.View
+      style={[StyleSheet.absoluteFill, styles.splash, { paddingTop: insets.top, paddingBottom: insets.bottom + space.xl }, screenStyle]}
+      pointerEvents={ready && introDone ? 'none' : 'auto'}
+      accessibilityLabel="YA YO, chargement"
+    >
+      <StatusBar style="light" />
+      <Animated.View style={[styles.splashCenter, centerStyle]}>
+        <View style={styles.logo} accessibilityRole="header" accessibilityLabel="YA YO">
+          <Animated.View style={yaStyle}>
+            <Text variant="display" color={color.text.inverse} style={styles.logoXL}>
+              YA
+            </Text>
+          </Animated.View>
+          <Animated.View style={[styles.yo, styles.yoXL, styles.yoClip, { backgroundColor: color.bg.surface }, blockStyle]}>
+            <Animated.View style={wordStyle}>
+              <Text variant="display" color={color.text.primary} style={styles.logoXL}>
+                YO!
+              </Text>
+            </Animated.View>
+          </Animated.View>
+        </View>
+        <Animated.View style={taglineStyle}>
+          <Text variant="bodyM" color={color.text.inverse}>
+            Vendre mieux, acheter ensemble.
+          </Text>
+        </Animated.View>
+      </Animated.View>
+      <Animated.View style={footerStyle}>
+        <Text variant="caption" color={color.text.inverse} align="center">
+          Paiement sécurisé · Livraison suivie
         </Text>
-      </View>
-      <Text variant="caption" color="rgba(255,255,255,0.56)" align="center">
-        Paiement sécurisé · Livraison suivie
-      </Text>
-    </View>
+      </Animated.View>
+    </Animated.View>
   );
+}
+
+/** Fond du splash pendant le chargement de la session (le logo est dessiné par AnimatedSplash, au-dessus). */
+export function SplashBackdrop() {
+  return <View style={[styles.splash, { flex: 1 }]} />;
 }
 
 /* ---------- OTP (A6, E8): 6 cells over one hidden input ---------- */
@@ -290,6 +399,7 @@ const styles = StyleSheet.create({
   yo: { borderRadius: radius.sm, paddingHorizontal: 6 },
   yoXL: { borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 2 },
   logoXL: { fontSize: 44, lineHeight: 52 },
+  yoClip: { overflow: 'hidden' },
   splash: { flex: 1, backgroundColor: color.bg.inverse, justifyContent: 'space-between' },
   splashCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md },
   otp: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
