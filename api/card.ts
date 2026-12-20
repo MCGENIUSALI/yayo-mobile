@@ -4,8 +4,8 @@ import { fc, previewFor, type Preview } from './_shared';
 export const config = { runtime: 'nodejs', maxDuration: 20 };
 
 /**
- * Carte 1200 × 630 de l'aperçu : la photo du produit à gauche, le nom, le prix et la boutique à
- * droite, la garantie YA YO en bas. Pour une boutique : son logo, son nom et sa phrase.
+ * Carte de l'aperçu en portrait (4:5) : la photo du produit en grand, le nom, le prix et la boutique
+ * dessous. Pour une boutique : sa grande image en fond, son logo, son nom et sa phrase.
  */
 
 type Node = { type: string; props: Record<string, unknown> };
@@ -14,9 +14,13 @@ const h = (type: string, props: Record<string, unknown>, ...children: (Node | st
   return { type, props: { ...props, children: kids.length === 0 ? undefined : kids.length === 1 ? kids[0] : kids } };
 };
 const ORANGE = '#FB7800';
-const W = 800;
-const H = 420;
-const k = W / 1200;
+// Aperçu en portrait (4:5), comme une photo de mode : dessiné en 1080 × 1350, rendu en 480 × 600
+// (moins de pixels que l'ancienne carte 800 × 420, l'image reste légère pour WhatsApp).
+const DW = 1080;
+const DH = 1350;
+const W = 480;
+const H = 600;
+const k = W / DW;
 
 /** Inter (la police de l'app), servie par le site (dossier public/fonts) : sans elle, la carte n'a pas de gras. */
 async function fonts(origin: string) {
@@ -42,21 +46,12 @@ async function fonts(origin: string) {
 const INK = '#0A0A0B';
 const MUTE = '#6B6B72';
 
-function badge(): Node {
+function badge(dark = false): Node {
   return h(
     'div',
     { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-    h('div', { style: { display: 'flex', fontSize: 34, fontWeight: 700, color: INK } }, 'YA'),
-    h('div', { style: { display: 'flex', fontSize: 30, fontWeight: 700, color: '#fff', background: INK, borderRadius: 10, padding: '2px 12px' } }, 'YO!'),
-  );
-}
-
-function guarantee(text: string): Node {
-  return h(
-    'div',
-    { style: { display: 'flex', alignItems: 'center', gap: 12, background: '#E6F6F1', color: '#00795F', borderRadius: 999, padding: '12px 22px', fontSize: 24, fontWeight: 600 } },
-    h('div', { style: { display: 'flex', width: 14, height: 14, borderRadius: 7, background: '#00957A' } }),
-    text,
+    h('div', { style: { display: 'flex', fontSize: 40, fontWeight: 700, color: dark ? '#fff' : INK } }, 'YA'),
+    h('div', { style: { display: 'flex', fontSize: 36, fontWeight: 700, color: dark ? INK : '#fff', background: dark ? '#fff' : INK, borderRadius: 12, padding: '2px 14px' } }, 'YO!'),
   );
 }
 
@@ -79,81 +74,87 @@ function logo(p: Preview, size: number): Node {
   );
 }
 
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 2)}…` : s);
+
+/** Produit, publication liée à un produit, lien de paiement : la photo en grand, le nom et le prix dessous. */
 function productCard(p: Preview): Node {
   const pr = p.product!;
   const off = pr.compareAt && pr.compareAt > pr.price ? Math.round((1 - pr.price / pr.compareAt) * 100) : 0;
+  const PHOTO = 960;
+  const note =
+    p.kind === 'publication' && p.caption
+      ? `« ${cut(p.caption, 54)} »`
+      : p.kind === 'lien'
+        ? p.qty && p.qty > 1
+          ? `Lien de paiement · ${p.qty} articles`
+          : 'Lien de paiement'
+        : null;
   return h(
     'div',
-    { style: { display: 'flex', width: 1200, height: 630, background: '#fff' } },
-    pr.photo
-      ? h('img', { src: pr.photo, width: 630, height: 630, style: { objectFit: 'cover' } })
-      : h('div', { style: { display: 'flex', width: 630, height: 630, background: '#F2F2F4' } }),
+    { style: { display: 'flex', flexDirection: 'column', width: DW, height: DH, background: '#fff' } },
     h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: 570, padding: '48px 52px' } },
-      h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: 22 } },
-        h(
-          'div',
-          { style: { display: 'flex', alignItems: 'center', gap: 14 } },
-          logo(p, 56),
-          h('div', { style: { display: 'flex', fontSize: 28, color: MUTE, fontWeight: 600 } }, p.shop!.name),
-        ),
-        h('div', { style: { display: 'flex', fontSize: 54, lineHeight: 1.1, fontWeight: 700, color: INK } }, pr.name.length > 48 ? `${pr.name.slice(0, 46)}…` : pr.name),
-        h(
-          'div',
-          { style: { display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' } },
-          h('div', { style: { display: 'flex', fontSize: 60, fontWeight: 700, color: INK, whiteSpace: 'nowrap' } }, fc(pr.price * (p.qty && p.qty > 1 ? p.qty : 1))),
-          off ? h('div', { style: { display: 'flex', fontSize: 30, color: MUTE, textDecoration: 'line-through', whiteSpace: 'nowrap' } }, fc(pr.compareAt!)) : null,
-          off ? h('div', { style: { display: 'flex', fontSize: 28, fontWeight: 700, color: '#fff', background: ORANGE, borderRadius: 10, padding: '4px 12px' } }, `-${off}\u00a0%`) : null,
-        ),
-        p.kind === 'publication' && p.caption
-          ? h('div', { style: { display: 'flex', fontSize: 28, lineHeight: 1.3, color: MUTE } }, `« ${p.caption.length > 70 ? `${p.caption.slice(0, 68)}…` : p.caption} »`)
-          : null,
-        p.kind === 'lien' ? h('div', { style: { display: 'flex', fontSize: 28, color: ORANGE, fontWeight: 700 } }, p.qty && p.qty > 1 ? `Lien de paiement · ${p.qty} articles` : 'Lien de paiement') : null,
-      ),
-      h('div', { style: { display: 'flex', flexDirection: 'column', gap: 26 } }, guarantee('Payé au vendeur après ta livraison'), badge()),
+      { style: { display: 'flex', width: DW, height: PHOTO, position: 'relative', background: '#F2F2F4' } },
+      pr.photo ? h('img', { src: pr.photo, width: DW, height: PHOTO, style: { objectFit: 'cover' } }) : null,
+      off
+        ? h('div', { style: { display: 'flex', position: 'absolute', top: 40, left: 40, fontSize: 44, fontWeight: 700, color: '#fff', background: ORANGE, borderRadius: 14, padding: '6px 18px' } }, `-${off}\u00a0%`)
+        : null,
     ),
-  );
-}
-
-function shopCard(p: Preview): Node {
-  const s = p.shop!;
-  return h(
-    'div',
-    { style: { display: 'flex', width: 1200, height: 630, background: INK, position: 'relative' } },
-    s.cover ? h('img', { src: s.cover, width: 1200, height: 630, style: { position: 'absolute', top: 0, left: 0, objectFit: 'cover', opacity: 0.45 } }) : null,
     h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: 1200, height: 630, padding: '56px 64px' } },
+      { style: { display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flexGrow: 1, padding: '34px 52px 40px' } },
       h(
         'div',
-        { style: { display: 'flex', alignItems: 'center', gap: 28 } },
-        logo(p, 132),
+        { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
+        h('div', { style: { display: 'flex', fontSize: 52, lineHeight: 1.12, fontWeight: 700, color: INK } }, cut(pr.name, 34)),
         h(
           'div',
-          { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
-          h('div', { style: { display: 'flex', fontSize: 30, color: 'rgba(255,255,255,0.75)' } }, 'Bienvenue chez'),
-          h('div', { style: { display: 'flex', fontSize: 72, fontWeight: 700, color: '#fff' } }, s.name),
+          { style: { display: 'flex', alignItems: 'baseline', gap: 20 } },
+          h('div', { style: { display: 'flex', fontSize: 64, fontWeight: 700, color: INK, whiteSpace: 'nowrap' } }, fc(pr.price * (p.qty && p.qty > 1 ? p.qty : 1))),
+          off ? h('div', { style: { display: 'flex', fontSize: 36, color: MUTE, textDecoration: 'line-through', whiteSpace: 'nowrap' } }, fc(pr.compareAt!)) : null,
         ),
+        note ? h('div', { style: { display: 'flex', fontSize: 34, color: p.kind === 'lien' ? ORANGE : MUTE, fontWeight: p.kind === 'lien' ? 700 : 400 } }, note) : null,
       ),
-      s.tagline ? h('div', { style: { display: 'flex', fontSize: 38, color: '#fff', maxWidth: 1000 } }, s.tagline) : null,
       h(
         'div',
         { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' } },
         h(
           'div',
-          { style: { display: 'flex', gap: 16 } },
-          s.products ? h('div', { style: { display: 'flex', fontSize: 26, color: INK, background: '#fff', borderRadius: 999, padding: '12px 22px', fontWeight: 700 } }, `${s.products} produit${s.products > 1 ? 's' : ''}`) : null,
-          h('div', { style: { display: 'flex', fontSize: 26, color: '#fff', background: ORANGE, borderRadius: 999, padding: '12px 22px', fontWeight: 700 } }, 'Paiement protégé'),
+          { style: { display: 'flex', alignItems: 'center', gap: 16 } },
+          logo(p, 64),
+          h('div', { style: { display: 'flex', fontSize: 34, color: MUTE, fontWeight: 700 } }, cut(p.shop!.name, 26)),
         ),
-        h(
-          'div',
-          { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-          h('div', { style: { display: 'flex', fontSize: 34, fontWeight: 700, color: '#fff' } }, 'YA'),
-          h('div', { style: { display: 'flex', fontSize: 30, fontWeight: 700, color: INK, background: '#fff', borderRadius: 10, padding: '2px 12px' } }, 'YO!'),
-        ),
+        badge(),
+      ),
+    ),
+  );
+}
+
+/** Boutique (ou publication sans produit) : la grande image en fond, le logo, le nom et la phrase. */
+function shopCard(p: Preview): Node {
+  const s = p.shop!;
+  return h(
+    'div',
+    { style: { display: 'flex', width: DW, height: DH, background: INK, position: 'relative' } },
+    s.cover ? h('img', { src: s.cover, width: DW, height: DH, style: { position: 'absolute', top: 0, left: 0, objectFit: 'cover' } }) : null,
+    h('div', { style: { display: 'flex', position: 'absolute', top: 0, left: 0, width: DW, height: DH, backgroundImage: 'linear-gradient(180deg, rgba(10,10,11,0.15) 0%, rgba(10,10,11,0) 35%, rgba(10,10,11,0.85) 100%)' } }),
+    h(
+      'div',
+      { style: { display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: DW, height: DH, padding: '56px 60px' } },
+      h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, badge(true)),
+      h(
+        'div',
+        { style: { display: 'flex', flexDirection: 'column', gap: 26 } },
+        logo(p, 140),
+        h('div', { style: { display: 'flex', fontSize: 84, lineHeight: 1.05, fontWeight: 700, color: '#fff' } }, cut(s.name, 28)),
+        p.kind === 'publication' && p.caption
+          ? h('div', { style: { display: 'flex', fontSize: 40, lineHeight: 1.25, color: '#fff' } }, `« ${cut(p.caption, 80)} »`)
+          : s.tagline
+            ? h('div', { style: { display: 'flex', fontSize: 40, lineHeight: 1.25, color: '#fff' } }, cut(s.tagline, 80))
+            : null,
+        s.products
+          ? h('div', { style: { display: 'flex' } }, h('div', { style: { display: 'flex', fontSize: 32, color: INK, background: '#fff', borderRadius: 999, padding: '12px 26px', fontWeight: 700 } }, `${s.products} produit${s.products > 1 ? 's' : ''}`))
+          : null,
       ),
     ),
   );
@@ -162,15 +163,15 @@ function shopCard(p: Preview): Node {
 function genericCard(): Node {
   return h(
     'div',
-    { style: { display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 30, width: 1200, height: 630, background: '#fff', padding: '0 90px' } },
+    { style: { display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 40, width: DW, height: DH, background: '#fff', padding: '0 90px' } },
     h(
       'div',
-      { style: { display: 'flex', alignItems: 'center', gap: 16 } },
-      h('div', { style: { display: 'flex', fontSize: 96, fontWeight: 700, color: INK } }, 'YA'),
-      h('div', { style: { display: 'flex', fontSize: 86, fontWeight: 700, color: '#fff', background: INK, borderRadius: 20, padding: '4px 26px' } }, 'YO!'),
+      { style: { display: 'flex', alignItems: 'center', gap: 20 } },
+      h('div', { style: { display: 'flex', fontSize: 150, fontWeight: 700, color: INK } }, 'YA'),
+      h('div', { style: { display: 'flex', fontSize: 134, fontWeight: 700, color: '#fff', background: INK, borderRadius: 28, padding: '6px 36px' } }, 'YO!'),
     ),
-    h('div', { style: { display: 'flex', fontSize: 46, fontWeight: 700, color: INK } }, 'Achète en toute confiance à Kinshasa'),
-    guarantee('Le vendeur n’est payé qu’après ta livraison'),
+    h('div', { style: { display: 'flex', fontSize: 56, fontWeight: 700, color: INK, textAlign: 'center' } }, 'La mode de Kinshasa'),
+    h('div', { style: { display: 'flex', fontSize: 38, color: MUTE, textAlign: 'center' } }, 'Des boutiques vérifiées, livrées chez toi'),
   );
 }
 
@@ -180,7 +181,7 @@ export async function GET(req: Request): Promise<Response> {
   const kind = url.searchParams.get('kind');
   const p = await previewFor(kind, url.searchParams.get('id'), null);
   const node = p.product ? productCard(p) : (p.kind === 'boutique' || p.kind === 'publication') && p.shop ? shopCard(p) : genericCard();
-  // Dessinée en 1200 × 630, rendue en 800 × 420 : l'image reste légère (WhatsApp ignore les images trop lourdes).
+  // Dessinée en 1080 × 1350, rendue en 480 × 600 : l'image reste légère (WhatsApp ignore les images trop lourdes).
   const root = h('div', { style: { display: 'flex', width: W, height: H, overflow: 'hidden' } }, h('div', { style: { display: 'flex', transform: `scale(${k})`, transformOrigin: 'top left' } }, node));
   // @vercel/og n'existe qu'en module ES : import dynamique, la fonction Vercel étant compilée en CommonJS.
   const { ImageResponse } = await import('@vercel/og');

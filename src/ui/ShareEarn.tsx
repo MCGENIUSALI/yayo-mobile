@@ -162,7 +162,7 @@ function DialogBody({ product, onClose }: { product: Product; onClose: () => voi
             ? signedIn
               ? `Si quelqu’un achète avec ton lien dans les ${days} jours, tu reçois ${gainLabel} après sa livraison.`
               : `Connecte-toi : ton lien personnel te rapporte ${gainLabel} si quelqu’un achète ce produit.`
-            : 'Le lien montre la photo, le prix et la boutique. Le paiement est protégé jusqu’à la livraison.'}
+            : 'Le lien montre la photo, le prix et la boutique.'}
         </Text>
         {earns && !signedIn ? (
           <LinkRow

@@ -56,8 +56,8 @@ export const fc = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replac
 
 const GENERIC: Preview = {
   kind: 'ref',
-  title: 'YA YO! · Achète en toute confiance à Kinshasa',
-  description: 'Mode, électronique, beauté : des boutiques vérifiées. Le vendeur n’est payé qu’après ta livraison.',
+  title: 'YA YO! · La mode de Kinshasa',
+  description: 'Mode et habillement : des boutiques vérifiées de Kinshasa, livrées chez toi.',
   path: '/',
 };
 
@@ -85,7 +85,7 @@ export async function productPreview(id: string): Promise<Preview> {
   return {
     kind: 'produit',
     title: `${p.name} · ${fc(p.price)}${off}`,
-    description: `Chez ${p.shops.name} sur YA YO. Paiement protégé : le vendeur n’est payé qu’après ta livraison.`,
+    description: `Chez ${p.shops.name} sur YA YO. Livraison à Kinshasa.`,
     path: `/produit/${p.id}`,
     product: { name: p.name, price: p.price, compareAt: p.compare_at, photo: mediaUrl(photo) },
     shop: { name: p.shops.name, logo: mediaUrl(p.shops.avatar_path), tagline: p.shops.tagline },
@@ -123,7 +123,7 @@ export async function postPreview(id: string): Promise<Preview> {
       return {
         ...p,
         kind: 'publication',
-        description: `${short ? `« ${short} » · ` : ''}Chez ${p.shop?.name ?? 'YA YO'}. Paiement protégé : le vendeur n’est payé qu’après ta livraison.`,
+        description: `${short ? `« ${short} » · ` : ''}Chez ${p.shop?.name ?? 'YA YO'} sur YA YO.`,
         path,
         caption: short || undefined,
         product: { ...p.product, photo: photo ?? p.product.photo },
@@ -136,7 +136,7 @@ export async function postPreview(id: string): Promise<Preview> {
     ...shop,
     kind: 'publication',
     title: short ? `${shop.shop!.name} : ${short}` : `${shop.shop!.name} sur YA YO`,
-    description: 'Publication sur YA YO. Paiement protégé jusqu’à la livraison.',
+    description: 'Publication sur YA YO.',
     path,
     caption: short || undefined,
     shop: { ...shop.shop!, cover: photo ?? shop.shop!.cover },
@@ -166,7 +166,7 @@ export async function shopPreview(id: string): Promise<Preview> {
   return {
     kind: 'boutique',
     title: look?.site?.shareTitle || `${name} sur YA YO`,
-    description: [look?.slogan || s.tagline, `${count} produit${count > 1 ? 's' : ''}${where ? ` · ${where}` : ''}`, 'Paiement protégé jusqu’à la livraison.'].filter(Boolean).join(' · '),
+    description: [look?.slogan || s.tagline, `${count} produit${count > 1 ? 's' : ''}${where ? ` · ${where}` : ''}`].filter(Boolean).join(' · '),
     path: `/boutique/${s.id}`,
     shop: { name, logo: mediaUrl(s.avatar_path), tagline: look?.slogan || s.tagline, products: count, cover: mediaUrl(look?.banner_path ?? firstPhoto?.[0]?.path ?? null) },
   };
@@ -188,7 +188,7 @@ export async function payLinkPreview(code: string): Promise<Preview> {
   return {
     kind: 'lien',
     title: `${r.product.name}${r.qty > 1 ? ` × ${r.qty}` : ''} · ${fc(total)}`,
-    description: `Lien de paiement de ${r.shop.name}. Paie par Mobile Money sur YA YO : le vendeur n’est payé qu’après ta livraison.`,
+    description: `Lien de paiement de ${r.shop.name}. Paie par Mobile Money sur YA YO.`,
     path: `/p/${r.code}`,
     qty: r.qty,
     product: { name: r.product.name, price: r.product.price, compareAt: r.product.compare_at, photo: r.product.photo ? (r.product.photo.startsWith('http') ? r.product.photo : mediaUrl(r.product.photo)) : null },
@@ -223,8 +223,8 @@ export function metaTags(p: Preview, origin: string, image: string): string {
     `<meta property="og:description" content="${esc(p.description)}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
     `<meta property="og:image" content="${esc(image)}" />`,
-    `<meta property="og:image:width" content="800" />`,
-    `<meta property="og:image:height" content="420" />`,
+    `<meta property="og:image:width" content="480" />`,
+    `<meta property="og:image:height" content="600" />`,
     `<meta property="og:image:alt" content="${esc(p.title)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(p.title)}" />`,
