@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, jest } from '@jest/globals';
 import { createInitialState, reducer } from '@/domain/state';
 import { planContentSync } from '../contentSync';
-import { savePost, toComments, toContentItem, type CommentRow, type PostRow } from '../serverContent';
+import { savePost, setLike, toComments, toContentItem, type CommentRow, type PostRow } from '../serverContent';
 
 jest.mock('@/lib/supabase', () => ({ supabase: null, isServerMode: () => false }));
 
@@ -159,6 +159,19 @@ describe('content sync plan', () => {
   it('without an account nothing is written', () => {
     expect(planContentSync({ type: 'social/toggle', list: 'liked', id: 'p1', at: AT }, s).kind).toBe('local');
     expect(planContentSync({ type: 'comment/add', postId: 'p1', text: 'Bonjour', at: AT }, s).kind).toBe('local');
+  });
+});
+
+describe('US-39 · implicit reactions', () => {
+  const answering = (error: { code?: string; message?: string } | null) =>
+    ({ from: () => ({ insert: () => Promise.resolve({ error }), delete: () => ({ eq: () => ({ eq: () => Promise.resolve({ error }) }) }) }) }) as never;
+
+  it('a like already on the server (read before sign-in, double tap) counts as done', async () => {
+    expect(await setLike('u1', 'p1', true, answering({ code: '23505', message: 'duplicate key' }))).toEqual({ ok: true });
+  });
+
+  it('another refusal still fails, for the silent retry', async () => {
+    expect((await setLike('u1', 'p1', true, answering({ code: '42501', message: 'row-level security' }))).ok).toBe(false);
   });
 });
 

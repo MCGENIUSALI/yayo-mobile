@@ -34,9 +34,15 @@ import { Text } from './Text';
  * ranked like the Facebook feed (see domain/feedRanking). The order is kept while the buyer scrolls:
  * only new posts are ranked again, and they arrive on top.
  */
-export function useFeed(): Post[] {
+export function useFeed(rerank = 0): Post[] {
   const { state, catalog } = useStore();
   const [order, setOrder] = useState<string[]>([]);
+  // US-39 : un rechargement de l'accueil reclasse le fil (sinon l'ordre reste stable pendant le défilement).
+  const [ranked, setRanked] = useState(rerank);
+  if (ranked !== rerank) {
+    setRanked(rerank);
+    setOrder([]);
+  }
   const list = useMemo(() => {
     const now = new Date().toISOString();
     const hidden = new Set(state.social.hiddenPosts);

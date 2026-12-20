@@ -18,8 +18,8 @@ import {
   Tag,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Platform, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,6 +44,7 @@ import { haptic, PressableScale } from '@/ui/Pressable';
 import { QuickBuySheet } from '@/ui/QuickBuySheet';
 import { FollowButton, ShopAvatar } from '@/ui/Social';
 import { CommentsSheet, ShareSheet, useFeed } from '@/ui/SocialSheets';
+import { onTabReselect } from '@/ui/tabReselect';
 import { Text } from '@/ui/Text';
 
 /** B1 : catégories Mode (seul univers ouvert) puis Promo, qui ouvre le filtre « En promo » dans Explorer. */
@@ -61,9 +62,30 @@ type HomeTab = 'foryou' | 'following' | 'lives';
 export default function Home() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { state, dispatch } = useStore();
+  const { state, dispatch, refreshFeed } = useStore();
   const focused = useIsFocused();
-  const feed = useFeed();
+  // US-39 : tirer le fil vers le bas, ou toucher la maison sur l'accueil, le recharge et le reclasse.
+  const [rerank, setRerank] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const feed = useFeed(rerank);
+  const listRef = useRef<FlatList<Post>>(null);
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    // Le petit délai laisse voir la roue même quand la relecture est instantanée (démo).
+    await Promise.all([refreshFeed().catch(() => undefined), new Promise((ok) => setTimeout(ok, 600))]);
+    setRerank((n) => n + 1);
+    setActiveIndex(0);
+    setRefreshing(false);
+  }, [refreshFeed]);
+  useEffect(
+    () =>
+      onTabReselect('index', () => {
+        listRef.current?.scrollToOffset({ offset: 0, animated: true });
+        void refresh();
+      }),
+    [refresh],
+  );
   const [tab, setTab] = useState<HomeTab>('foryou');
   const [sheetProduct, setSheetProduct] = useState<string | null>(null);
   const [commentsOn, setCommentsOn] = useState<Post | null>(null);
@@ -74,8 +96,7 @@ export default function Home() {
     dispatch({ type: 'content/track', postId, metric: 'click', productId });
     setSheetProduct(productId);
   };
-  // US-36 : la publication la plus visible lit sa vidéo ; ses voisines préparent la leur.
-  const [activeIndex, setActiveIndex] = useState(0);
+  // US-36 : la publication la plus visible lit sa vidéo ; ses voisines préparent la leur (onViewable plus bas).
   const onViewable = useCallback(({ viewableItems }: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
     const first = viewableItems.find((v) => v.isViewable && v.index != null);
     if (first?.index != null) setActiveIndex(first.index);
@@ -107,8 +128,10 @@ export default function Home() {
       </View>
 
       <FlatList
+        ref={listRef}
         data={data}
         keyExtractor={(p) => p.id}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={color.icon.accent} colors={[color.bg.accent]} />}
         contentContainerStyle={{ paddingBottom: space.screen }}
         showsVerticalScrollIndicator={false}
         onViewableItemsChanged={onViewable}
@@ -345,6 +368,8 @@ function FeedPost({
   const open = () => {
     if (post.kind === 'video') router.push({ pathname: '/fil', params: { post: post.id } });
   };
+  // US-39 : « Regarder les autres Réels » passe tout de suite à la vidéo suivante (celle-ci vient d'être vue).
+  const others = () => router.push({ pathname: '/fil', params: { post: post.id, suivante: '1' } });
   const like = () => {
     if (!act('liked', post.id, true)) return;
     haptic('light');
@@ -448,16 +473,18 @@ function FeedPost({
         {/* US-36 · Fin de la vidéo dans le fil : la revoir, ou passer aux Réels en plein écran. Hors du GestureDetector : un toucher sur un bouton n'ouvre pas la vidéo. */}
         {ended ? (
           <View style={styles.ended}>
+            {/* US-39 : boutons discrets (taille S), le visuel reste visible derrière. */}
             <Button
               label="Revoir la vidéo"
               variant="secondary"
+              size="S"
               leadingIcon={RotateCcw}
               onPress={() => {
                 setEnded(false);
                 setReplay((r) => r + 1);
               }}
             />
-            <Button label="Regarder les autres Réels" variant="accent" onPress={open} />
+            <Button label="Regarder les autres Réels" variant="accent" size="S" onPress={others} />
           </View>
         ) : null}
       </View>
@@ -630,7 +657,7 @@ const styles = themed(() => StyleSheet.create({
   dots: { position: 'absolute', left: 0, right: 0, bottom: space.md, flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.55)' },
   dotOn: { backgroundColor: '#fff' },
-  ended: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10,10,11,0.55)', alignItems: 'center', justifyContent: 'center', gap: space.md },
+  ended: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10,10,11,0.35)', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   play: {
     width: 64,
     height: 64,

@@ -340,6 +340,8 @@ export async function savePost(input: SavePostInput, c?: SupabaseClient | null):
 async function run(p: PromiseLike<{ error: { code?: string; message?: string; hint?: string } | null }>): Promise<ContentWrite> {
   try {
     const { error } = await p;
+    // 23505 : déjà aimé / enregistré / suivi sur le serveur (fil lu avant la connexion, double toucher) : c'est fait.
+    if (error?.code === '23505') return OK;
     return error ? rpcFailure(error) : OK;
   } catch {
     return NETWORK;

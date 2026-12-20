@@ -34,6 +34,8 @@ interface Store {
   catalog: { status: CatalogStatus; version: number; message?: string; reload: () => void };
   /** Server mode: re-reads the account's orders and addresses (after a write, or pull-to-refresh). Demo: no-op. */
   server: { reloadOrders: (activeCheckoutId?: string) => Promise<void>; reloadAddresses: (selectId?: string) => Promise<void> };
+  /** Server mode: re-reads the catalogue and the feed (US-39 : tirer l'accueil vers le bas, toucher la maison). Demo: resolves at once. */
+  refreshFeed: () => Promise<void>;
 }
 
 const StoreContext = createContext<Store | null>(null);
@@ -95,8 +97,14 @@ function StoreRuntime({ initial, children }: { initial: AppState; children: Reac
         const next = reducer(before, timed);
         if (next.lastError && next.lastError.at === (timed as { at: string }).at && next.lastError !== before.lastError) return rawDispatch(timed);
         rawDispatch(timed);
-        void plan.run().then((r) => {
-          if (!r.ok) later(r.message);
+        void plan.run().then(async (r) => {
+          // US-39 : aimer, enregistrer, suivre, signaler restent implicites : un échec est réessayé une fois
+          // (session rafraîchie entre-temps), puis le fil relu remet l'état du serveur, sans message rouge.
+          if (!r.ok && plan.silent) {
+            await new Promise((ok) => setTimeout(ok, 1500));
+            await supabase?.auth.getSession().catch(() => null);
+            await plan.run().catch(() => null);
+          } else if (!r.ok) later(r.message);
           void sync.current.reloadContent();
         });
         return;
@@ -144,7 +152,12 @@ function StoreRuntime({ initial, children }: { initial: AppState; children: Reac
     catalog: catalog.reload,
   });
   useLiveToasts(state, accountId, toast);
-  const value = useMemo(() => ({ state, dispatch, catalog, server }), [state, dispatch, catalog, server]);
+  const refreshFeed = useCallback(async () => {
+    if (!supabase) return;
+    catalog.reload();
+    await reloadContent();
+  }, [catalog, reloadContent]);
+  const value = useMemo(() => ({ state, dispatch, catalog, server, refreshFeed }), [state, dispatch, catalog, server, refreshFeed]);
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 

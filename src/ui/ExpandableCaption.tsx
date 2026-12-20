@@ -58,7 +58,7 @@ export function ExpandableCaption({
   // Dépliée : un toucher sur la légende la replie (« voir moins », comme sur Instagram).
   if (open) {
     return (
-      <Text variant="bodyM" color={color} style={style} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityHint="Replie la légende">
+      <Text variant="bodyM" color={color} style={style} onPress={() => setOpen(false)} suppressHighlighting accessibilityRole="button" accessibilityHint="Replie la légende">
         {text}
       </Text>
     );
@@ -70,6 +70,8 @@ export function ExpandableCaption({
       style={style}
       numberOfLines={lines}
       onPress={() => setOpen(true)}
+      // US-39 : pas de zone grisée au toucher (iOS) ; sur le web, -webkit-tap-highlight-color est coupé dans public/index.html.
+      suppressHighlighting
       accessibilityRole="button"
       accessibilityLabel={`${text}. Voir plus`}
       accessibilityHint="Affiche toute la légende"
