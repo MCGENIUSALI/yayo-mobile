@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Camera, Film, Image as ImageIcon, Link2, Play, Video } from 'lucide-react-native';
+import { Camera, Film, Image as ImageIcon, Link2, Music, Play, Video } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { draftError, MAX_CAPTION, MAX_CAROUSEL_PHOTOS, MAX_LINKED_PRODUCTS, moderateText, newDraft, type ContentDraft, type ContentKind } from '@/domain/content';
 import { products as demoProducts } from '@/domain/catalog';
 import { posts } from '@/domain/feed';
+import { extractLabel, getTrack } from '@/domain/music';
 import type { Photo } from '@/domain/seller';
 import { isServerMode } from '@/lib/supabase';
 import { useSeller } from '@/store/useSeller';
@@ -17,7 +18,8 @@ import { Alert, useToast } from '@/ui/Feedback';
 import { Segmented, TextField } from '@/ui/Form';
 import { BottomBar, Content, Screen } from '@/ui/Layout';
 import { PressableScale } from '@/ui/Pressable';
-import { AddPhotoTile, PhotoTile, SwitchRow } from '@/ui/Seller';
+import { MusicSheet } from '@/ui/MusicSheet';
+import { AddPhotoTile, MenuRow, PhotoTile, SwitchRow } from '@/ui/Seller';
 import { Sheet } from '@/ui/Sheet';
 import { PICK_ERROR, pickMedia, pickPhoto, type PickedMedia } from '@/ui/pickPhoto';
 import { useRefusal } from '@/ui/SocialSheets';
@@ -67,6 +69,7 @@ export default function NewPublication() {
             media: existing.media,
             video: existing.video,
             clips: existing.clips,
+            music: existing.music,
             productIds: existing.productIds,
             allowComments: existing.allowComments,
             allowShare: existing.allowShare,
@@ -84,6 +87,7 @@ export default function NewPublication() {
   const [videoSheet, setVideoSheet] = useState(false);
   const [carouselSheet, setCarouselSheet] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const patch = (p: Partial<ContentDraft>) => {
@@ -167,7 +171,7 @@ export default function NewPublication() {
         {!existing ? (
           <Segmented<ContentKind>
             value={d.kind}
-            onChange={(k) => patch({ kind: k, media: [], video: undefined, clips: undefined })}
+            onChange={(k) => patch({ kind: k, media: [], video: undefined, clips: undefined, music: undefined })}
             options={[
               { value: 'video', label: 'Vidéo' },
               { value: 'photos', label: 'Photo(s)' },
@@ -260,6 +264,15 @@ export default function NewPublication() {
         </View>
 
         <View style={{ gap: space.md }}>
+          {/* US-40 · SV2 v3 : musique de la bibliothèque YA YO, photos seulement (une vidéo garde son son). */}
+          {d.kind === 'photos' ? (
+            <MenuRow
+              icon={Music}
+              title="Musique"
+              subtitle={d.music ? `${getTrack(d.music.trackId)?.title ?? 'Morceau'} · YA YO Sons · ${extractLabel(d.music.start)}` : 'Ajouter une musique libre de droits'}
+              onPress={() => setMusicOpen(true)}
+            />
+          ) : null}
           <SwitchRow title="Autoriser les commentaires" subtitle="Modérés automatiquement" value={d.allowComments} onChange={(v) => patch({ allowComments: v })} />
           <SwitchRow title="Autoriser le partage et la republication" subtitle="Partage WhatsApp, republication sur le profil" value={d.allowShare} onChange={(v) => patch({ allowShare: v })} />
           <SwitchRow title={d.kind === 'video' ? 'Bouton « Commander » sur la vidéo' : 'Bouton « Commander » sur les photos'} subtitle="Ouvre l’achat rapide sous séquestre" value={d.buyButton} onChange={(v) => patch({ buyButton: v })} />
@@ -283,6 +296,7 @@ export default function NewPublication() {
         )}
       </BottomBar>
 
+      <MusicSheet visible={musicOpen} value={d.music} onClose={() => setMusicOpen(false)} onChange={(music) => patch({ music })} />
       <ProductPickerSheet
         visible={linking}
         selected={d.productIds}

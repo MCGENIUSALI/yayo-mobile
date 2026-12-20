@@ -38,7 +38,7 @@ type FeedTab = 'following' | 'foryou';
 
 /** SC1 · Fil vidéo « Pour toi » (+ SC2 · Achat rapide, SC4 · Commentaires, SC5 · Partager). */
 export default function VideoFeed() {
-  const params = useLocalSearchParams<{ post?: string; tab?: string }>();
+  const params = useLocalSearchParams<{ post?: string; tab?: string; suivante?: string }>();
   const insets = useSafeAreaInsets();
   const { state, dispatch } = useStore();
   const feed = useFeed();
@@ -65,7 +65,9 @@ export default function VideoFeed() {
   useEffect(() => {
     if (activeId && focused) dispatch({ type: 'content/track', postId: activeId, metric: 'view' });
   }, [activeId, focused, dispatch]);
-  const initialIndex = Math.max(0, data.findIndex((p) => p.id === params.post));
+  const from = data.findIndex((p) => p.id === params.post);
+  // US-39 : « Regarder les autres Réels » (fin de vidéo dans l'accueil) part directement de la vidéo suivante.
+  const initialIndex = from < 0 ? 0 : params.suivante && data.length > 1 ? (from + 1) % data.length : from;
 
   // Manual pause applies to the current clip only: scrolling away resets it.
   const [pausedId, setPausedId] = useState<string | null>(null);

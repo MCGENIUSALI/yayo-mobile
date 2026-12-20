@@ -4,6 +4,7 @@ import type { Photo } from '@/domain/seller';
 import type { SocialState } from '@/domain/state';
 import { supabase } from '@/lib/supabase';
 import { mediaPath } from './serverSeller';
+import { validMusic } from '@/domain/music';
 
 /**
  * Contenus et fil social en mode serveur (US-20 à US-27 : SC1 à SC6, SV1 à SV9).
@@ -44,6 +45,8 @@ export interface PostRow {
   comments_enabled: boolean;
   created_at: string;
   post_products: { product_id: string; position: number }[];
+  /** US-40 · { trackId, start } ; absente tant que le SQL 28 n'est pas appliqué. */
+  music?: unknown;
 }
 
 export interface CountRow {
@@ -92,6 +95,7 @@ export function toContentItem(r: PostRow, counts: CountRow | undefined, mine: { 
     // Mixed carousel (US-36): a video slide shows its cover, stored next to the clip.
     media: r.media_paths.length ? r.media_paths.map((p) => publicUrl(isClipPath(p) ? clipCoverPath(p) : p)) : r.poster_path ? [publicUrl(r.poster_path)] : [],
     clips: r.kind === 'photo' && r.media_paths.some(isClipPath) ? r.media_paths.map((p) => (isClipPath(p) ? publicUrl(p) : null)) : undefined,
+    music: r.kind === 'photo' ? validMusic(r.music) : undefined,
     video: r.video_path ? publicUrl(r.video_path) : undefined,
     poster: r.poster_path ? publicUrl(r.poster_path) : undefined,
     productIds: [...r.post_products].sort((a, b) => a.position - b.position).map((p) => p.product_id),
@@ -142,13 +146,21 @@ export type LoadedContent = { content: Omit<ContentState, 'seq'>; social?: Pick<
 
 const POST_COLUMNS =
   'id, shop_id, kind, caption, media_paths, video_path, poster_path, status, publish_at, masked_reason, buy_button, comments_enabled, created_at, post_products(product_id, position)';
+/** US-40 : la colonne music n'existe qu'après le SQL 28 ; sans elle, le fil se lit comme avant. */
+const POST_COLUMNS_MUSIC = `${POST_COLUMNS}, music`;
+const missingMusic = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42703' || e.code === 'PGRST204') && /music/.test(e.message ?? '');
 const COMMENT_COLUMNS = 'id, post_id, reply_to, text, status, auto_masked, pinned, created_at, mine, seller, author';
 
 /** Every post the account may see (published ones, plus all of its own shop), their counts and comments. */
 export async function loadContent(accountId: string | undefined, c?: SupabaseClient | null): Promise<LoadedContent> {
   const db = client(c);
   const [postsRes, likesRes, savesRes, followsRes] = await Promise.all([
-    db.from('posts').select(POST_COLUMNS).order('created_at', { ascending: false }).limit(200),
+    db
+      .from('posts')
+      .select(POST_COLUMNS_MUSIC)
+      .order('created_at', { ascending: false })
+      .limit(200)
+      .then((r) => (missingMusic(r.error) ? db.from('posts').select(POST_COLUMNS).order('created_at', { ascending: false }).limit(200) : r)),
     accountId ? db.from('post_likes').select('post_id').eq('user_id', accountId) : Promise.resolve({ data: [], error: null }),
     accountId ? db.from('post_saves').select('post_id, folder').eq('user_id', accountId) : Promise.resolve({ data: [], error: null }),
     accountId ? db.from('follows').select('shop_id').eq('user_id', accountId) : Promise.resolve({ data: [], error: null }),
@@ -313,15 +325,21 @@ export async function savePost(input: SavePostInput, c?: SupabaseClient | null):
       buy_button: d.buyButton,
       comments_enabled: d.allowComments,
       ...(poster !== undefined ? { poster_path: poster } : {}),
+      // US-40 : photos seulement ; null retire la musique.
+      music: d.kind === 'photos' && d.music ? d.music : null,
     };
+    // Sans le SQL 28 (colonne music absente), la publication part sans sa musique plutôt que d'échouer.
+    const { music: _music, ...withoutMusic } = row;
     let postId = input.postId;
     if (postId) {
-      const { error } = await db.from('posts').update(row).eq('id', postId);
+      let { error } = await db.from('posts').update(row).eq('id', postId);
+      if (missingMusic(error)) ({ error } = await db.from('posts').update(withoutMusic).eq('id', postId));
       if (error) return rpcFailure(error);
       const del = await db.from('post_products').delete().eq('post_id', postId);
       if (del.error) return rpcFailure(del.error);
     } else {
-      const { data, error } = await db.from('posts').insert({ ...row, shop_id: input.shopId }).select('id').single();
+      let { data, error } = await db.from('posts').insert({ ...row, shop_id: input.shopId }).select('id').single();
+      if (missingMusic(error)) ({ data, error } = await db.from('posts').insert({ ...withoutMusic, shop_id: input.shopId }).select('id').single());
       if (error || !data) return rpcFailure(error);
       postId = (data as { id: string }).id;
     }
@@ -340,6 +358,8 @@ export async function savePost(input: SavePostInput, c?: SupabaseClient | null):
 async function run(p: PromiseLike<{ error: { code?: string; message?: string; hint?: string } | null }>): Promise<ContentWrite> {
   try {
     const { error } = await p;
+    // 23505 : déjà aimé / enregistré / suivi sur le serveur (fil lu avant la connexion, double toucher) : c'est fait.
+    if (error?.code === '23505') return OK;
     return error ? rpcFailure(error) : OK;
   } catch {
     return NETWORK;

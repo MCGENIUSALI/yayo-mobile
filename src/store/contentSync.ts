@@ -13,7 +13,7 @@ import type { ContentWrite } from './serverContent';
  *               pour ne rien montrer qui disparaîtrait ensuite.
  *  - `write`  : écrit sur le serveur, puis relit.
  */
-export type SyncPlan = { kind: 'local' } | { kind: 'closed'; message: string } | { kind: 'write'; run: () => Promise<ContentWrite> };
+export type SyncPlan = { kind: 'local' } | { kind: 'closed'; message: string } | { kind: 'write'; run: () => Promise<ContentWrite>; silent?: boolean };
 
 const LOCAL: SyncPlan = { kind: 'local' };
 const closed = (message: string): SyncPlan => ({ kind: 'closed', message });
@@ -79,7 +79,7 @@ export function planContentSync(a: Action, before: AppState): SyncPlan {
     case 'comment/add':
       return acc ? { kind: 'write', run: () => server.addComment(acc.id, a.postId, a.text, a.replyTo) } : LOCAL;
     case 'comment/report':
-      return acc ? { kind: 'write', run: () => server.report(acc.id, { commentId: a.commentId }) } : LOCAL;
+      return acc ? { kind: 'write', silent: true, run: () => server.report(acc.id, { commentId: a.commentId }) } : LOCAL;
     case 'comment/moderate': {
       if (a.action === 'keep') return LOCAL;
       if (a.action === 'block') return closed('Bloquer un client arrive bientôt : masque son commentaire en attendant.');
@@ -91,9 +91,9 @@ export function planContentSync(a: Action, before: AppState): SyncPlan {
       if (!acc || a.list === 'reposted' || a.list === 'wishlist') return LOCAL;
       const on = a.on ?? !before.social[a.list].includes(a.id);
       if (on === before.social[a.list].includes(a.id)) return LOCAL;
-      if (a.list === 'liked') return { kind: 'write', run: () => server.setLike(acc.id, a.id, on) };
-      if (a.list === 'saved') return { kind: 'write', run: () => server.setSave(acc.id, a.id, on) };
-      return { kind: 'write', run: () => server.setFollow(acc.id, a.id, on) };
+      if (a.list === 'liked') return { kind: 'write', silent: true, run: () => server.setLike(acc.id, a.id, on) };
+      if (a.list === 'saved') return { kind: 'write', silent: true, run: () => server.setSave(acc.id, a.id, on) };
+      return { kind: 'write', silent: true, run: () => server.setFollow(acc.id, a.id, on) };
     }
     case 'social/folder': {
       if (!acc) return LOCAL;
@@ -101,6 +101,7 @@ export function planContentSync(a: Action, before: AppState): SyncPlan {
       const folder = a.folder?.trim() || null;
       return {
         kind: 'write',
+        silent: true,
         run: async () => {
           if (!wasSaved && folder) {
             const r = await server.setSave(acc.id, a.postId, true);
@@ -111,7 +112,7 @@ export function planContentSync(a: Action, before: AppState): SyncPlan {
       };
     }
     case 'social/report':
-      return acc && !before.social.reported.includes(a.postId) ? { kind: 'write', run: () => server.report(acc.id, { postId: a.postId }) } : LOCAL;
+      return acc && !before.social.reported.includes(a.postId) ? { kind: 'write', silent: true, run: () => server.report(acc.id, { postId: a.postId }) } : LOCAL;
   }
   return LOCAL;
 }

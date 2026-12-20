@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, jest } from '@jest/globals';
 import { createInitialState, reducer } from '@/domain/state';
 import { planContentSync } from '../contentSync';
-import { savePost, toComments, toContentItem, type CommentRow, type PostRow } from '../serverContent';
+import { savePost, setLike, toComments, toContentItem, type CommentRow, type PostRow } from '../serverContent';
 
 jest.mock('@/lib/supabase', () => ({ supabase: null, isServerMode: () => false }));
 
@@ -159,6 +159,46 @@ describe('content sync plan', () => {
   it('without an account nothing is written', () => {
     expect(planContentSync({ type: 'social/toggle', list: 'liked', id: 'p1', at: AT }, s).kind).toBe('local');
     expect(planContentSync({ type: 'comment/add', postId: 'p1', text: 'Bonjour', at: AT }, s).kind).toBe('local');
+  });
+});
+
+describe('US-40 · music on photo posts', () => {
+  it('a photo post keeps its track, a video never has one', () => {
+    expect(toContentItem({ ...row, music: { trackId: 'kin-groove', start: 8 } }, undefined, { liked: false, saved: false }, url).music).toEqual({ trackId: 'kin-groove', start: 8 });
+    expect(toContentItem({ ...row, kind: 'video', music: { trackId: 'kin-groove', start: 8 } }, undefined, { liked: false, saved: false }, url).music).toBeUndefined();
+    expect(toContentItem(row, undefined, { liked: false, saved: false }, url).music).toBeUndefined();
+  });
+
+  it('without the SQL (no music column) the photos are published without their music', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const db = {
+      from: () => ({
+        insert: (r: Record<string, unknown>) => {
+          sent.push(r);
+          const error = 'music' in r ? { code: 'PGRST204', message: "Could not find the 'music' column of 'posts' in the schema cache" } : null;
+          return { select: () => ({ single: () => Promise.resolve({ data: error ? null : { id: 'p9' }, error }) }) };
+        },
+      }),
+      storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
+    } as never;
+    const draft = { kind: 'photos' as const, caption: 'Robe', media: ['https://x.supabase.co/storage/v1/object/public/media/u1/posts/a-0.jpg'], productIds: [], allowComments: true, allowShare: true, buyButton: true, music: { trackId: 'kin-groove', start: 0 } };
+    expect(await savePost({ accountId: 'u1', shopId: 's1', draft, mode: 'publish' }, db)).toEqual({ ok: true });
+    expect(sent).toHaveLength(2);
+    expect(sent[0]!.music).toEqual({ trackId: 'kin-groove', start: 0 });
+    expect('music' in sent[1]!).toBe(false);
+  });
+});
+
+describe('US-39 · implicit reactions', () => {
+  const answering = (error: { code?: string; message?: string } | null) =>
+    ({ from: () => ({ insert: () => Promise.resolve({ error }), delete: () => ({ eq: () => ({ eq: () => Promise.resolve({ error }) }) }) }) }) as never;
+
+  it('a like already on the server (read before sign-in, double tap) counts as done', async () => {
+    expect(await setLike('u1', 'p1', true, answering({ code: '23505', message: 'duplicate key' }))).toEqual({ ok: true });
+  });
+
+  it('another refusal still fails, for the silent retry', async () => {
+    expect((await setLike('u1', 'p1', true, answering({ code: '42501', message: 'row-level security' }))).ok).toBe(false);
   });
 });
 

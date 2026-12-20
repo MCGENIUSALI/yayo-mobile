@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { duration } from '@/theme/motion';
 import { color, radius, space, themed } from '@/theme/tokens';
 import { PressableScale } from './Pressable';
+import { emitTabReselect } from './tabReselect';
 import { Text } from './Text';
 
 export type TabSpec = Record<string, { label: string; icon: LucideIcon }>;
@@ -65,6 +66,8 @@ export function BottomNavigation({ state, navigateToTab, tabs, badges }: BottomT
             badge={badges?.[route.name]}
             onPress={() => {
               if (!focused) navigateToTab(route.key);
+              // US-39 : l'onglet déjà ouvert remonte et recharge (la maison recharge le fil).
+              else emitTabReselect(route.name);
             }}
           />
         );

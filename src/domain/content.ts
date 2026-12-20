@@ -7,6 +7,7 @@ import { products as catalog, inCatalog } from './catalog';
 import { posts as staticPosts } from './feed';
 import type { Photo } from './seller';
 import type { FC, Post } from './types';
+import type { PostMusic } from './music';
 
 export type ContentKind = 'video' | 'photos' | 'story' | 'live';
 /** SV1 tabs. `hidden` = masqué par la modération YA YO (SV9). */
@@ -58,6 +59,8 @@ export interface ContentItem {
   poster?: Photo;
   /** Mixed carousel (US-36): the clip of each slide, aligned on `media` (null = photo). */
   clips?: (Photo | null)[];
+  /** US-40 · Photo(s) only: a track of the YA YO library and its 15 s extract. */
+  music?: PostMusic;
   /** Linked products (5 max). */
   productIds: string[];
   allowComments: boolean;
@@ -189,6 +192,8 @@ export interface ContentDraft {
   video?: Photo;
   /** Mixed carousel (US-36): the clip of each slide, aligned on `media` (null = photo). */
   clips?: (Photo | null)[];
+  /** US-40 · Photo(s) only. */
+  music?: PostMusic;
   productIds: string[];
   allowComments: boolean;
   allowShare: boolean;
@@ -295,6 +300,7 @@ export function toPost(item: ContentItem, commentCount: number): Post {
     media: item.media,
     poster: item.poster,
     clips: carouselClips(item),
+    music: item.kind === 'photos' ? item.music : undefined,
     // Only products the buyer app can open (a product created in the seller demo has no buyer page yet).
     productIds: item.productIds.filter((id) => !!catalog[id]),
     likes: item.stats.likes,
@@ -383,6 +389,8 @@ export function seedContent(now: string): ContentState {
       status: 'published',
       caption: 'Wave Buds : 32 h d’autonomie avec le boîtier. Noir ou blanc.',
       media: [staticPosts.find((p) => p.id === 'P-pulse')!.media[0]!],
+      // US-40 : photo avec une musique de la bibliothèque YA YO.
+      music: { trackId: 'kin-groove', start: 8 },
       productIds: ['P-4'],
       createdAt: ago(80),
       publishedAt: ago(80),
@@ -699,6 +707,7 @@ export function contentReduce(c: ContentState, a: ContentAction, ctx: ContentCtx
         video: d.video,
         poster: existing?.poster,
         clips: carouselClips(d),
+        music: d.kind === 'photos' ? d.music : undefined,
         productIds: d.productIds,
         allowComments: d.allowComments,
         allowShare: d.allowShare,

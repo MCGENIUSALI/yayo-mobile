@@ -9,6 +9,10 @@
     <title>%WEB_TITLE%</title>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
+      /* US-39 : pas de zone noircie au toucher sur mobile (voir plus, boutons) : l'action se fait sans effet. */
+      * {
+        -webkit-tap-highlight-color: transparent;
+      }
       /* These styles make the body full-height */
       html,
       body {
