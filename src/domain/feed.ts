@@ -57,6 +57,7 @@ export const posts: Post[] = [
     shopId: 'mama-luka-mode',
     caption: 'Nouvel arrivage : veste en jean brut, col velours. Pièces uniques, essayage à la livraison.',
     media: [require('../../assets/feed/veste-jean.jpg') as number],
+    music: { trackId: 'rumba-du-fleuve', start: 0 },
     productIds: ['veste-jean-brut'],
     likes: 12_400,
     comments: 2_100,

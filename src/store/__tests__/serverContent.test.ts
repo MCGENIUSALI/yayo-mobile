@@ -162,6 +162,33 @@ describe('content sync plan', () => {
   });
 });
 
+describe('US-40 · music on photo posts', () => {
+  it('a photo post keeps its track, a video never has one', () => {
+    expect(toContentItem({ ...row, music: { trackId: 'kin-groove', start: 8 } }, undefined, { liked: false, saved: false }, url).music).toEqual({ trackId: 'kin-groove', start: 8 });
+    expect(toContentItem({ ...row, kind: 'video', music: { trackId: 'kin-groove', start: 8 } }, undefined, { liked: false, saved: false }, url).music).toBeUndefined();
+    expect(toContentItem(row, undefined, { liked: false, saved: false }, url).music).toBeUndefined();
+  });
+
+  it('without the SQL (no music column) the photos are published without their music', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const db = {
+      from: () => ({
+        insert: (r: Record<string, unknown>) => {
+          sent.push(r);
+          const error = 'music' in r ? { code: 'PGRST204', message: "Could not find the 'music' column of 'posts' in the schema cache" } : null;
+          return { select: () => ({ single: () => Promise.resolve({ data: error ? null : { id: 'p9' }, error }) }) };
+        },
+      }),
+      storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
+    } as never;
+    const draft = { kind: 'photos' as const, caption: 'Robe', media: ['https://x.supabase.co/storage/v1/object/public/media/u1/posts/a-0.jpg'], productIds: [], allowComments: true, allowShare: true, buyButton: true, music: { trackId: 'kin-groove', start: 0 } };
+    expect(await savePost({ accountId: 'u1', shopId: 's1', draft, mode: 'publish' }, db)).toEqual({ ok: true });
+    expect(sent).toHaveLength(2);
+    expect(sent[0]!.music).toEqual({ trackId: 'kin-groove', start: 0 });
+    expect('music' in sent[1]!).toBe(false);
+  });
+});
+
 describe('US-39 · implicit reactions', () => {
   const answering = (error: { code?: string; message?: string } | null) =>
     ({ from: () => ({ insert: () => Promise.resolve({ error }), delete: () => ({ eq: () => ({ eq: () => Promise.resolve({ error }) }) }) }) }) as never;

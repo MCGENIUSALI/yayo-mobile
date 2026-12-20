@@ -302,6 +302,8 @@ export interface Post {
    * (the photo, or the clip's cover). null = a photo. Absent = photos only.
    */
   clips?: (number | string | null)[];
+  /** US-40 · Photo post: a track of the YA YO library, played (15 s extract) while the post is on screen. */
+  music?: { trackId: string; start: number };
   /** Products tagged in the post, first one is featured. */
   productIds: string[];
   /** Counts before the current buyer's own like / save / repost. */

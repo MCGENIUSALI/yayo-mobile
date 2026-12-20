@@ -38,6 +38,7 @@ import { Button } from '@/ui/Button';
 import { CartButton } from '@/ui/CartButton';
 import { iconFor } from '@/ui/categoryIcons';
 import { ExpandableCaption } from '@/ui/ExpandableCaption';
+import { MusicPill, MusicPlayer, SoundButton, useFeedSound } from '@/ui/FeedMusic';
 import { FeedVideo } from '@/ui/FeedVideo';
 import { Segmented } from '@/ui/Form';
 import { haptic, PressableScale } from '@/ui/Pressable';
@@ -362,6 +363,7 @@ function FeedPost({
   );
   const [ended, setEnded] = useState(false);
   const [replay, setReplay] = useState(0);
+  const sound = useFeedSound();
 
   const burst = useSharedValue(0);
   const burstStyle = useAnimatedStyle(() => ({ opacity: burst.value, transform: [{ scale: 0.6 + burst.value * 0.6 }] }));
@@ -457,6 +459,14 @@ function FeedPost({
                   <View key={i} style={[styles.dot, i === page && styles.dotOn]} />
                 ))}
               </View>
+            ) : null}
+            {/* US-40 · Musique d'une publication photo : pastille, haut-parleur, extrait lu tant que la publication est la plus visible. */}
+            {post.kind === 'photo' && post.music ? (
+              <>
+                {preload ? <MusicPlayer trackId={post.music.trackId} start={post.music.start} playing={active} muted={!sound} /> : null}
+                <MusicPill trackId={post.music.trackId} />
+                <SoundButton />
+              </>
             ) : null}
             {post.kind === 'video' && !active && !ended ? (
               <View style={styles.playWrap} pointerEvents="none">
