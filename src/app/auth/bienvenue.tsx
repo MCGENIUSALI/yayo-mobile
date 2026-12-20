@@ -19,8 +19,8 @@ type Page = { key: string; title: string; body: string; image: number; overlay?:
 const PAGES: Page[] = [
   {
     key: 'decouvrir',
-    title: 'Toute la RDC dans ta poche',
-    body: 'Mode, électronique, beauté : des milliers de produits de vendeurs locaux vérifiés.',
+    title: 'La mode de Kinshasa dans ta poche',
+    body: 'Pagnes, robes, sneakers, sacs : des milliers d’articles de boutiques vérifiées.',
     image: require('../../../assets/onboarding/decouvrir.jpg') as number,
   },
   {
@@ -33,7 +33,7 @@ const PAGES: Page[] = [
   {
     key: 'livraison',
     title: 'Livré chez toi, suivi en direct',
-    body: 'Un livreur YA YO récupère ta commande et te la remet contre ton code de réception.',
+    body: 'Suis ton livreur sur la carte et donne-lui ton code à la réception.',
     image: require('../../../assets/onboarding/livraison.jpg') as number,
     overlay: 'map',
   },
