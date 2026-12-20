@@ -19,7 +19,7 @@ export default async function handler(req: Request): Promise<Response> {
   if (!shell) return Response.redirect(`${origin}/`, 302);
   // La carte image est celle du produit partagé, de la boutique ou du lien de paiement.
   const cardId = kind === 'ref' && product ? product : (id ?? '');
-  const q = new URLSearchParams({ kind: preview.kind, id: cardId, v: '1' });
+  const q = new URLSearchParams({ kind: preview.kind, id: cardId, v: '2' });
   const tags = metaTags(preview, origin, `${origin}/api/card?${q.toString()}`);
   const html = shell.replace(/<title>[^<]*<\/title>/i, '').replace(/<head>/i, `<head>\n    ${tags}`).replace('<html lang="en">', '<html lang="fr">');
   return new Response(html, {

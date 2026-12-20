@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
   const code = CODE.test(ref) ? ref : null;
   let target = SITE;
   let title = 'YA YO';
-  let desc = 'La marketplace de Kinshasa : paiement protégé jusqu’à la livraison.';
+  let desc = 'La mode de Kinshasa : des boutiques vérifiées, livrées chez toi.';
   let image = null;
   if (UUID.test(id)) {
     try {
@@ -32,7 +32,7 @@ module.exports = async (req, res) => {
         const p = await get(`products?select=name,price,shops(name),product_photos(path,position)&id=eq.${id}&status=eq.active&product_photos.order=position.asc`);
         if (p) {
           title = `${p.name} · ${fc(p.price)}`;
-          desc = `${p.shops?.name ? `Chez ${p.shops.name} sur YA YO` : 'Sur YA YO'} · paiement protégé jusqu’à la livraison.`;
+          desc = `${p.shops?.name ? `Chez ${p.shops.name} sur YA YO` : 'Sur YA YO'}.`;
           image = media(p.product_photos?.[0]?.path);
         }
         target = code ? `${SITE}/r/${code}?p=${id}` : `${SITE}/produit/${id}`;
