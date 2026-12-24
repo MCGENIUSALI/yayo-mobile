@@ -36,17 +36,3 @@ select cron.schedule('yayo-taux-bcc', '5 8,11,15 * * *', $job$
     body := '{}'::jsonb,
     timeout_milliseconds := 30000)
 $job$);
-
--- · yayo-remboursements : remboursements Mobile Money des commandes annulées ou des litiges
---   (file public.pawapay_refunds), envoyés à pawaPay toutes les 2 minutes ; ceux restés sans
---   rappel sont relus chez pawaPay. Même secret que yayo-premium (CRON_SECRET + yayo_cron_secret).
---   Avant : déployer la fonction Edge pawapay-refund (Verify JWT coupé).
-select cron.unschedule(jobid) from cron.job where jobname = 'yayo-remboursements';
-select cron.schedule('yayo-remboursements', '*/2 * * * *', $job$
-  select net.http_post(
-    url := 'https://yllteyygjmetckkcxfxx.supabase.co/functions/v1/pawapay-refund',
-    headers := jsonb_build_object('Content-Type', 'application/json',
-      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'yayo_cron_secret')),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 30000)
-$job$);

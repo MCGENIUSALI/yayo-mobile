@@ -2,8 +2,6 @@
 // Le jeton vit dans le secret PAWAPAY_API_TOKEN, jamais dans l'app ni dans le dépôt.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { resolvePaymentEnv, sameConfig } from './paymentEnv.ts';
-import { type PawaRefund, type RefundRow, refundOutcome } from './refunds.ts';
-export type { PawaRefund, RefundRow } from './refunds.ts';
 
 /** Sandbox par défaut ; production seulement avec PAYMENT_MODE=production et PAWAPAY_API_TOKEN_LIVE (voir paymentEnv.ts). */
 export const PAYMENT_ENV = resolvePaymentEnv(Deno.env.toObject());
@@ -162,39 +160,4 @@ export async function settleWithdrawal(
   const failureCode = status === 'failed' ? (p.failureReason?.failureCode ?? 'UNKNOWN') : status === 'review' ? 'AMOUNT_MISMATCH' : null;
   await db.from('affiliate_withdrawals').update({ status, failure_code: failureCode, updated_at: new Date().toISOString() }).eq('id', row.id).in('status', ['requested', 'accepted']);
   return status;
-}
-
-/** Statut d'un remboursement lu chez pawaPay : la seule source crue pour le conclure. */
-export async function fetchRefund(refundId: string): Promise<PawaRefund | null> {
-  const r = await pawa(`/v2/refunds/${refundId}`);
-  if (!r.ok) throw new Error(`pawaPay ${r.status}`);
-  const body = await r.json();
-  return body?.status === 'FOUND' ? (body.data as PawaRefund) : null;
-}
-
-/**
- * Applique le statut final d'un remboursement. Réussi : la commande passe en « remboursement reçu »
- * (refund_received, D19). Échoué ou montant différent : journal de la commande, YA YO reprend la main.
- */
-export async function settleRefund(
-  db: ReturnType<typeof admin>,
-  row: Pick<RefundRow, 'refund_id' | 'order_id' | 'amount' | 'currency'>,
-  r: PawaRefund,
-): Promise<'waiting' | 'completed' | 'failed' | 'review'> {
-  const out = refundOutcome(row, r);
-  if (out.status === 'waiting') return 'waiting';
-  const { data: changed } = await db
-    .from('pawapay_refunds')
-    .update({ status: out.status, failure_code: out.failure_code, provider_tx: r.providerTransactionId ?? null, updated_at: new Date().toISOString() })
-    .eq('refund_id', row.refund_id)
-    .in('status', ['queued', 'accepted'])
-    .select('refund_id');
-  if (!changed?.length) return out.status; // déjà conclu (rappel en double)
-  if (out.status === 'completed') {
-    const { error } = await db.rpc('refund_received', { p_order: row.order_id });
-    if (error && !/Aucun remboursement en cours/.test(error.message)) throw error;
-  } else {
-    await db.from('order_events').insert({ order_id: row.order_id, actor: 'payment_provider', type: `refund.${out.status}`, detail: out.failure_code });
-  }
-  return out.status;
 }
