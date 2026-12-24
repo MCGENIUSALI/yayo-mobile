@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { color, radius, space } from '@/theme/tokens';
+import { color, radius, space, themed } from '@/theme/tokens';
 
 /** Screen background + keyboard handling. Header and bottom bar own their safe areas. */
 export function Screen({
@@ -95,7 +95,7 @@ export function Divider() {
   return <View style={styles.divider} />;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: space.screen, paddingBottom: space.screen },
   bottom: {
@@ -110,4 +110,4 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   divider: { height: 1, backgroundColor: color.border.subtle, alignSelf: 'stretch' },
-});
+}));

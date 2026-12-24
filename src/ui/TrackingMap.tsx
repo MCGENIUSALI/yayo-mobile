@@ -1,11 +1,14 @@
 import { Bike, MapPin, Store } from 'lucide-react-native';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
+import { liveLabel, type LiveMapData } from '@/domain/liveTracking';
 import type { DeliveryStatus } from '@/domain/types';
 import { duration, easing } from '@/theme/motion';
-import { color, elevation, radius } from '@/theme/tokens';
+import { color, elevation, radius, space, themed } from '@/theme/tokens';
+import { LiveMap } from './LiveMap';
+import { Text } from './Text';
 
 const H = 280;
 const W = 402; // Figma frame width; the drawing scales with the screen.
@@ -40,7 +43,57 @@ const point = (t: number) => {
  * la carte du SDK"). Shows pickup, drop-off and the courier moving with the
  * delivery status.
  */
-export function TrackingMap({ status, width }: { status: DeliveryStatus; width: number }) {
+export function TrackingMap({
+  status,
+  width,
+  live,
+  shared,
+}: {
+  status: DeliveryStatus;
+  width: number;
+  /** Mode serveur : vraie carte avec la position du livreur en direct (D2). */
+  live?: LiveMapData | null;
+  /** Écran du livreur (L5, L6) : sa position est partagée avec le client. */
+  shared?: boolean;
+}) {
+  if (live) return <LiveTrackingMap status={status} width={width} live={live} shared={shared} />;
+  return <PlaceholderMap status={status} width={width} />;
+}
+
+/** Vraie carte (Figma US-06, « Suivi en direct ») avec la pastille en haut à gauche. */
+function LiveTrackingMap({ status, width, live, shared }: { status: DeliveryStatus; width: number; live: LiveMapData; shared?: boolean }) {
+  const now = useNow(5000);
+  const onMission = status === 'picking_up' || status === 'delivering';
+  const fix = onMission ? live.courier : null;
+  const chip = shared
+    ? { fresh: true, label: 'Position partagée avec le client' }
+    : fix
+      ? liveLabel(fix.updatedAt, now)
+      : null;
+  return (
+    <View style={[styles.map, { height: H * (width / W) }]} accessibilityLabel="Carte du trajet du livreur">
+      <LiveMap shop={live.shop} dropoff={live.dropoff} courier={fix} delivery={status} />
+      {chip ? (
+        <View style={styles.chip} pointerEvents="none" accessibilityLiveRegion="polite">
+          <View style={[styles.dot, { backgroundColor: chip.fresh ? color.bg.success : color.icon.disabled }]} />
+          <Text variant="labelS">{chip.label}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** L'heure, relue toutes les `ms` (pour « il y a N s »). */
+export function useNow(ms: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+function PlaceholderMap({ status, width }: { status: DeliveryStatus; width: number }) {
   const reduced = useReducedMotion();
   const scale = width / W;
   const t = useSharedValue(progressFor[status]);
@@ -79,7 +132,7 @@ export function TrackingMap({ status, width }: { status: DeliveryStatus; width: 
         <Store size={16} color={color.icon.inverse} strokeWidth={2} />
       </View>
       <View style={[styles.pin, { backgroundColor: color.bg.accent, left: end.x * scale - 16, top: end.y * scale - 16 }]}>
-        <MapPin size={16} color={color.icon.inverse} strokeWidth={2} />
+        <MapPin size={16} color={color.icon.onAccent} strokeWidth={2} />
       </View>
       {showCourier ? (
         <Animated.View style={[styles.courier, courier]}>
@@ -90,8 +143,24 @@ export function TrackingMap({ status, width }: { status: DeliveryStatus; width: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   map: { overflow: 'hidden', backgroundColor: color.bg.surfaceSunken },
+  chip: {
+    position: 'absolute',
+    left: space.lg,
+    top: space.md,
+    zIndex: 1000,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 10,
+    paddingRight: space.md,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    backgroundColor: color.bg.surface,
+    ...elevation[2],
+  },
+  dot: { width: 8, height: 8, borderRadius: radius.full },
   pin: { position: 'absolute', width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   courier: {
     position: 'absolute',
@@ -105,4 +174,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...elevation[2],
   },
-});
+}));

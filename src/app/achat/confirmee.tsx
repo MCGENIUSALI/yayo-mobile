@@ -15,8 +15,6 @@ import { BottomBar, Card, Content, Screen } from '@/ui/Layout';
 import { PaymentStatusBadge } from '@/ui/Status';
 import { Text } from '@/ui/Text';
 
-const METHOD_LABEL = { mobile_money: 'Mobile Money', card: 'carte bancaire', cash: 'cash à la livraison' } as const;
-
 /** C5 · Commande confirmée. Terminal success state of the checkout. */
 export default function OrderConfirmed() {
   const { state, dispatch } = useStore();
@@ -65,7 +63,6 @@ export default function OrderConfirmed() {
 
   const items = orders.reduce((n, o) => n + o.lines.reduce((m, l) => m + l.qty, 0), 0);
   const slot = deliverySlots.find((s) => s.id === first.slotId)?.label ?? '';
-  const isCash = ck.method === 'cash';
   const refs = orders.map((o) => `#${o.id}`).join(', ');
 
   return (
@@ -89,7 +86,7 @@ export default function OrderConfirmed() {
         </Animated.View>
         <Animated.View entering={e[3]} style={styles.stretch}>
           <Card gap={space.sm}>
-            <SummaryRow label={isCash ? 'À payer à la livraison' : `Payé via ${ck.operator ?? METHOD_LABEL[ck.method]}`} value={formatFC(ck.amount)} />
+            <SummaryRow label={ck.method === 'credit' ? 'Payé avec mes gains' : `Payé via ${ck.operator ?? (ck.method === 'card' ? 'carte bancaire' : 'Mobile Money')}`} value={formatFC(ck.amount)} />
             <SummaryRow label="Livraison estimée" value={slot} />
             <SummaryRow label="Codes de réception" value="Dans le suivi" />
           </Card>

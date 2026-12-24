@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr" translate="no">
+  <head>
+    <meta charset="utf-8" />
+    <!-- L'app est déjà en français : la traduction automatique de Chrome modifie la page et fait planter React (erreur removeChild). -->
+    <meta name="google" content="notranslate" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* US-39 : pas de zone noircie au toucher sur mobile (voir plus, boutons) : l'action se fait sans effet. */
+      * {
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      /* A1 · Splash : fond noir avant le premier rendu (pas d'éclair blanc avant l'animation du logo). */
+      html:has(#root:empty),
+      body:has(#root:empty) {
+        background-color: #0a0a0b;
+      }
+    </style>
+    <!-- Lien « première visite » (…/?premiere-visite) : efface la session et les données gardées
+         par le navigateur pour revoir l'app à zéro (splash, introduction, compte invité). -->
+    <script>
+      (function () {
+        try {
+          var url = new URL(window.location.href);
+          if (!url.searchParams.has('premiere-visite')) return;
+          window.localStorage.clear();
+          window.sessionStorage.clear();
+          url.searchParams.delete('premiere-visite');
+          window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+
+  <body>
+    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
+    <noscript> You need to enable JavaScript to run this app. </noscript>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+  </body>
+</html>
