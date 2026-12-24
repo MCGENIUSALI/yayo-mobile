@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { makutaAmountOk, makutaConfig, makutaOutcome, makutaPaymentBody, makutaRequest, makutaSign, makutaTokenRequest, MAKUTA_OPERATOR } from '../makuta';
+import { MAX_PAYOUT_TRIES, makutaAmountOk, makutaConfig, makutaOutcome, makutaPaymentBody, makutaRequest, makutaSign, makutaTokenRequest, MAKUTA_OPERATOR, readPayoutResponse } from '../makuta';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -64,5 +64,20 @@ describe('Adaptateur Makuta', () => {
 
   it('refuse une clé PKCS#1 avec la commande de conversion', async () => {
     await expect(makutaSign('-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----', 'x')).rejects.toThrow(/pkcs8/);
+  });
+});
+
+describe('Versements Makuta (btoc)', () => {
+  it('2xx avec id : versement accepté', () => {
+    expect(readPayoutResponse(200, { id: 'mk-1' }, 1)).toEqual({ status: 'accepted', makutaId: 'mk-1' });
+  });
+  it('4xx : refus définitif, avec le message de Makuta', () => {
+    expect(readPayoutResponse(422, { message: 'Numéro invalide' }, 1)).toEqual({ status: 'rejected', failure_code: 'HTTP_422', message: 'Numéro invalide' });
+  });
+  it('5xx, 429 ou réponse sans id : on réessaie, puis on abandonne', () => {
+    expect(readPayoutResponse(503, null, 1)).toEqual({ status: 'queued', failure_code: 'HTTP_503' });
+    expect(readPayoutResponse(429, null, 1)).toEqual({ status: 'queued', failure_code: 'HTTP_429' });
+    expect(readPayoutResponse(200, {}, 1)).toEqual({ status: 'queued', failure_code: 'HTTP_200' });
+    expect(readPayoutResponse(503, null, MAX_PAYOUT_TRIES)).toMatchObject({ status: 'rejected', failure_code: 'HTTP_503' });
   });
 });

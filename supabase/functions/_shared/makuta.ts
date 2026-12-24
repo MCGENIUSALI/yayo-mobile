@@ -133,3 +133,25 @@ export function makutaOutcome(t: Pick<MakutaTransaction, 'status'>): 'completed'
 export function makutaAmountOk(t: MakutaTransaction, row: { amount: number; currency: string }): boolean {
   return Number(t.amount) === Number(row.amount) && String(t.currency ?? '').toUpperCase() === row.currency.toUpperCase();
 }
+
+// ───────────── Versements btoc (retraits de gains, remboursements) ─────────────
+
+export type PayoutSend =
+  | { status: 'accepted'; makutaId: string }
+  | { status: 'queued'; failure_code: string } // réessayer plus tard (réseau, 5xx, 429)
+  | { status: 'rejected'; failure_code: string; message: string }; // refus définitif : YA YO regarde
+
+/** Au-delà, un versement injoignable passe en « rejected » pour la console YA YO. */
+export const MAX_PAYOUT_TRIES = 20;
+
+/** Ce qu'on fait de la réponse de Makuta à POST /api/transactions/btoc. */
+export function readPayoutResponse(httpStatus: number, body: unknown, tries: number): PayoutSend {
+  const b = (body ?? {}) as { id?: unknown; message?: unknown };
+  if (httpStatus >= 200 && httpStatus < 300 && typeof b.id === 'string' && b.id) return { status: 'accepted', makutaId: b.id };
+  const code = `HTTP_${httpStatus || 0}`;
+  if (httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429) {
+    return { status: 'rejected', failure_code: code, message: String(b.message ?? code).slice(0, 300) };
+  }
+  if (tries >= MAX_PAYOUT_TRIES) return { status: 'rejected', failure_code: code, message: 'Trop d’essais sans réponse de Makuta' };
+  return { status: 'queued', failure_code: code };
+}

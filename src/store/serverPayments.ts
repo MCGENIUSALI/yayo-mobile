@@ -15,6 +15,9 @@ import { loadRules, type ServerRules } from './serverRules';
 /** Fonction Edge de l'agrégateur choisi par YA YO (pawaPay par défaut). */
 export const depositFunction = (rules: ServerRules | null) => (rules?.payment_provider === 'makuta' ? 'makuta-deposit' : 'pawapay-deposit');
 
+/** Retrait des gains : même règle (makuta-payout ou pawapay-payout, même contrat). */
+export const payoutFunction = (rules: ServerRules | null) => (rules?.payment_provider === 'makuta' ? 'makuta-payout' : 'pawapay-payout');
+
 /** Fermé tant que YA YO n'a pas ouvert le réglage momo_enabled (après un paiement vérifié de bout en bout). */
 export const momoOpen = (rules: ServerRules | null) => rules?.momo_enabled === true;
 

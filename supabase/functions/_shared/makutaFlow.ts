@@ -2,7 +2,7 @@
 // Les secrets (MAKUTA_CLIENT_ID, MAKUTA_CLIENT_SECRET, MAKUTA_PRIVATE_KEY, MAKUTA_EXTENSION) ne quittent pas le serveur.
 import { admin, outcomeOf, PAYMENT_ENV } from './pawapay.ts';
 import {
-  makutaAmountOk, makutaConfig, makutaOutcome, makutaRequest, makutaTokenRequest,
+  makutaAmountOk, makutaConfig, makutaOutcome, makutaPaymentBody, makutaRequest, makutaTokenRequest, readPayoutResponse,
   type MakutaOperation, type MakutaTransaction,
 } from './makuta.ts';
 
@@ -84,4 +84,79 @@ export async function makutaSettle(db: ReturnType<typeof admin>, row: MakutaRow,
   });
   if (error) throw error;
   return status;
+}
+
+/** POST /api/transactions/btoc (versement de YA YO vers un portefeuille Mobile Money). */
+export async function makutaPayout(body: unknown): Promise<{ status: number; data: unknown }> {
+  assertMakuta();
+  const { url, init } = await makutaRequest(MAKUTA, await token('btoc'), 'POST', '/api/transactions/btoc', body);
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
+  return { status: r.status, data: await r.json().catch(() => ({})) };
+}
+
+export type MakutaPayoutRow = {
+  id: string; kind: 'withdrawal' | 'refund'; withdrawal_id: string | null; order_id: string | null;
+  operator: string; phone: string; amount: number; currency: string; status: string; makuta_id: string | null; tries: number;
+};
+
+/** Envoie une ligne en file à Makuta et note la réponse. Rejouable : thirdPartyReference = id de la ligne. */
+export async function makutaSendPayout(db: ReturnType<typeof admin>, row: MakutaPayoutRow, reason: string): Promise<'accepted' | 'queued' | 'rejected'> {
+  const tries = row.tries + 1;
+  const now = new Date().toISOString();
+  let res: { status: number; data: unknown };
+  try {
+    res = await makutaPayout(makutaPaymentBody({ operator: row.operator, phone: row.phone, currency: row.currency, amount: Number(row.amount), reference: row.id, reason }));
+  } catch {
+    await db.from('makuta_payouts').update({ tries, failure_code: 'NETWORK', updated_at: now }).eq('id', row.id).eq('status', 'queued');
+    return 'queued';
+  }
+  const out = readPayoutResponse(res.status, res.data, tries);
+  if (out.status === 'accepted') {
+    await db.from('makuta_payouts').update({ status: 'accepted', makuta_id: out.makutaId, tries, failure_code: null, updated_at: now }).eq('id', row.id).eq('status', 'queued');
+    if (row.withdrawal_id) await db.from('affiliate_withdrawals').update({ status: 'accepted', updated_at: now }).eq('id', row.withdrawal_id).eq('status', 'requested');
+    return 'accepted';
+  }
+  if (out.status === 'queued') {
+    await db.from('makuta_payouts').update({ tries, failure_code: out.failure_code, updated_at: now }).eq('id', row.id).eq('status', 'queued');
+    return 'queued';
+  }
+  await db.from('makuta_payouts').update({ status: 'rejected', tries, failure_code: out.failure_code, message: out.message, updated_at: now }).eq('id', row.id).eq('status', 'queued');
+  await concludeTarget(db, row, 'failed', out.failure_code);
+  return 'rejected';
+}
+
+/** Applique un statut de versement relu chez Makuta (rappel ou relecture). */
+export async function makutaSettlePayout(db: ReturnType<typeof admin>, row: MakutaPayoutRow, t: MakutaTransaction): Promise<'waiting' | 'completed' | 'failed' | 'review'> {
+  const o = makutaOutcome(t);
+  if (o === 'waiting') return 'waiting';
+  const status = o === 'failed' ? 'failed' : makutaAmountOk(t, { amount: Number(row.amount), currency: row.currency }) ? 'completed' : 'review';
+  const failureCode = status === 'failed' ? 'MAKUTA_TF' : status === 'review' ? 'AMOUNT_MISMATCH' : null;
+  const upd = await db
+    .from('makuta_payouts')
+    .update({ status, failure_code: failureCode, message: t.message ?? null, updated_at: new Date().toISOString() })
+    .eq('id', row.id)
+    .in('status', ['queued', 'accepted'])
+    .select('id');
+  if (!upd.data?.length) return status; // déjà conclu (rappel répété)
+  await concludeTarget(db, row, status, failureCode);
+  return status;
+}
+
+/**
+ * Retrait : le statut du retrait suit (failed = gains rendus au solde, voir affiliate_balance).
+ * Remboursement : réussi → refund_received (D19) ; sinon journal de la commande, YA YO reprend la main.
+ */
+async function concludeTarget(db: ReturnType<typeof admin>, row: MakutaPayoutRow, status: 'completed' | 'failed' | 'review', failureCode: string | null) {
+  const now = new Date().toISOString();
+  if (row.kind === 'withdrawal' && row.withdrawal_id) {
+    await db.from('affiliate_withdrawals').update({ status, failure_code: failureCode, updated_at: now }).eq('id', row.withdrawal_id).in('status', ['requested', 'accepted']);
+    return;
+  }
+  if (!row.order_id) return;
+  if (status === 'completed') {
+    const { error } = await db.rpc('refund_received', { p_order: row.order_id });
+    if (error && !/Aucun remboursement en cours/.test(error.message)) throw error;
+  } else {
+    await db.from('order_events').insert({ order_id: row.order_id, actor: 'payment_provider', type: `refund.${status}`, detail: failureCode });
+  }
 }

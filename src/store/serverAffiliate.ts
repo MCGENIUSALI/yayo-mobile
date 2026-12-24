@@ -3,7 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_WEB_URL } from '@/domain/payLinks';
 import { supabase } from '@/lib/supabase';
 import { rpcFailure, type OrdersFailure } from './serverOrders';
-import type { ServerRules } from './serverRules';
+import { payoutFunction } from './serverPayments';
+import { loadRules, type ServerRules } from './serverRules';
 
 /**
  * US-34 · Affiliation (migration 20261203000000_affiliation.sql). La base
@@ -210,7 +211,7 @@ export async function sendWithdrawal(id: string, c?: SupabaseClient | null): Pro
   const db = c ?? supabase;
   if (!db) return OFFLINE;
   try {
-    const { data, error } = await db.functions.invoke('pawapay-payout', { body: { withdrawalId: id } });
+    const { data, error } = await db.functions.invoke(payoutFunction(await loadRules()), { body: { withdrawalId: id } });
     const body = (data ?? (await (error as { context?: Response } | null)?.context?.json?.().catch(() => null))) as
       | { ok?: boolean; status?: WithdrawalStatus; code?: string; message?: string }
       | null;

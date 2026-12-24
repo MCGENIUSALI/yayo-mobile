@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { depositFunction, momoOpen, requestDeposit, retryPayment } from '../serverPayments';
+import { depositFunction, momoOpen, payoutFunction, requestDeposit, retryPayment } from '../serverPayments';
 
 jest.mock('@/lib/supabase', () => ({ supabase: null, isServerMode: () => false }));
 
@@ -20,6 +20,8 @@ describe('Mobile Money (pawaPay)', () => {
     expect(depositFunction(null)).toBe('pawapay-deposit');
     expect(depositFunction({ payment_provider: 'pawapay' })).toBe('pawapay-deposit');
     expect(depositFunction({ payment_provider: 'makuta' })).toBe('makuta-deposit');
+    expect(payoutFunction(null)).toBe('pawapay-payout');
+    expect(payoutFunction({ payment_provider: 'makuta' })).toBe('makuta-payout');
   });
 
   it('refus de l’opérateur : le message français de la fonction est gardé', async () => {
