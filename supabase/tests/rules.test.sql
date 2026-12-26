@@ -822,3 +822,34 @@ select pg_temp.ok((select count(*) from public.courier_positions) = 0, 'position
 select pg_temp.act(:B);
 select pg_temp.ok(public.order_live_map(:'corder'::uuid) ->> 'plate' is null, 'plaque cachée après la livraison');
 reset role;
+
+/* ---------- Remboursements Makuta (20261224000000) ---------- */
+-- Commande payée par Makuta puis annulée : remboursement mis en file sur le même numéro.
+set role authenticated;
+select pg_temp.act(:B);
+select public.place_checkout(jsonb_build_array(jsonb_build_object('variant_id', (select id from public.product_variants where color = 'Bleu'), 'qty', 1)),
+  (select id from public.addresses), 'asap', 'mobile_money', '0812345678') as mk \gset
+reset role;
+insert into public.makuta_transactions (checkout_id, attempt, operator, phone, amount, currency, status)
+  select id, attempt, 'DRC_MPESA', '243812345678', amount - credit_used, 'CDF', 'completed' from public.checkouts where id = :'mk';
+set role service_role;
+select public.payment_result(:'mk', 1, 'approved', 'MK-1');
+reset role;
+update public.orders set seller = 'new', delivery = 'unassigned' where checkout_id = :'mk';
+set role authenticated;
+select pg_temp.act(:B);
+select public.buyer_cancel(id, 'cheaper') from public.orders where checkout_id = :'mk';
+reset role;
+select pg_temp.ok((select refund = 'sent' from public.orders where checkout_id = :'mk'), 'remboursement marqué envoyé');
+select pg_temp.ok((select count(*) = 1 from public.makuta_payouts p join public.orders o on o.id = p.order_id
+  where o.checkout_id = :'mk' and p.kind = 'refund' and p.status = 'queued' and p.operator = 'DRC_MPESA' and p.phone = '243812345678' and p.amount = o.total - o.credit_used), 'remboursement Makuta en file, même numéro et montant');
+set role service_role;
+select pg_temp.ok((select count(*) from public.makuta_refunds_due()) >= 1, 'file lisible par le service');
+reset role;
+set role authenticated;
+select pg_temp.act(:B);
+select pg_temp.expect('select * from public.makuta_payouts', '42501');
+select pg_temp.expect('select * from public.makuta_refunds_due()', '42501');
+reset role;
+-- Litige tranché « remboursement » : la commande passe aussi en « remboursement envoyé ».
+select pg_temp.ok((select bool_and(refund = 'sent') from public.orders where payment = 'refunded' and method <> 'cash'), 'toute commande remboursée en ligne est marquée envoyée');

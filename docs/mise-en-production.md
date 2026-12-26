@@ -17,20 +17,25 @@ Compte d'essai Infobip : seul le numéro vérifié de Rich-man reçoit les SMS. 
 
 Couper les SMS sans rien redéployer : `update app_settings set value = 'false' where key = 'premium_sms_enabled';`
 
-## 2. Paiements : passer du sandbox à la production (préparé, PAS fait)
+## 2. Paiements : Makuta pour toute l'app (décidé le 24/12/2026 ; préparé, PAS activé)
 
-Deux verrous doivent être tournés ensemble, sinon `pawapay-deposit` et `pawapay-payout` refusent tout paiement (« en maintenance ») :
+Rich-man a choisi Makuta à la place de pawaPay. Le code pawaPay reste en place (sandbox) tant que Makuta n'est pas testé, pour que les paiements de test continuent de passer.
 
-1. **Base** (migration `20261216010000_payment_mode.sql`) :
-   `update app_settings set value = '"production"' where key = 'payment_mode';`
-2. **Secrets des fonctions Edge** :
-   - `PAYMENT_MODE=production`
-   - pawaPay : `PAWAPAY_API_TOKEN_LIVE` (jeton du compte pawaPay de production ; le jeton sandbox `PAWAPAY_API_TOKEN` n'est jamais utilisé en production). L'URL passe seule à `https://api.pawapay.io`.
-   - Makuta (à la place de pawaPay) : `PAYMENT_PROVIDER=makuta` dans les secrets **et** `payment_provider = "makuta"` dans la base, plus `MAKUTA_BASE_URL`, `MAKUTA_CLIENT_ID`, `MAKUTA_CLIENT_SECRET`, `MAKUTA_PRIVATE_KEY` (clé PKCS#8 du Mac, jamais dans le dépôt), `MAKUTA_EXTENSION`, et les chemins `MAKUTA_TOKEN_PATH` / `MAKUTA_DEPOSIT_PATH` à lire dans la doc Postman. L'adaptateur (`_shared/makuta.ts` : jeton Basic, signature RSA-SHA256) est prêt et testé, mais la demande de paiement Makuta n'est pas encore branchée dans `pawapay-deposit`.
-3. Côté pawaPay production : enregistrer les 4 adresses de rappel (`…/functions/v1/pawapay-callback`), comme en sandbox.
-4. Puis redéployer `pawapay-deposit`, `pawapay-payout` et `pawapay-callback` (le code vit dans `_shared/pawapay.ts` + `_shared/paymentEnv.ts`).
+**Ce qu'il faut de Makuta** (Rich-man envoie le formulaire intégrateur + la clé publique à support@makuta.cash) : `client_id`, `client_secret`, `X-Extension`, la déclaration de l'adresse de rappel `…/functions/v1/makuta-callback`, la grille de frais.
 
-Avant d'ouvrir : un vrai paiement de 1 $ par Rich-man, avec son PIN, puis un remboursement.
+**Ce qui est prêt dans le code** :
+- paiement des commandes et de Premium : `makuta-deposit` + `makuta-callback` ;
+- retrait des gains : `makuta-payout` (l'app l'appelle quand `payment_provider = makuta`) ;
+- remboursements automatiques (annulation, litige) : file `makuta_payouts` + `makuta-refund` (tâche `yayo-remboursements`) ;
+- détails et ordre de mise en ligne : `supabase/README.md`, section Makuta.
+
+**Bascule** (deux verrous à tourner ensemble, sinon tout paiement est refusé « en maintenance ») :
+1. Secrets des fonctions Edge : `PAYMENT_PROVIDER=makuta`, `MAKUTA_CLIENT_ID`, `MAKUTA_CLIENT_SECRET`, `MAKUTA_EXTENSION`, `MAKUTA_PRIVATE_KEY` (clé PKCS#8 du Mac, collée par Rich-man, jamais dans le dépôt) ; `PAYMENT_MODE=sandbox` vise `dev-pg.makuta.cash`.
+2. Base : `update app_settings set value = '"makuta"' where key = 'payment_provider';`
+3. Test en dev Makuta : une commande, une annulation (remboursement), un retrait de gains.
+4. Production : `PAYMENT_MODE=production` (vise `pg.makuta.cash`) ET `update app_settings set value = '"production"' where key = 'payment_mode';`, puis un vrai paiement de 1 $ par Rich-man avec son PIN, et un remboursement.
+
+**Pas encore fait** : Afrimoney (Makuta le couvre, mais l'app et la base ne connaissent que M-Pesa, Orange et Airtel) ; carte Visa (Makuta `DRC_VISA_CNP`) ; versement automatique des vendeurs et des livreurs après livraison (aujourd'hui `release_escrow` marque les fonds libérés, sans envoyer l'argent).
 
 ## 3. Fusionner dans `main`
 

@@ -165,6 +165,8 @@ function RootStack() {
         <Stack.Screen name="p/[code]" />
         <Stack.Screen name="r/[code]" />
         <Stack.Screen name="publication/[id]" />
+        {/* Retour de Makuta (Redirect URL) : la page relit le paiement, elle ne le croit pas. */}
+        <Stack.Screen name="paiement/retour" options={{ gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="vendeur/creer" />

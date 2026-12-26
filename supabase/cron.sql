@@ -36,3 +36,18 @@ select cron.schedule('yayo-taux-bcc', '5 8,11,15 * * *', $job$
     body := '{}'::jsonb,
     timeout_milliseconds := 30000)
 $job$);
+
+-- · yayo-remboursements (Makuta) : remboursements Mobile Money des commandes annulées ou des litiges
+--   (file public.makuta_payouts, kind = refund), envoyés à Makuta toutes les 2 minutes ; les versements
+--   restés sans rappel (remboursements et retraits de gains) sont relus chez Makuta.
+--   Même secret que yayo-premium (CRON_SECRET + yayo_cron_secret).
+--   Avant : déployer la fonction Edge makuta-refund (Verify JWT coupé).
+select cron.unschedule(jobid) from cron.job where jobname = 'yayo-remboursements';
+select cron.schedule('yayo-remboursements', '*/2 * * * *', $job$
+  select net.http_post(
+    url := 'https://yllteyygjmetckkcxfxx.supabase.co/functions/v1/makuta-refund',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'yayo_cron_secret')),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000)
+$job$);
